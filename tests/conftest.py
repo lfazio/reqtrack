@@ -482,6 +482,8 @@ def screenshot(tmp_path):
     out = Path(os.environ.get("REQTRACK_SHOTS") or tmp_path / "captures")
 
     def _shot(window, name: str) -> Path | None:
+        if os.environ.get("REQTRACK_NO_SHOTS"):  # intégration continue : capture d'écran impossible
+            return None
         try:
             from PIL import ImageGrab
         except ImportError:                       # Pillow absent : démonstration sans image

@@ -1,0 +1,47 @@
+# Essais sous Windows puis construction de l'exécutable REQTRACK (PyInstaller).
+# Artefact : reqtrack-<version>-windows-<architecture>.zip (reqtrack-gui.exe, reqtrack.exe) ;
+# publié dans une release GitHub lorsqu'une étiquette v* est poussée.
+name: Windows — essais et exécutable
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write          # publication de la release sur une étiquette
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      PYTHONIOENCODING: utf-8
+      REQTRACK_NO_SHOTS: "1"     # captures d'écran des démonstrations non enregistrées en CI
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installation
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[test]" pyinstaller
+      - name: Essais (dont le volet Windows de TA_REQTRACK_0008_a)
+        run: python -m pytest -q -p no:cacheprovider --junitxml=build/junit_windows.xml
+      - name: Construction et contrôles de l'exécutable
+        run: python packaging/build_exe.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reqtrack-windows
+          path: dist/reqtrack-*.zip
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: junit-windows
+          path: build/junit_windows.xml
+      - name: Publication de la release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/reqtrack-*.zip

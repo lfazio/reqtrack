@@ -35,7 +35,7 @@ reqtrack/
 
 [Exigence] SDD_REQTRACK_NFR_0010_a : Arborescence et point d'entrée
 
-Le code respecte l'arborescence de la section 2. `pyproject.toml` déclare le paquet `reqtrack`, Python >= 3.10, les dépendances et le point d'entrée console `reqtrack = reqtrack.cli:main` ; `python -m reqtrack` sans argument lance l'IHM et avec arguments la CLI. Le chargement des extensions déclarées dans `plugins` se fait par `importlib.import_module` ; un module d'extension appelle les fonctions `register_*` des registres.
+Le code respecte l'arborescence de la section 2. `pyproject.toml` déclare le paquet `reqtrack`, Python >= 3.10, les dépendances et les points d'entrée `reqtrack = reqtrack.cli:main` et `reqtrack-gui = reqtrack.cli:gui_entry` ; la distribution sans Python est construite par PyInstaller d'après `packaging/reqtrack.spec` (un répertoire autonome contenant `reqtrack-gui`, fenêtré, et `reqtrack`, console, qui partagent les mêmes bibliothèques ; modules chargés paresseusement et données de python-docx et pdfminer déclarés explicitement), par le script `packaging/build_exe.py` (construction, contrôles sur une copie de `examples/demo`, archive zip) et, pour Windows, par le workflow `.github/workflows/windows.yml` ; `python -m reqtrack` sans argument lance l'IHM et avec arguments la CLI. Le chargement des extensions déclarées dans `plugins` se fait par `importlib.import_module` ; un module d'extension appelle les fonctions `register_*` des registres.
 
 [Source] AL_REQTRACK_NFR_0010_a, AL_REQTRACK_NFR_0070_a
 
@@ -71,7 +71,7 @@ Le code respecte l'arborescence de la section 2. `pyproject.toml` déclare le pa
 
 [Exigence] SDD_REQTRACK_NFR_0070_a : Organisation des tests
 
-Les tests sont dans `tests/`, un fichier par module (`test_<module>.py`). Chaque fonction de test est nommée `test_<ID>_<description>` où `<ID>` est l'identifiant TU ou TI réalisé, par exemple `test_TU_REQTRACK_0180_a_split_until_next_start`. `tests/conftest.py` fournit des fixtures générant à la volée des fichiers DOCX (python-docx), PDF (reportlab, dépendance de test) et Markdown dans un répertoire temporaire. La campagne est lancée par `pytest --junitxml=build/junit.xml --cov=reqtrack`.
+Les tests sont dans `tests/unit`, `tests/integration`, `tests/validation` et `tests/acceptance`. Chaque fonction de test est nommée `test_<ID>_<description>` où `<ID>` est l'identifiant TU, TI, TV ou TA réalisé, du niveau de son répertoire, par exemple `test_TU_REQTRACK_0180_a_split_until_next_start`. `tests/conftest.py` fournit des fixtures générant à la volée des fichiers DOCX (python-docx), PDF (reportlab, dépendance de test) et Markdown dans un répertoire temporaire. La campagne est lancée niveau par niveau par `docs/run_campaign.py` (rapports JUnit, conversion par `reqtrack junit2md`, bilan V&V) ; le workflow `.github/workflows/portabilite.yml` exécute la suite sous Linux, Windows et macOS avec Python 3.10 et 3.12.
 
 [Source] AL_REQTRACK_NFR_0070_a
 

@@ -69,6 +69,37 @@ L'installation fournit deux commandes : `reqtrack` (ligne de commande) et `reqtr
 openpyxl et PyYAML. Une bibliothèque absente ne désactive que le format concerné, avec un
 message explicite.
 
+### Exécutable Windows (sans installer Python)
+
+Chaque version publiée fournit l'archive `reqtrack-<version>-windows-<architecture>.zip`. Le
+workflow GitHub Actions « Windows — essais et exécutable » la produit à chaque envoi sur le
+dépôt, comme artefact du workflow, et la joint à une release pour toute étiquette `v*`.
+Décompressez-la dans un répertoire de votre choix, puis :
+
+- double-cliquez sur `reqtrack-gui.exe` pour ouvrir l'interface graphique ; un fichier
+  `.rqtk.yaml` déposé sur l'exécutable, ou associé à lui, est ouvert directement ;
+- utilisez `reqtrack.exe` dans une invite de commandes pour la ligne de commande (mêmes
+  sous-commandes que `reqtrack`, par exemple `reqtrack.exe analyse projet.rqtk.yaml`).
+
+Les deux exécutables partagent le répertoire `_internal` de l'archive, qui doit rester à côté
+d'eux. Aucune installation, aucun droit d'administrateur ni accès réseau n'est nécessaire.
+
+Pour construire l'exécutable vous-même, sur le système visé (PyInstaller ne fait pas de
+compilation croisée), depuis un environnement où REQTRACK est installé :
+
+```bash
+pip install pyinstaller
+```
+
+```bash
+python packaging/build_exe.py
+```
+
+Le script construit `dist/reqtrack/` d'après `packaging/reqtrack.spec`. Il vérifie ensuite
+l'exécutable console sur une copie de `examples/demo` (analyse, rapports HTML, DOCX et XLSX,
+conversion JUnit, refus d'écrire sur un document déclaré) et le démarrage de l'interface
+graphique. Il produit enfin l'archive `dist/reqtrack-<version>-<système>-<architecture>.zip`.
+
 ## Démarrage rapide
 
 ```bash
