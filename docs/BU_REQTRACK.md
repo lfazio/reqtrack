@@ -101,3 +101,7 @@ L'utilisateur a besoin que chaque exigence dérivée soit explicitement déclar�
 [Besoin] BU_REQTRACK_0021 : Documents sources en lecture seule
 
 Les documents sont la base de données des exigences : ils constituent l'unique référence. L'utilisateur a besoin que l'outil ne modifie jamais les documents initiaux, sous aucune forme, et que toutes les informations produites par l'outil soient conservées dans des fichiers distincts.
+
+[Besoin] BU_REQTRACK_0022 : Rapports de test complétant les plans
+
+L'utilisateur a besoin de déclarer qu'un rapport de test complète un plan de test : le rapport ne porte que les résultats des cas définis dans le plan (verdict, justification), sans en répéter les références ni le contenu, et ces résultats sont attribués aux cas du plan pour l'analyse de vérification.

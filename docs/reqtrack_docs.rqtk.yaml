@@ -94,15 +94,13 @@ doc_types:
         split: '[,\s]+'
     revision: '^(?P<base>.+)_(?P<rev>[a-z])$'
 
+  # Rapport de test, document modificateur du plan : chaque bloc [Test] complète le cas de même
+  # identifiant du plan avec son verdict et sa justification ; seuls les résultats sont capturés.
   RAPPORT_TEST:
     role: résultat
     element:
       start: '^\[Test\]\s+(?P<id>T[AVIU]_REQTRACK_\d{4}_[a-z])(?:\s*:\s*(?P<title>.+?))?\s*$'
       end: '^(?=#{1,6}\s)'
-    references:
-      - name: cas
-        pattern: '^\[Test\]\s+(?P<ref>T[AVIU]_REQTRACK_\d{4}_[a-z])'
-        kind: résultat
     attributes:
       - name: verdict
         pattern: '^\[Resultat\]\s*(?P<value>\S+)\s*$'
@@ -122,10 +120,10 @@ documents:
   - {alias: PTV, path: PTV_REQTRACK.md, type: PLAN_TEST,    description: Plan de tests de validation}
   - {alias: PTI, path: PTI_REQTRACK.md, type: PLAN_TEST,    description: Plan de tests d'intégration}
   - {alias: PTU, path: PTU_REQTRACK.md, type: PLAN_TEST,    description: Plan de tests unitaires}
-  - {alias: RTA, path: RTA_REQTRACK.md, type: RAPPORT_TEST, description: Rapport de tests d'acceptation}
-  - {alias: RTV, path: RTV_REQTRACK.md, type: RAPPORT_TEST, description: Rapport de tests de validation}
-  - {alias: RTI, path: RTI_REQTRACK.md, type: RAPPORT_TEST, description: Rapport de tests d'intégration}
-  - {alias: RTU, path: RTU_REQTRACK.md, type: RAPPORT_TEST, description: Rapport de tests unitaires}
+  - {alias: RTA, path: RTA_REQTRACK.md, type: RAPPORT_TEST, modifies: PTA, description: Rapport de tests d'acceptation}
+  - {alias: RTV, path: RTV_REQTRACK.md, type: RAPPORT_TEST, modifies: PTV, description: Rapport de tests de validation}
+  - {alias: RTI, path: RTI_REQTRACK.md, type: RAPPORT_TEST, modifies: PTI, description: Rapport de tests d'intégration}
+  - {alias: RTU, path: RTU_REQTRACK.md, type: RAPPORT_TEST, modifies: PTU, description: Rapport de tests unitaires}
 
 links:
   # Branche descendante
@@ -137,11 +135,8 @@ links:
   - {downstream: PTV, upstream: SRS, kind: vérifie}
   - {downstream: PTI, upstream: SDS, kind: vérifie}
   - {downstream: PTU, upstream: SDD, kind: vérifie}
-  # Branche montante : rapports de test
-  - {downstream: RTA, upstream: PTA, kind: résultat}
-  - {downstream: RTV, upstream: PTV, kind: résultat}
-  - {downstream: RTI, upstream: PTI, kind: résultat}
-  - {downstream: RTU, upstream: PTU, kind: résultat}
+  # Les rapports de test ne sont pas reliés : ce sont des documents modificateurs des plans
+  # (clé « modifies » des documents RTA, RTV, RTI et RTU).
 
 checks:
   - name: Justification présente

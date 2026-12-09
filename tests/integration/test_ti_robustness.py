@@ -27,7 +27,7 @@ from _docs import sha256_tree
 
 
 # --------------------------------------------------------------------------- TI_0110
-def test_TI_REQTRACK_0110_a_errors_become_issues(docs_copy, monkeypatch):
+def test_TI_REQTRACK_0110_a_errors_become_issues(docs_copy, monkeypatch, expected_docs):
     def boom(ctx, spec):
         raise RuntimeError("vérification d'extension défaillante")
         yield  # pragma: no cover
@@ -47,7 +47,7 @@ def test_TI_REQTRACK_0110_a_errors_become_issues(docs_copy, monkeypatch):
     # les autres documents sont analysés normalement
     assert all(c.ratio == 1.0 for c in r.coverage.values())
     stats = {s.alias: s for s in r.doc_stats}
-    assert stats["ABSENT"].error and stats["CORROMPU"].error and stats["SRS"].elements == 92
+    assert stats["ABSENT"].error and stats["CORROMPU"].error and stats["SRS"].elements == expected_docs["elements"]["SRS"]
 
 
 @pytest.fixture

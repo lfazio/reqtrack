@@ -101,7 +101,14 @@ def test_TI_REQTRACK_0050_a_end_to_end(expected_docs, open_log):
     # progression croissante de 0 à 100
     assert calls[0] == 0 and calls[-1] == 100 and calls == sorted(calls)
     # éléments et couverture
-    assert {a: len(r.graph.elements(a)) for a in r.graph.doc_order} == expected_docs["elements"]
+    g = r.graph
+    assert [l.label for l in p.links] == expected_docs["links"]
+    assert {a: len(g.elements(a)) for a in g.doc_order if not g.is_modifier(a)} == expected_docs["elements"]
+    # documents modificateurs : aucun élément propre, un bloc par cas, tous rattachés à l'indice courant
+    assert {a: {"target": t, "blocks": len(g.modifier_elements(a))} for a, t in g.modifier_targets.items()} \
+        == expected_docs["modifiers"]
+    assert all(not g.elements(a) for a in g.modifier_targets)
+    assert {status for status, _ in g.modification_status.values()} == {"resolved"}
     assert not r.graph.duplicates and not r.graph.cycles and not r.doc_errors
     assert {k: c.percent for k, c in r.coverage.items()} == \
         {l.label: expected_docs["coverage_percent"] for l in p.links}
@@ -117,14 +124,15 @@ def test_TI_REQTRACK_0050_a_end_to_end(expected_docs, open_log):
     for alias, counts in r.graph.derivation_counts.items():
         n_derived = len(expected_docs["derived"].get(alias, {}))
         assert counts[Derivation.TRACED] == len(r.graph.elements(alias)) - n_derived
-    # V&V : statut de chaque cas de test = verdict de son unique résultat
-    for plan, report in expected_docs["plan_report_pairs"].items():
-        dt = r.graph.doc_type(report)
-        assert len(r.graph.elements(plan)) == len(r.graph.elements(report))
-        for test in r.graph.elements(plan):
-            results = r.graph.children(test.key, "résultat")
-            assert [x.doc for x in results] == [report]
-            raw = results[0].attr(dt.verdict_attribute)
+    # V&V : chaque cas de test est complété par un unique bloc de son rapport, dont le verdict
+    # (attribut de la surcouche) donne le statut du cas
+    for report, info in expected_docs["modifiers"].items():
+        dt = g.doc_type(report)
+        for test in g.elements(info["target"]):
+            results = g.results(test.key)
+            assert [x.doc for x in results] == [report] and results[0].id == test.id
+            raw = test.attr(dt.verdict_attribute)
+            assert raw == results[0].attr(dt.verdict_attribute)
             assert r.vv.test_status[test.key] == Verdict[dt.verdict_map[raw]]
     assert not r.vv.tests_without_result
     forbidden = {VStatus[s] for s in expected_docs["forbidden_requirement_status"]}

@@ -19,11 +19,12 @@ Z = ("SDD", "SDD_REQTRACK_FR_0999_a")     # ajoutée
 
 IMPACTED = {
     ("SDS", "AL_REQTRACK_FR_0040_a"),
-    ("PTV", "TV_REQTRACK_0100_a"), ("RTV", "TV_REQTRACK_0100_a"),
-    ("PTI", "TI_REQTRACK_0030_a"), ("RTI", "TI_REQTRACK_0030_a"),
+    ("PTV", "TV_REQTRACK_0100_a"), ("PTI", "TI_REQTRACK_0030_a"),
     *(("SDD", f"SDD_REQTRACK_FR_{n:04d}_a") for n in range(120, 201, 10)),
-    *((doc, f"TU_REQTRACK_{n:04d}_a") for doc in ("PTU", "RTU") for n in (80, 130, 140, 150, 160, 170, 180, 190)),
+    *(("PTU", f"TU_REQTRACK_{n:04d}_a") for n in (80, 130, 140, 150, 160, 170, 180, 190)),
 }
+# Les rapports de test sont des documents modificateurs : leurs blocs complètent les cas des plans
+# et ne sont pas des éléments du graphe, l'impact s'arrête donc aux cas de test.
 
 
 def _new_version(docs_copy):
@@ -42,9 +43,10 @@ def test_TI_REQTRACK_0060_a_impact_and_diff(docs_copy, tmp_path):
     root, flat = downstream(r1.graph, X)
     assert [(c.element.doc, c.kind, c.depth) for c in root.children] == \
         [("SDS", "couvre", 1), ("PTV", "vérifie", 1)]
-    assert {e.key for e in flat} >= {("SDD", "SDD_REQTRACK_FR_0120_a"), ("RTU", "TU_REQTRACK_0130_a")}
-    assert [e.key for e in upstream(r1.graph, ("RTU", "TU_REQTRACK_0130_a"), max_depth=2)[1]] == \
-        [("PTU", "TU_REQTRACK_0130_a"), ("SDD", "SDD_REQTRACK_FR_0120_a")]
+    assert {e.key for e in flat} >= {("SDD", "SDD_REQTRACK_FR_0120_a"), ("PTU", "TU_REQTRACK_0130_a")}
+    assert not any(r1.graph.is_modifier(e.doc) for e in flat)
+    assert [e.key for e in upstream(r1.graph, ("PTU", "TU_REQTRACK_0130_a"), max_depth=2)[1]] == \
+        [("SDD", "SDD_REQTRACK_FR_0120_a"), ("SDS", "AL_REQTRACK_FR_0040_a")]
     snap = save_snapshot(r1, tmp_path / "v1.snapshot.yaml")
 
     _new_version(docs_copy)

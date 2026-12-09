@@ -57,12 +57,19 @@ class TraceGraph:
         self.up_edges: dict[tuple, list[Edge]] = defaultdict(list)     # élément → ses amonts
         self.down_edges: dict[tuple, list[Edge]] = defaultdict(list)   # élément → ses avals
         self.derivation_counts: dict[str, Counter] = {}
+        # Documents modificateurs : alias → document modifié ; leurs blocs ne sont pas des éléments
+        # du graphe mais complètent l'élément de même identifiant du document modifié.
+        self.modifier_targets: dict[str, str] = {d.alias: d.modifies for d in project.documents if d.modifies}
+        self.modifier_index: dict[str, dict[str, Element]] = {}
+        self.modifications: dict[tuple, list[Element]] = defaultdict(list)    # élément modifié → blocs
+        self.modification_status: dict[tuple, tuple[str, str | None]] = {}    # bloc → (statut, id visé)
         self._build_index()
         for link in project.links:
             self.upstreams[link.downstream].append(link)
             self.downstreams[link.upstream].append(link)
         self.cycles = self.find_cycles()
         self.resolve()
+        self.apply_modifiers()
         self.classify_derivation()
 
     # ------------------------------------------------------------------ index
@@ -76,7 +83,10 @@ class TraceGraph:
                         dups.append(e.id)
                     continue
                 idx[e.id] = e
-            self.index[alias] = idx
+            if alias in self.modifier_targets:
+                self.modifier_index[alias] = idx
+            else:
+                self.index[alias] = idx
             if dups:
                 self.duplicates[alias] = dups
 
@@ -88,6 +98,30 @@ class TraceGraph:
         if alias is not None:
             return list(self.index.get(alias, {}).values())
         return [e for a in self.doc_order for e in self.index.get(a, {}).values()]
+
+    def is_modifier(self, alias: str) -> bool:
+        return alias in self.modifier_targets
+
+    def modifier_elements(self, alias: str | None = None) -> list[Element]:
+        """Blocs uniques d'un document modificateur (ou de tous, dans l'ordre des documents)."""
+        if alias is not None:
+            return list(self.modifier_index.get(alias, {}).values())
+        return [e for a in self.doc_order for e in self.modifier_index.get(a, {}).values()]
+
+    def document_elements(self, alias: str) -> list[Element]:
+        """Éléments d'un document, ou blocs s'il s'agit d'un document modificateur."""
+        return self.modifier_elements(alias) if self.is_modifier(alias) else self.elements(alias)
+
+    def results(self, key: tuple) -> list[Element]:
+        """Résultats d'un cas de test : éléments aval de nature ``résultat`` et blocs des documents
+        modificateurs de rôle ``résultat`` qui le complètent."""
+        return self.children(key, "résultat") + [m for m in self.modifications.get(key, [])
+                                                  if self.role(m.doc) == "résultat"]
+
+    def has_result_source(self, alias: str) -> bool:
+        """Vrai si un lien ``résultat`` ou un document modificateur de rôle ``résultat`` vise ``alias``."""
+        return (any(l.kind == "résultat" for l in self.downstreams.get(alias, []))
+                or any(t == alias and self.role(m) == "résultat" for m, t in self.modifier_targets.items()))
 
     def role(self, alias: str) -> str | None:
         doc = self.project.document(alias)
@@ -187,6 +221,32 @@ class TraceGraph:
                             break
                     if not found:
                         ref.status = UNKNOWN
+
+    # ------------------------------------------------------------------ modificateurs
+    def apply_modifiers(self) -> None:
+        """Applique les documents modificateurs dans l'ordre de déclaration : chaque bloc complète
+        l'élément de même identifiant du document modifié (indice courant si l'identifiant cite un
+        indice antérieur) ; ses attributs masquent ceux de même nom, le dernier bloc l'emporte."""
+        self.modifications.clear()
+        self.modification_status.clear()
+        for target_alias in set(self.modifier_targets.values()):
+            for e in self.elements(target_alias):
+                e.overlay = {}
+        for alias in self.doc_order:
+            target_alias = self.modifier_targets.get(alias)
+            if target_alias is None:
+                continue
+            targets = self.index.get(target_alias, {})
+            for m in self.modifier_index.get(alias, {}).values():
+                target, status = targets.get(m.id), RESOLVED
+                if target is None:
+                    base = self._revision_base(target_alias, m.id)
+                    target = self._revision_index(target_alias).get(base) if base else None
+                    status = OBSOLETE if target is not None else UNKNOWN
+                self.modification_status[m.key] = (status, target.id if target is not None else None)
+                if target is not None:
+                    target.overlay.update({k: list(v) for k, v in m.attributes.items()})
+                    self.modifications[target.key].append(m)
 
     # ------------------------------------------------------------------ couverture
     def coverage(self, link: Link) -> LinkCoverage:

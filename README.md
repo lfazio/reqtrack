@@ -33,8 +33,9 @@ liens, les vérifications, les rapports personnalisés et les préférences sont
 6. [Ligne de commande](#ligne-de-commande)
 7. [Rapports](#rapports)
 8. [Boucle de tests JUnit](#boucle-de-tests-junit)
-9. [Exemple : la documentation de REQTRACK](#exemple--la-documentation-de-reqtrack)
-10. [Développement et tests](#développement-et-tests)
+9. [Documents modificateurs](#documents-modificateurs)
+10. [Exemple : la documentation de REQTRACK](#exemple--la-documentation-de-reqtrack)
+11. [Développement et tests](#développement-et-tests)
 
 ---
 
@@ -93,7 +94,8 @@ reqtrack-gui mon_projet.rqtk.yaml
 | **Projet** | Fichier YAML (`*.rqtk.yaml`). Il contient les informations générales, les réglages, les types de documents, les documents, les liens, les vérifications et les rapports personnalisés. Les chemins des documents sont relatifs au fichier projet. |
 | **Type de document** | Rôle (`exigence`, `test` ou `résultat`), extracteur (`docx`, `pdf`, `text` ou `junit` ; déduit de l'extension par défaut) et ses options, règles de capture. |
 | **Règles de capture** | `element.start` (début d'élément, groupe `id` obligatoire, `title` facultatif), `element.end` (fin), `references` (références vers l'amont), `attributes` (valeurs nommées), `ignore_lines`, `scope_start`/`scope_end` (zone analysée), `revision` (indice de révision), `derived` (marqueur d'exigence dérivée). |
-| **Lien** | `downstream` (aval) cite `upstream` (amont) avec une nature : `couvre` (exigence → exigence), `vérifie` (test → exigence) ou `résultat` (résultat → test). Le nombre de niveaux n'est pas limité ; un élément peut citer plusieurs sources. |
+| **Lien** | `downstream` (aval) cite `upstream` (amont) avec une nature : `couvre` (exigence → exigence), `vérifie` (test → exigence) ou `résultat` (résultat → test, sauf rapport modificateur). Le nombre de niveaux n'est pas limité ; un élément peut citer plusieurs sources. |
+| **Document modificateur** | Document déclaré avec `modifies: <alias>` : ses blocs ne sont pas des éléments de traçabilité, ils complètent les éléments de même identifiant du document modifié (voir [Documents modificateurs](#documents-modificateurs)). |
 | **Couverture** | Pour chaque lien, part des éléments amont cités par au moins un élément aval. |
 | **Dérivée** | Élément sans source amont. Il est classé tracé, dérivé justifié, dérivé non justifié, dérivé non déclaré ou incohérent, selon le marqueur et l'attribut de justification du type. |
 | **V&V** | Verdict d'un résultat (Réussi, Échoué, Non exécuté, Non applicable) via `verdict_attribute` et `verdict_map`. Statut d'une exigence (Vérifiée, Échec, Non exécutée, Non testée, Non applicable), propagé vers l'amont si `propagate_status` est vrai. |
@@ -303,14 +305,52 @@ suit le gabarit :
 
 Avec `--project`, la conversion refuse d'écrire sur un document déclaré du projet, et les
 titres des cas sont repris des plans de test (documents de rôle `test`). Le fichier produit se
-déclare ensuite comme document de rôle `résultat`. Une vérification `attribute_required` avec
-`when_attribute: verdict` et `when_pattern: FAIL` impose la justification de chaque échec.
+déclare ensuite comme document de rôle `résultat`, de préférence modificateur du plan (section
+suivante). Une vérification `attribute_required` avec `when_attribute: verdict` et
+`when_pattern: FAIL` impose la justification de chaque échec.
+
+## Documents modificateurs
+
+Un rapport de test n'a pas besoin de répéter les références de chaque cas : il peut être
+déclaré **document modificateur** du plan qu'il complète. Seuls les résultats y sont capturés.
+
+```yaml
+documents:
+  - {alias: PTU, path: PTU_REQTRACK.md, type: PLAN_TEST}
+  - {alias: RTU, path: RTU_REQTRACK.md, type: RAPPORT_TEST, modifies: PTU}
+```
+
+- Chaque bloc capturé dans RTU (par exemple `[Test] TU_REQTRACK_0010_a` suivi de `[Resultat]` et
+  `[Justification]`) complète le cas de même identifiant de PTU. Ses attributs (`verdict`,
+  `justification`) s'ajoutent à ceux du cas ; ceux du cas, capturés dans PTU, ne sont pas
+  modifiés. Si plusieurs blocs complètent un même cas, le dernier appliqué l'emporte (ordre des
+  documents, puis ordre dans le document).
+- Un bloc qui cite un indice antérieur (`_a` alors que le plan est à `_b`) complète l'indice
+  courant, avec l'avertissement `modifier_obsolete`. Un bloc sans cas correspondant est ignoré,
+  avec l'avertissement `modifier_unknown`.
+- Les blocs ne sont pas des éléments : un modificateur n'a pas de lien (le lien `résultat` est
+  inutile et refusé), il ne peut pas se modifier lui-même ni modifier un autre modificateur.
+- Pour la V&V, les blocs d'un modificateur de rôle `résultat` sont les résultats des cas du plan.
+  Les vérifications déclarées sur le modificateur (verdict valide, justification d'un FAIL)
+  s'appliquent à ses blocs.
+- Dans l'IHM, l'onglet Projet a une colonne « Modifie », et le dialogue de document une liste
+  « Document modifié ». Le détail d'un cas (onglet Éléments) marque les attributs issus d'un
+  modificateur et liste les blocs « Complété par ». Le cycle en V relie le rapport à son plan par
+  une flèche pointillée.
+- `reqtrack analyse` affiche une section « Documents modificateurs » : document modifié, nombre
+  de blocs et cas complétés.
+
+Le mode lien reste possible. Le rapport est alors un document ordinaire, relié au plan par un
+lien `résultat`, et ses blocs citent le cas par une règle de référence. L'exemple
+`examples/demo` illustre ce mode ; la documentation `docs/` et le modèle `reqtrack init`
+utilisent le mode modificateur.
 
 ## Exemple : la documentation de REQTRACK
 
 Le répertoire `docs/` contient la documentation d'ingénierie de l'outil, écrite au format
 qu'il analyse : besoin (BU), SRS, SDS, SDD, plans de test (PTA, PTV, PTI, PTU) et rapports de
-test (RTA, RTV, RTI, RTU), soit 12 documents et 419 éléments. Le projet
+test (RTA, RTV, RTI, RTU). Les rapports sont des documents modificateurs de leur plan : on
+compte 12 documents, 322 éléments et 110 blocs de résultat. Le projet
 `docs/reqtrack_docs.rqtk.yaml` les décrit. REQTRACK s'analyse donc lui-même :
 
 ```bash

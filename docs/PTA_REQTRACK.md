@@ -226,3 +226,21 @@ Ce plan décrit les tests d'acceptation (recette) de REQTRACK, qui démontrent q
 4. Relever de nouveau empreintes, tailles et dates.
 
 [Résultat attendu] Les tentatives de l'étape 3 sont refusées avec un message explicite ; empreintes, tailles et dates de modification sont inchangées ; aucun fichier n'a été créé, renommé ou supprimé à côté des documents en dehors des sorties demandées et du cache.
+
+[Test] TA_REQTRACK_0014_a : Rapports de test complétant les plans
+
+[Source] BU_REQTRACK_0022
+
+[Méthode] D
+
+[Prérequis] Copie de la documentation REQTRACK, dont les rapports RTA, RTV, RTI et RTU sont déclarés modificateurs de PTA, PTV, PTI et PTU ; rapport JUnit d'une campagne d'intégration.
+
+[Procédure]
+
+1. Ouvrir le projet de la copie dans l'IHM et lancer l'analyse.
+2. Dans l'onglet Projet, lire la colonne « Modifie » ; tenter de relier un rapport par un lien.
+3. Convertir le JUnit en rapport Markdown (`reqtrack junit2md`), le désigner comme rapport RTI et relancer l'analyse.
+4. Dans l'onglet Éléments, sélectionner un cas d'intégration réussi puis un cas échoué ; afficher le cycle en V.
+5. Exécuter `reqtrack analyse` sur le projet.
+
+[Résultat attendu] Chaque rapport modifie son plan et ne peut être relié ; les cas affichent le verdict et la justification issus du rapport (« Complété par ») ; les rapports n'apparaissent pas comme documents d'éléments ; le cycle en V relie chaque rapport à son plan par une flèche pointillée ; le statut de vérification des exigences vérifiées par le cas échoué est « Échec » ; la ligne de commande indique pour chaque rapport le nombre de cas complétés.

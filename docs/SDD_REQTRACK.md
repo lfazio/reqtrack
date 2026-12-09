@@ -105,13 +105,13 @@ Le module `guard.py` tient l'ensemble des chemins protégés (chemins résolus p
 
 [Exigence] SDD_REQTRACK_FR_0030_a : Classe Projet
 
-`DocumentRef(alias, path, type, description="")`, `Link(downstream, upstream, kind)`, `CheckSpec(kind, severity, documents: list[str], params: dict, name)`, `Project(schema_version, name, version, description, base_dir: Path, settings: dict, plugins: list[str], doc_types: dict[str, DocType], documents: list[DocumentRef], links: list[Link], checks: list[CheckSpec], reports: list[dict])`. Méthodes : `document(alias)`, `upstream_links(alias)`, `downstream_links(alias)`, `resolve_path(doc)`.
+`DocumentRef(alias, path, type, description="", modifies="")` (`modifies` : alias du document modifié, voir SDD_REQTRACK_FR_0550_a), `Link(downstream, upstream, kind)`, `CheckSpec(kind, severity, documents: list[str], params: dict, name)`, `Project(schema_version, name, version, description, base_dir: Path, settings: dict, plugins: list[str], doc_types: dict[str, DocType], documents: list[DocumentRef], links: list[Link], checks: list[CheckSpec], reports: list[dict])`. Méthodes : `document(alias)`, `upstream_links(alias)`, `downstream_links(alias)`, `resolve_path(doc)`.
 
 [Source] AL_REQTRACK_FR_0010_a
 
 [Exigence] SDD_REQTRACK_FR_0040_a : Classe Élément
 
-`Reference(raw: str, target: str, rule: str, kind: str, status: "resolved"|"unknown"|"obsolete"|None, resolved_doc: str|None, current: str|None)`. `Element(doc, id, title, text, location, start, end, references: list[Reference], attributes: dict[str, list[str]], derivation: Derivation|None, derived_marker: bool)` où `Derivation` est l'énumération TRACED, DERIVED_JUSTIFIED, DERIVED_UNJUSTIFIED, DERIVED_UNDECLARED, INCONSISTENT (`None` pour un document sans amont) ; `derived_marker` est calculé à la capture (`marker.search(bloc)`) ; propriété `key = (doc, id)` ; méthode `attr(name, default="")` retournant la première valeur.
+`Reference(raw: str, target: str, rule: str, kind: str, status: "resolved"|"unknown"|"obsolete"|None, resolved_doc: str|None, current: str|None)`. `Element(doc, id, title, text, location, start, end, references: list[Reference], attributes: dict[str, list[str]], derivation: Derivation|None, derived_marker: bool)` où `Derivation` est l'énumération TRACED, DERIVED_JUSTIFIED, DERIVED_UNJUSTIFIED, DERIVED_UNDECLARED, INCONSISTENT (`None` pour un document sans amont) ; `derived_marker` est calculé à la capture (`marker.search(bloc)`) ; propriété `key = (doc, id)` ; méthode `attr(name, default="")` retournant la première valeur ; surcouche `overlay` des documents modificateurs et méthodes `values(name)`, `all_attributes()` (SDD_REQTRACK_FR_0550_a).
 
 [Source] AL_REQTRACK_FR_0010_a
 
@@ -248,6 +248,18 @@ Pour chaque élément aval, chaque référence de nature `k` est recherchée dan
 `classify_derivation(graph)` est exécutée après la résolution. Pour chaque document ayant au moins un lien amont et pour chaque élément : `traced` = au moins une référence de statut `resolved` ou `obsolete` ; `marker` = `element.derived_marker` ; `justified` = l'attribut `derived.justification_attribute` existe et sa première valeur n'est pas vide après `strip()`. Règles, dans l'ordre : `marker and traced` → INCONSISTENT ; `traced` → TRACED ; `marker and justified` → DERIVED_JUSTIFIED ; `marker` → DERIVED_UNJUSTIFIED ; sinon DERIVED_UNDECLARED. Sans option `derived` dans le type, `marker` est faux. Les éléments des documents sans lien amont gardent `None`. `graph.derivation_counts[doc]` donne le nombre d'éléments par classe.
 
 [Source] AL_REQTRACK_FR_0230_a
+
+[Exigence] SDD_REQTRACK_FR_0550_a : Rattachement des blocs modificateurs
+
+`DocumentRef.modifies: str = ""`, écrit dans le YAML seulement s'il est renseigné. `Element.overlay: dict[str, list[str]]`, exclu de l'égalité et de la sérialisation (donc du cache et des instantanés) ; `attr(name)` et `values(name)` lisent la surcouche puis les attributs capturés ; `all_attributes()` retourne `{**attributes, **overlay}`. `TraceGraph` : `modifier_targets` (alias du modificateur → alias du document modifié), `modifier_index` (index des blocs par document, doublons signalés comme pour les éléments), `is_modifier(alias)`, `modifier_elements(alias=None)`, `document_elements(alias)` (blocs d'un modificateur, éléments sinon) ; `elements()` et `index` excluent les modificateurs, dont les références ne sont pas résolues. `apply_modifiers()`, appelée après `resolve()`, vide `modifications` et `modification_status`, réinitialise la surcouche des éléments des documents modifiés puis, pour chaque modificateur dans l'ordre des documents et chaque bloc dans l'ordre du document : cible = élément de même identifiant (statut `resolved`), sinon élément de même base de révision (`obsolete`), sinon aucune (`unknown`) ; `modification_status[bloc.key] = (statut, identifiant de la cible)` ; si une cible existe, `cible.overlay.update(bloc.attributes)` et `modifications[cible.key].append(bloc)`.
+
+[Source] AL_REQTRACK_FR_0240_a
+
+[Exigence] SDD_REQTRACK_FR_0560_a : Exploitation des documents modificateurs
+
+`validate_project` : erreur sur `documents[i].modifies` si le document se désigne lui-même, si l'alias est inconnu ou si le document désigné est lui-même modificateur ; erreur sur `links[j].downstream` ou `links[j].upstream` si l'extrémité est un modificateur. `TraceGraph.results(key)` = éléments aval de nature `résultat` suivis des blocs des modificateurs de rôle `résultat` ; `has_result_source(alias)` est vrai si un lien `résultat` ou un tel modificateur vise le document. `core.vv` évalue le verdict de chaque bloc (`document_elements`) et retient le résultat d'un cas parmi `results(key)` selon SDD_REQTRACK_FR_0270_a. `core.checks` : portée `CheckContext.scope` = `document_elements(alias)`, attributs lus par `values()`, avertissements `modifier_unknown` et `modifier_obsolete`, `test_without_result` pour les documents de test ayant une source de résultat. Rapports : colonnes et filtres d'attributs lus par `values()`, synthèse par `document_elements`. CLI `analyse` : section « Documents modificateurs » (modificateur → modifié, nombre de blocs, éléments complétés / total, pourcentage). IHM : colonne « Modifie » de l'onglet Projet et liste déroulante du dialogue de document (contrôles de la validation, renommage et suppression répercutés sur les modificateurs, ajout de lien refusé) ; onglet Éléments sans nœud pour les modificateurs, détail marquant les attributs issus d'un modificateur et listant les blocs « Complété par » ; cycle en V : boîte du modificateur placée comme un rapport à droite du document modifié, titrée « alias → modifié (blocs) », reliée par une flèche pointillée violette.
+
+[Source] AL_REQTRACK_FR_0240_a
 
 [Exigence] SDD_REQTRACK_FR_0250_a : Anomalies et vérifications intégrées
 

@@ -341,9 +341,12 @@ class DocumentRef:
     path: str
     type: str
     description: str = ""
+    modifies: str = ""          # alias du document modifié (document modificateur), vide sinon
 
     def to_dict(self) -> dict:
         out = {"alias": self.alias, "path": self.path, "type": self.type}
+        if self.modifies:
+            out["modifies"] = self.modifies
         if self.description:
             out["description"] = self.description
         return out
@@ -352,7 +355,8 @@ class DocumentRef:
     def from_dict(cls, data: Any, path: str) -> "DocumentRef":
         data = _mapping(data, path)
         return cls(str(_get(data, "alias", path, (str, int))), _get(data, "path", path),
-                   _get(data, "type", path), _get(data, "description", path, required=False, default=""))
+                   _get(data, "type", path), _get(data, "description", path, required=False, default=""),
+                   str(_get(data, "modifies", path, (str, int), required=False, default="") or ""))
 
 
 @dataclass
@@ -478,14 +482,25 @@ class Element:
     attributes: dict[str, list[str]] = field(default_factory=dict)
     derivation: Derivation | None = None
     derived_marker: bool = False
+    # Attributs apportés par les documents modificateurs (surcouche calculée à l'analyse, jamais
+    # enregistrée dans le cache ni dans les instantanés) : ils masquent les attributs propres de même nom.
+    overlay: dict[str, list[str]] = field(default_factory=dict, compare=False, repr=False)
 
     @property
     def key(self) -> tuple[str, str]:
         return (self.doc, self.id)
 
     def attr(self, name: str, default: str = "") -> str:
-        values = self.attributes.get(name)
+        values = self.overlay.get(name) or self.attributes.get(name)
         return values[0] if values else default
+
+    def values(self, name: str) -> list[str]:
+        """Valeurs d'un attribut, surcouche des documents modificateurs comprise."""
+        return list(self.overlay.get(name) or self.attributes.get(name) or [])
+
+    def all_attributes(self) -> dict[str, list[str]]:
+        """Attributs propres complétés (et masqués) par la surcouche des documents modificateurs."""
+        return {**self.attributes, **self.overlay}
 
     def to_dict(self) -> dict:
         """Forme sérialisable du résultat de capture (cache) ; statuts d'analyse exclus."""

@@ -11,13 +11,13 @@
 
 ## 1. Objet
 
-Ce rapport consigne les résultats de l'exécution du plan PTA_REQTRACK. Chaque résultat suit le gabarit `[Test] <identifiant du cas> : <titre>` (titre facultatif), puis `[Resultat] PASS` (réussi) ou `[Resultat] FAIL` (échoué ou non exécuté) ; tout FAIL est suivi de `[Justification] <texte de la justification>`. La version du logiciel et la date de la campagne figurent dans l'en-tête. Exécution : manuelle (IHM / ligne de commande).
+Ce rapport consigne les résultats de l'exécution du plan PTA_REQTRACK. Il est déclaré document modificateur de PTA_REQTRACK (`modifies: PTA` dans le projet) : chaque bloc complète le cas de même identifiant du plan, dont il ne reprend que le résultat. Chaque résultat suit le gabarit `[Test] <identifiant du cas> : <titre>` (titre facultatif), puis `[Resultat] PASS` (réussi) ou `[Resultat] FAIL` (échoué ou non exécuté) ; tout FAIL est suivi de `[Justification] <texte de la justification>`. La version du logiciel et la date de la campagne figurent dans l'en-tête. Exécution : manuelle (IHM / ligne de commande).
 
 ## 2. Synthèse
 
 | Cas | PASS | FAIL |
 |---|---|---|
-| 13 | 0 | 13 |
+| 14 | 0 | 14 |
 
 ## 3. Résultats
 
@@ -94,6 +94,12 @@ Ce rapport consigne les résultats de l'exécution du plan PTA_REQTRACK. Chaque 
 [Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
 [Test] TA_REQTRACK_0013_a
+
+[Resultat] FAIL
+
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+
+[Test] TA_REQTRACK_0014_a
 
 [Resultat] FAIL
 

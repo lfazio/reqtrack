@@ -160,7 +160,7 @@ def _ref_label(ref) -> str:
 
 def element_value(ctx: BuildContext, e: Element, column: str) -> str:
     if column.startswith(ATTR):
-        return "; ".join(e.attributes.get(column[len(ATTR):], []))
+        return "; ".join(e.values(column[len(ATTR):]))
     if column == "doc":
         return e.doc
     if column == "id":
@@ -219,7 +219,7 @@ def apply_filters(ctx: BuildContext, elements: Iterable[Element], sec: SectionSp
             continue
         if text_re and not text_re.search(e.text):
             continue
-        if any(not any(p.search(v) for v in e.attributes.get(name, [])) for name, p in attr_re.items()):
+        if any(not any(p.search(v) for v in e.values(name)) for name, p in attr_re.items()):
             continue
         if f.coverage != "all" and ctx.coverage_state(e, links) != f.coverage:
             continue
@@ -254,7 +254,7 @@ def build_summary(ctx: BuildContext, sec: SectionSpec, opts: dict) -> Section:
         doc, dt, st = ctx.project.document(alias), g.doc_type(alias), stats.get(alias)
         error = r.doc_errors.get(alias, "")
         records.append({"doc": alias, "path": doc.path if doc else "", "type": doc.type if doc else "",
-                        "role": dt.role if dt else "", "elements": str(len(g.elements(alias))),
+                        "role": dt.role if dt else "", "elements": str(len(g.document_elements(alias))),
                         "duration": f"{st.duration:.3f}" if st else "",
                         "cache": tr("report.value.yes" if st and st.from_cache else "report.value.no"),
                         "error": error, "_status": KO if error else None})
@@ -368,7 +368,7 @@ def build_issues(ctx, sec, opts):
 
 
 def _attrs_of(e: Element | None, prefix: str, names: Iterable[str]) -> dict:
-    return {n: "; ".join(e.attributes.get(n[len(prefix):], [])) if e else "" for n in names if n.startswith(prefix)}
+    return {n: "; ".join(e.values(n[len(prefix):])) if e else "" for n in names if n.startswith(prefix)}
 
 
 def build_verification_matrix(ctx, sec, opts):

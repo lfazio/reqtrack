@@ -358,3 +358,53 @@ def test_TU_REQTRACK_0370_a_impact_and_snapshot_comparison(mini_app, tmp_path):
     app.dialogs.open_files = [str(snapshot)]
     tab._choose_snapshot()
     assert tab.snapshot_var.get() == str(snapshot)
+
+
+# --------------------------------------------------------------------------- documents modificateurs
+@pytest.fixture
+def modifier_app(make_app, make_project, mini_docs, tmp_path):
+    """Mini-projet V dont le rapport RES est un document modificateur du plan TST (aucun lien résultat)."""
+    from reqtrack.core.project_io import save_project
+    docs, links = mini_docs
+    docs["RES"] = (*docs["RES"], "TST")
+    project = make_project(docs, [l for l in links if l[0] != "RES"], subdir="modif")
+    path = save_project(project, tmp_path / "modif" / "modif.rqtk.yaml")
+    app = make_app(path)
+    app.on_result(analyse(app.project, use_cache=False))
+    app.update()
+    return app
+
+
+def test_TU_REQTRACK_0370_a_modifier_views(modifier_app):
+    app = modifier_app
+    result, project = app.result, app.project
+    # cycle en V : le modificateur est placé comme un rapport, à côté du document modifié
+    assert compute_levels(project)["RES"] == compute_levels(project)["TST"]
+    boxes = layout(project)
+    assert (boxes["RES"].side, boxes["RES"].y) == ("result", boxes["TST"].y) and boxes["RES"].x > boxes["TST"].x
+    stats = box_stats(result, "RES")
+    assert (stats["elements"], stats["modifies"], stats["coverage"]) == (2, "TST", None)
+    assert stats["verdicts"] == {"PASSED": 1, "FAILED": 1, "NOT_RUN": 0, "NOT_APPLICABLE": 0}
+    assert box_stats(result, "TST")["verified"] == 50.0 and box_stats(result, "TST")["modifies"] is None
+    # détail d'un cas : attributs de la surcouche signalés, blocs qui le complètent
+    t1 = result.graph.element(("TST", "T_1_a"))
+    detail = element_detail(result, t1)
+    assert f"  verdict : OK  ({tr('gui.detail.from_modifier')})" in detail
+    assert "  methode : T\n" in detail + "\n" and "methode : T  (" not in detail
+    assert tr("gui.detail.modified_by") + "\n  RES:T_1_a (l. 1)" in detail
+    assert tr("gui.detail.modified_by") not in element_detail(result, result.graph.element(("UP", "A_1_a")))
+    # onglet Éléments : pas de nœud pour le modificateur, sa sélection mène au document modifié
+    app.select_tab("elements")
+    elements = app.tab("elements")
+    assert elements.rows("RES") == [] and elements.rows("TST") == ["T_1_a", "T_2_a"]
+    assert elements.select_document("RES") is True and elements._selected_alias() == "TST"
+    # canevas : boîte titrée « RES → TST », flèche pointillée vers le plan, aucun lien résultat
+    app.select_tab("vcycle")
+    canvas = app.tab("vcycle").canvas
+    texts = [canvas.itemcget(i, "text") for i in canvas.find_withtag("box:RES") if canvas.type(i) == "text"]
+    assert texts[0] == tr("gui.vcycle.modifier", alias="RES", target="TST", count=2)
+    arrows = canvas.find_withtag("modifier")
+    assert len(arrows) == 1 and canvas.itemcget(arrows[0], "dash") and len(canvas.find_withtag("link")) == 2
+    # onglet Projet : colonne « Modifie » et décompte des blocs
+    rows = {r[0]: r for r in app.tab("project").documents.rows()}
+    assert rows["RES"][3] == "2" and rows["RES"][5] == "TST" and rows["TST"][5] == ""

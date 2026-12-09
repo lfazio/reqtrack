@@ -84,7 +84,7 @@ class ProjectTab(Tab):
         box = ttk.LabelFrame(parent, text=tr("gui.project.documents"), padding=PAD)
         cols = [("alias", tr("gui.col.alias"), 90), ("type", tr("report.col.type"), 110),
                 ("path", tr("report.col.path"), 320), ("elements", tr("report.col.elements"), 70),
-                ("state", tr("gui.col.state"), 260)]
+                ("state", tr("gui.col.state"), 220), ("modifies", tr("gui.col.modifies"), 80)]
         self.documents = ScrolledTree(box, cols, height=8)
         self.documents.pack(side="left", fill="both", expand=True)
         self.documents.tree.bind("<Double-1>", lambda _e: self.on_edit_document())
@@ -153,7 +153,7 @@ class ProjectTab(Tab):
         if result is None or alias not in result.elements_by_doc:
             return "—", tr("gui.state.not_analysed"), False
         stat = next((s for s in result.doc_stats if s.alias == alias), None)
-        count = str(len(result.graph.elements(alias)))
+        count = str(len(result.graph.document_elements(alias)))
         if stat and stat.error:
             return count, tr("gui.state.error", error=stat.error), True
         return count, tr("gui.state.cache") if stat and stat.from_cache else tr("gui.state.ok"), False
@@ -163,8 +163,8 @@ class ProjectTab(Tab):
         for doc in self.project.documents:
             count, state, failed = self.doc_state(doc.alias)
             tags = ("error",) if failed else ()
-            self.documents.tree.insert("", "end", iid=doc.alias, values=(doc.alias, doc.type, doc.path, count, state),
-                                       tags=tags)
+            self.documents.tree.insert("", "end", iid=doc.alias,
+                                       values=(doc.alias, doc.type, doc.path, count, state, doc.modifies), tags=tags)
         self.documents.tree.tag_configure("error", foreground="#c62828")
         aliases = [d.alias for d in self.project.documents]
         self.link_combos["downstream"].configure(values=aliases)
@@ -195,7 +195,8 @@ class ProjectTab(Tab):
         self.app.mark_modified()
 
     # ================================================================== documents (API)
-    def _check_document(self, alias: str, doc_type: str, path: str, current: str | None = None) -> None:
+    def _check_document(self, alias: str, doc_type: str, path: str, current: str | None = None,
+                        modifies: str = "") -> None:
         if not alias.strip():
             raise ValueError(tr("val.alias_empty"))
         if alias != current and self.project.document(alias) is not None:
@@ -204,20 +205,33 @@ class ProjectTab(Tab):
             raise ValueError(tr("val.type_unknown", type=doc_type))
         if not str(path).strip():
             raise ValueError(tr("gui.project.path_missing"))
+        if modifies:
+            target = self.project.document(modifies)
+            if modifies in (alias, current):
+                raise ValueError(tr("val.modifies_self"))
+            if target is None:
+                raise ValueError(tr("val.modifies_unknown", alias=modifies))
+            if target.modifies:
+                raise ValueError(tr("val.modifies_chain", alias=modifies))
+            if current and any(current in (l.downstream, l.upstream) for l in self.project.links):
+                raise ValueError(tr("val.modifier_linked", alias=current))
+        if current and any(d.modifies == current for d in self.project.documents) and modifies:
+            raise ValueError(tr("val.modifies_chain", alias=current))
 
     def add_document(self, path: str | Path, alias: str | None = None, doc_type: str | None = None,
-                     description: str = "") -> DocumentRef:
+                     description: str = "", modifies: str = "") -> DocumentRef:
         alias = alias or unique_name(Path(path).stem.upper().replace(" ", "_"),
                                      (d.alias for d in self.project.documents))
         doc_type = doc_type or next(iter(self.project.doc_types), "")
-        self._check_document(alias, doc_type, str(path))
-        doc = DocumentRef(alias, portable_path(path, self.project.base_dir), doc_type, description)
+        self._check_document(alias, doc_type, str(path), modifies=modifies)
+        doc = DocumentRef(alias, portable_path(path, self.project.base_dir), doc_type, description, modifies)
         self.project.documents.append(doc)
         self._changed()
         return doc
 
     def update_document(self, alias: str, new_alias: str | None = None, doc_type: str | None = None,
-                        path: str | Path | None = None, description: str | None = None) -> DocumentRef:
+                        path: str | Path | None = None, description: str | None = None,
+                        modifies: str | None = None) -> DocumentRef:
         doc = self.project.document(alias)
         new_alias = new_alias if new_alias is not None else doc.alias
         doc_type = doc_type if doc_type is not None else doc.type
@@ -227,14 +241,17 @@ class ProjectTab(Tab):
             path_text = portable_path(path, self.project.base_dir)
         else:
             path_text = str(path)
-        self._check_document(new_alias, doc_type, path_text, current=alias)
+        modifies = modifies if modifies is not None else doc.modifies
+        self._check_document(new_alias, doc_type, path_text, current=alias, modifies=modifies)
         if new_alias != alias:
             for link in self.project.links:
                 link.downstream = new_alias if link.downstream == alias else link.downstream
                 link.upstream = new_alias if link.upstream == alias else link.upstream
             for check in self.project.checks:
                 check.documents = [new_alias if d == alias else d for d in check.documents]
-        doc.alias, doc.type, doc.path = new_alias, doc_type, path_text
+            for other in self.project.documents:
+                other.modifies = new_alias if other.modifies == alias else other.modifies
+        doc.alias, doc.type, doc.path, doc.modifies = new_alias, doc_type, path_text, modifies
         if description is not None:
             doc.description = description
         self._changed()
@@ -245,6 +262,8 @@ class ProjectTab(Tab):
         self.project.links = [l for l in self.project.links if alias not in (l.downstream, l.upstream)]
         for check in self.project.checks:
             check.documents = [d for d in check.documents if d != alias]
+        for other in self.project.documents:         # ses modificateurs redeviennent indépendants
+            other.modifies = "" if other.modifies == alias else other.modifies
         self._changed()
 
     def open_document(self, alias: str) -> Path:
@@ -262,6 +281,9 @@ class ProjectTab(Tab):
             raise ValueError(tr("val.link_kind", kind=kind, expected=", ".join(LINK_KINDS)))
         if downstream == upstream:
             raise ValueError(tr("gui.project.link_self"))
+        for alias in (downstream, upstream):
+            if self.project.document(alias).modifies:
+                raise ValueError(tr("val.modifier_linked", alias=alias))
         if any((l.downstream, l.upstream, l.kind) == (downstream, upstream, kind) for l in self.project.links):
             raise ValueError(tr("gui.project.link_dup"))
         link = Link(downstream, upstream, kind)
@@ -324,16 +346,20 @@ class ProjectTab(Tab):
         fields = (("alias", tr("gui.col.alias"), "entry"),
                   ("type", tr("report.col.type"), "readonly", list(self.project.doc_types)),
                   ("path", tr("report.col.path"), "file"),
-                  ("description", tr("gui.project.description"), "entry"))
+                  ("description", tr("gui.project.description"), "entry"),
+                  ("modifies", tr("gui.project.modifies"), "readonly",
+                   [""] + [d.alias for d in self.project.documents if doc is None or d.alias != doc.alias]))
         if doc is not None:
-            values = {"alias": doc.alias, "type": doc.type, "path": doc.path, "description": doc.description}
+            values = {"alias": doc.alias, "type": doc.type, "path": doc.path, "description": doc.description,
+                      "modifies": doc.modifies}
         else:
             values = {"alias": unique_name(Path(path).stem.upper().replace(" ", "_"),
                                            (d.alias for d in self.project.documents)) if path else "",
-                      "type": next(iter(self.project.doc_types), ""), "path": path}
+                      "type": next(iter(self.project.doc_types), ""), "path": path, "modifies": ""}
         current = doc.alias if doc else None
         dialog = FormDialog(self, tr("gui.project.document"), fields, values, self.app.dialogs,
-                            lambda v: self._check_document(v["alias"], v["type"], v["path"], current), modal)
+                            lambda v: self._check_document(v["alias"], v["type"], v["path"], current,
+                                                           v.get("modifies") or ""), modal)
         return dialog
 
     def on_add_document(self) -> None:
@@ -345,7 +371,8 @@ class ProjectTab(Tab):
             return
         values = self.document_dialog(path=path).show()
         if values:
-            self._guarded(self.add_document, values["path"], values["alias"], values["type"], values["description"])
+            self._guarded(self.add_document, values["path"], values["alias"], values["type"], values["description"],
+                          values.get("modifies") or "")
 
     def on_edit_document(self) -> None:
         alias = self._selected(self.documents)
@@ -354,7 +381,7 @@ class ProjectTab(Tab):
         values = self.document_dialog(self.project.document(alias)).show()
         if values:
             self._guarded(self.update_document, alias, values["alias"], values["type"], values["path"],
-                          values["description"])
+                          values["description"], values.get("modifies") or "")
 
     def on_remove_document(self) -> None:
         alias = self._selected(self.documents)

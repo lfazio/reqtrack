@@ -77,7 +77,7 @@ class CheckContext:
     def scope(self, spec: CheckSpec) -> list[Element]:
         """Éléments uniques des documents visés (tous si la liste est vide)."""
         docs = spec.documents or self.graph.doc_order
-        return [e for alias in docs for e in self.graph.elements(alias)]
+        return [e for alias in docs for e in self.graph.document_elements(alias)]
 
 
 # --------------------------------------------------------------------------- intégrées
@@ -100,6 +100,15 @@ def builtin_issues(ctx: CheckContext) -> list[Issue]:
             elif ref.status == OBSOLETE:
                 issues.append(issue_for(e, "warning", "obsolete_reference",
                                         tr("issue.obsolete_reference", ref=ref.target, current=ref.current)))
+    for m in g.modifier_elements():
+        status, current = g.modification_status.get(m.key, (None, None))
+        target = g.modifier_targets[m.doc]
+        if status == UNKNOWN:
+            issues.append(issue_for(m, "warning", "modifier_unknown",
+                                    tr("issue.modifier_unknown", id=m.id, target=target)))
+        elif status == OBSOLETE:
+            issues.append(issue_for(m, "warning", "modifier_obsolete",
+                                    tr("issue.modifier_obsolete", id=m.id, current=current, target=target)))
     for link in ctx.project.links:
         if link.kind == "résultat" and g.role(link.upstream) == "test":
             continue  # signalé par test_without_result
@@ -116,10 +125,10 @@ def builtin_issues(ctx: CheckContext) -> list[Issue]:
             elif e.derivation != Derivation.INCONSISTENT and alias not in scoped_derived:
                 issues.append(issue_for(e, "info", "derived", tr("issue.derived_other", derivation=e.derivation.value)))
     for alias in g.doc_order:
-        if g.role(alias) != "test" or not any(l.kind == "résultat" for l in g.downstreams.get(alias, [])):
+        if g.role(alias) != "test" or not g.has_result_source(alias):
             continue
         for e in g.elements(alias):
-            if not g.children(e.key, "résultat"):
+            if not g.results(e.key):
                 issues.append(issue_for(e, "warning", "test_without_result", tr("issue.test_without_result")))
     return issues
 
@@ -143,7 +152,7 @@ def check_attribute_required(ctx, spec):
     when_attr = spec.params.get("when_attribute")
     when = re.compile(spec.params.get("when_pattern") or ".+")
     for e in ctx.scope(spec):
-        if when_attr and not any(when.fullmatch(v) for v in e.attributes.get(when_attr, [])):
+        if when_attr and not any(when.fullmatch(v) for v in e.values(when_attr)):
             continue
         if not e.attr(attr).strip():
             message = (tr("issue.attribute_required_when", attribute=attr, condition=when_attr, pattern=when.pattern)
@@ -154,7 +163,7 @@ def check_attribute_required(ctx, spec):
 def check_attribute_pattern(ctx, spec):
     attr, pat = spec.params["attribute"], re.compile(spec.params["pattern"])
     for e in ctx.scope(spec):
-        for value in e.attributes.get(attr, []):
+        for value in e.values(attr):
             if not pat.fullmatch(value):
                 yield issue_for(e, spec.severity, "attribute_pattern",
                                 tr("issue.attribute_pattern", attribute=attr, value=value, pattern=pat.pattern), spec.name)
@@ -165,7 +174,7 @@ def check_attribute_values(ctx, spec):
     allowed = [str(v) for v in spec.params["values"]]
     split = spec.params.get("split")
     for e in ctx.scope(spec):
-        values = e.attributes.get(attr, [])
+        values = e.values(attr)
         values = sorted(_split(values, split)) if split else values
         for value in values:
             if value not in allowed:
@@ -205,11 +214,11 @@ def check_attribute_consistency(ctx, spec):
     mode = p.get("mode", "subset")
     kind = p.get("kind")
     for e in ctx.scope(spec):
-        values = _split(e.attributes.get(attr, []), split)
+        values = _split(e.values(attr), split)
         if not values:
             continue
         for parent in ctx.graph.parents(e.key, kind):
-            allowed = _split(parent.attributes.get(up_attr, []), split)
+            allowed = _split(parent.values(up_attr), split)
             if not allowed:
                 continue
             ok = values <= allowed if mode == "subset" else bool(values & allowed)

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+  <testsuite name="supervision" tests="5">
+    <testcase classname="essais.supervision" name="test_essai_01" time="0.4">
+      <properties><property name="essai" value="ESSAI-01"/></properties>
+    </testcase>
+    <testcase classname="essais.supervision" name="test_essai_02" time="0.4">
+      <properties><property name="essai" value="ESSAI-02"/></properties>
+    </testcase>
+    <testcase classname="essais.supervision" name="test_essai_03" time="0.4">
+      <properties><property name="essai" value="ESSAI-03"/></properties><failure message="purge non déclenchée à 90 jours"/>
+    </testcase>
+    <testcase classname="essais.supervision" name="test_essai_04" time="0.4">
+      <properties><property name="essai" value="ESSAI-04"/></properties>
+    </testcase>
+    <testcase classname="essais.supervision" name="test_essai_05" time="0.4">
+      <properties><property name="essai" value="ESSAI-05"/></properties><skipped message="banc redondant indisponible"/>
+    </testcase>
+  </testsuite>
+</testsuites>

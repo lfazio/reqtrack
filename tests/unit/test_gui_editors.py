@@ -6,10 +6,13 @@ import pytest
 
 pytest.importorskip("tkinter")
 
+from tkinter import ttk                                                       # noqa: E402
+
 from reqtrack import system                                                  # noqa: E402
 from reqtrack.core.checks import ParamSpec                                   # noqa: E402
 from reqtrack.core.model import (DEFAULT_FLAGS, AttributeRule, CheckSpec, ReferenceRule,  # noqa: E402
                                  RegexSpec)
+from reqtrack.core.project_io import validate_project                        # noqa: E402
 from reqtrack.gui.doctype_editor import DocTypeEditor, flow_mapping, inline_mapping  # noqa: E402
 from reqtrack.gui.project_tab import portable_path, unique_name              # noqa: E402
 from reqtrack.gui.widgets import (GREY, KO_COLOR, OK_COLOR, FormDialog, ParamDialog,  # noqa: E402
@@ -116,7 +119,7 @@ def test_TU_REQTRACK_0360_a_project_documents_and_links(mini_app, monkeypatch):
     app = mini_app
     tab = app.tab("project")
     assert [r[0] for r in tab.documents.rows()] == ["UP", "DOWN", "TST", "RES"]
-    assert tab.documents.rows()[0][3:] == ("3", tr("gui.state.ok"))
+    assert tab.documents.rows()[0][3:] == ("3", tr("gui.state.ok"), "")
     assert tab.links.rows() == [("DOWN", "couvre", "UP"), ("TST", "vérifie", "DOWN"), ("RES", "résultat", "TST")]
     app.mark_modified(False)
 
@@ -359,3 +362,46 @@ def test_TU_REQTRACK_0360_a_checks_tab(mini_app):
     tab.select(1)
     tab.on_remove()
     assert [c.name for c in app.project.checks] == ["justification IADT"]
+
+
+def test_TU_REQTRACK_0360_a_project_modifier_documents(mini_app):
+    app = mini_app
+    tab = app.tab("project")
+    app.mark_modified(False)
+    # RES est relié par un lien résultat : il ne peut devenir modificateur qu'une fois le lien retiré
+    with pytest.raises(ValueError, match="relié"):
+        tab.update_document("RES", modifies="TST")
+    tab.remove_link(2)
+    assert tab.update_document("RES", modifies="TST").modifies == "TST" and app.modified
+    assert {r[0]: r[5] for r in tab.documents.rows()}["RES"] == "TST"
+    # un modificateur ne peut être relié ; ni lui-même, ni inconnu, ni en chaîne
+    for down, up in (("RES", "TST"), ("TST", "RES")):
+        with pytest.raises(ValueError, match="relié"):
+            tab.add_link(down, up, "résultat")
+    new = app.project.base_dir / "autre.md"
+    for modifies, word in (("AUTRE", "lui-même"), ("ZZ", "inconnu"), ("RES", "chaîne")):
+        with pytest.raises(ValueError, match=word):
+            tab.add_document(new, alias="AUTRE", doc_type="RES", modifies=modifies)
+    with pytest.raises(ValueError, match="relié"):         # TST, relié par des liens, ne peut modifier
+        tab.update_document("TST", modifies="DOWN")
+    tab.add_document(app.project.base_dir / "note.md", alias="NOTE", doc_type="REQ")
+    tab.add_document(app.project.base_dir / "note_rt.md", alias="NOTE_RT", doc_type="RES", modifies="NOTE")
+    with pytest.raises(ValueError, match="chaîne"):        # NOTE est modifié : il ne peut modifier à son tour
+        tab.update_document("NOTE", modifies="TST")
+    assert tab.add_document(new, alias="AUTRE", doc_type="RES", modifies="TST").modifies == "TST"
+    # renommer le document modifié met à jour ses modificateurs ; le supprimer les rend indépendants
+    tab.update_document("TST", new_alias="PLAN")
+    assert [d.modifies for d in app.project.documents if d.alias in ("RES", "AUTRE")] == ["PLAN", "PLAN"]
+    assert not validate_project(app.project)
+    tab.remove_document("PLAN")
+    assert {d.alias: d.modifies for d in app.project.documents if d.modifies} == {"NOTE_RT": "NOTE"}
+
+    # dialogue : liste des documents modifiables (sans le document édité), validation et résultat
+    dialog = tab.document_dialog(app.project.document("RES"), modal=False)
+    combo = next(w for w in dialog.body.winfo_children()
+                 if isinstance(w, ttk.Combobox) and str(w.cget("textvariable")) == str(dialog.vars["modifies"]))
+    assert list(combo.cget("values"))[0] == "" and "RES" not in combo.cget("values") and "AUTRE" in combo.cget("values")
+    dialog.set("modifies", "RES")
+    assert dialog.ok() is False and "lui-même" in dialog.error_label.cget("text")
+    dialog.set("modifies", "DOWN")
+    assert dialog.ok() is True and dialog.result["modifies"] == "DOWN"

@@ -159,6 +159,17 @@ def validate_project(project: Project, check_kinds: Iterable[str] | None = None)
         aliases.add(doc.alias)
         if doc.type not in project.doc_types:
             issues.append(ValidationIssue(f"{kp}.type", tr("val.type_unknown", type=doc.type)))
+    modifiers = {d.alias for d in project.documents if d.modifies}
+    for i, doc in enumerate(project.documents):
+        if not doc.modifies:
+            continue
+        kp = f"documents[{i}].modifies"
+        if doc.modifies == doc.alias:
+            issues.append(ValidationIssue(kp, tr("val.modifies_self")))
+        elif doc.modifies not in aliases:
+            issues.append(ValidationIssue(kp, tr("val.modifies_unknown", alias=doc.modifies)))
+        elif doc.modifies in modifiers:
+            issues.append(ValidationIssue(kp, tr("val.modifies_chain", alias=doc.modifies)))
     for name, dt in project.doc_types.items():
         if dt.role not in ROLES:
             issues.append(ValidationIssue(f"doc_types.{name}.role",
@@ -172,6 +183,8 @@ def validate_project(project: Project, check_kinds: Iterable[str] | None = None)
             alias = getattr(link, end)
             if alias not in aliases:
                 issues.append(ValidationIssue(f"{kp}.{end}", tr("val.link_doc_unknown", alias=alias)))
+            elif alias in modifiers:
+                issues.append(ValidationIssue(f"{kp}.{end}", tr("val.modifier_linked", alias=alias)))
         if link.kind not in LINK_KINDS:
             issues.append(ValidationIssue(f"{kp}.kind", tr("val.link_kind", kind=link.kind,
                                                             expected=", ".join(LINK_KINDS))))

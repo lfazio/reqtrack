@@ -86,16 +86,14 @@ doc_types:
         pattern: '^\\[Méthode\\]\\s*(?P<value>[IADT])\\s*$'
     revision: '^(?P<base>.+)_(?P<rev>[a-z])$'
 
-  # Rapport de tests (un résultat par cas de test)
+  # Rapport de tests : document modificateur du plan (voir « modifies » ci-dessous). Chaque bloc
+  # [Test] ID ne porte que le résultat ; il complète le cas de même identifiant du plan, sans lien
+  # ni référence. Pour un rapport relié par un lien « résultat », ajouter une règle « references ».
   RAPPORT_TEST:
     role: résultat
     element:
       start: '^\\[Test\\]\\s+(?P<id>TEST_\\d{{4}}_[a-z])(?:\\s*:\\s*(?P<title>.+?))?\\s*$'
       end: '^(?=#{{1,6}}\\s)'
-    references:
-      - name: cas
-        pattern: '^\\[Test\\]\\s+(?P<ref>TEST_\\d{{4}}_[a-z])'
-        kind: résultat
     attributes:
       - name: verdict                # [Resultat] PASS ou FAIL
         pattern: '^\\[Resultat\\]\\s*(?P<value>PASS|FAIL)\\s*$'
@@ -108,12 +106,12 @@ documents:                      # chemins relatifs au répertoire de ce fichier
   - {{alias: BESOINS, path: besoins.docx, type: BESOINS_WORD}}
   - {{alias: SPEC, path: specification.md, type: SPECIFICATION}}
   - {{alias: TESTS, path: plan_tests.md, type: PLAN_TEST}}
-  - {{alias: RESULTATS, path: rapport_tests.md, type: RAPPORT_TEST}}
+  # modifies : RESULTATS complète les cas de TESTS (verdict, justification) au lieu d'être relié par un lien
+  - {{alias: RESULTATS, path: rapport_tests.md, type: RAPPORT_TEST, modifies: TESTS}}
 
 links:                          # le document aval cite le document amont
   - {{downstream: SPEC, upstream: BESOINS, kind: couvre}}
   - {{downstream: TESTS, upstream: SPEC, kind: vérifie}}
-  - {{downstream: RESULTATS, upstream: TESTS, kind: résultat}}
 
 checks:
   - name: Justification de la forme [IADT](, [IADT])

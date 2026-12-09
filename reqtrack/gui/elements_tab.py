@@ -40,9 +40,16 @@ def element_detail(result, element: Element) -> str:
     if status:
         lines.append(tr("gui.detail.vstatus", status=status))
     lines += ["", tr("gui.detail.text"), element.text, ""]
-    if element.attributes:
+    attributes = element.all_attributes()
+    if attributes:
         lines.append(tr("gui.detail.attributes"))
-        lines += [f"  {k} : {', '.join(v)}" for k, v in element.attributes.items()]
+        lines += [f"  {k} : {', '.join(v)}" + (f"  ({tr('gui.detail.from_modifier')})" if k in element.overlay else "")
+                  for k, v in attributes.items()]
+        lines.append("")
+    modifications = g.modifications.get(element.key, [])
+    if modifications:
+        lines.append(tr("gui.detail.modified_by"))
+        lines += [f"  {m.doc}:{m.id} ({m.location.label() or '—'})" for m in modifications]
         lines.append("")
     lines.append(tr("gui.detail.upstream"))
     for ref in element.references or []:
@@ -175,6 +182,8 @@ class ElementsTab(Tab):
             return
         total = shown = 0
         for alias in self.result.graph.doc_order:
+            if self.result.graph.is_modifier(alias):     # ses blocs complètent le document modifié
+                continue
             elements = self.visible_elements(alias)
             total += len(self.result.graph.elements(alias))
             shown += len(elements)
@@ -251,6 +260,8 @@ class ElementsTab(Tab):
         return True
 
     def select_document(self, alias: str) -> bool:
+        if self.result is not None and self.result.graph.is_modifier(alias):
+            alias = self.result.graph.modifier_targets[alias]
         if alias not in self.doc_iid:
             return False
         iid = self.doc_iid[alias]

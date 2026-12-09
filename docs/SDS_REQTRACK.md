@@ -147,6 +147,12 @@ Après la résolution des références, le composant Graphe de traçabilité att
 
 [Source] SP_REQTRACK_FR_0604_a, SP_REQTRACK_FR_0608_a, SP_REQTRACK_FR_0609_a, SP_REQTRACK_FR_0610_a
 
+[Exigence] AL_REQTRACK_FR_0240_a : Documents modificateurs
+
+Le composant Graphe de traçabilité indexe à part les éléments des documents déclarés modificateurs (attribut `modifies` du document dans le projet) : ces blocs ne participent ni aux liens, ni à la couverture, ni à l'impact. Après la résolution des références, il rattache chaque bloc à l'élément de même identifiant du document modifié (ou à son indice courant), lui superpose ses attributs sans modifier les attributs capturés, et conserve pour chaque élément la liste des blocs qui le complètent et pour chaque bloc son statut de rattachement. Le composant V&V obtient les résultats d'un cas de test auprès du graphe (éléments aval de nature `résultat` et blocs des modificateurs de rôle `résultat`) ; le composant Vérifications applique les vérifications aux blocs et signale les blocs rattachés à un indice courant ou sans correspondant ; le composant Persistance valide la déclaration ; l'IHM et la CLI présentent les documents modificateurs et le décompte des éléments complétés.
+
+[Source] SP_REQTRACK_FR_0708_a
+
 [Exigence] AL_REQTRACK_FR_0080_a : Composant Vérifications
 
 Le module `core.checks` produit les anomalies : vérifications intégrées (doublons, références inconnues ou obsolètes, éléments non couverts, éléments dérivés, cycles, tests sans résultat) et vérifications déclaratives enregistrées dans un registre par type, dont la vérification de cohérence entre un attribut aval et un attribut amont, et les vérifications de justification et de cohérence de dérivation exploitant la classification de dérivation.

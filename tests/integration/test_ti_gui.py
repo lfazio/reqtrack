@@ -42,12 +42,16 @@ def test_TI_REQTRACK_0100_a_gui_driven_on_reqtrack_docs(make_app, docs_copy, exp
 
     project = app.tab("project")
     rows = {r[0]: r for r in project.documents.rows()}
-    assert {alias: int(r[3]) for alias, r in rows.items()} == expected_docs["elements"]
+    modifiers = expected_docs["modifiers"]
+    blocks = {alias: m["blocks"] for alias, m in modifiers.items()}
+    assert {alias: int(r[3]) for alias, r in rows.items()} == {**expected_docs["elements"], **blocks}
+    assert {alias: r[5] for alias, r in rows.items() if r[5]} == {a: m["target"] for a, m in modifiers.items()}
     assert len(project.links.rows()) == len(app.project.links)
 
     elements = app.tab("elements")
     for alias, count in expected_docs["elements"].items():
         assert len(elements.rows(alias)) == count
+    assert not any(elements.rows(alias) for alias in modifiers)     # blocs affichés avec leur cas
     coverage = app.tab("coverage")
     assert len(coverage.view.tree.get_children("")) == len(app.project.links)
     assert all(c.percent == expected_docs["coverage_percent"] for c in app.result.coverage.values())
@@ -55,7 +59,7 @@ def test_TI_REQTRACK_0100_a_gui_driven_on_reqtrack_docs(make_app, docs_copy, exp
     assert matrix.link_var.get() == next(iter(app.result.coverage))
     assert 0 < matrix.drawn_cells <= len(matrix.model.rows) * len(matrix.model.cols)
     vcycle = app.tab("vcycle")
-    assert set(vcycle.boxes) == set(expected_docs["elements"])
+    assert set(vcycle.boxes) == set(expected_docs["elements"]) | set(modifiers)
     assert vcycle.boxes["BU"].level == 0 and vcycle.boxes["SDD"].level == 3
     assert vcycle.boxes["PTU"].y == vcycle.boxes["SDD"].y and vcycle.boxes["RTU"].side == "result"
     issues = app.tab("issues")

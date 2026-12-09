@@ -393,6 +393,22 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 
 [Résultat attendu] Une entrée par identifiant ; l'identifiant à deux cas est FAIL avec une justification ; l'identifiant en propriété est trouvé ; le gabarit personnalisé est respecté ; les résultats sont capturés.
 
+[Test] TV_REQTRACK_0400_a : Documents modificateurs
+
+[Source] SP_REQTRACK_FR_0708_a
+
+[Méthode] T
+
+[Prérequis] Projet d'essai : un document d'exigences, un plan de test dont un cas est à l'indice `b`, deux rapports déclarés modificateurs du plan (le second plus récent), contenant un bloc à l'indice `a` du cas révisé et un bloc sans cas correspondant ; une vérification de valeurs déclarée sur les rapports.
+
+[Procédure]
+
+1. Analyser le projet ; lire le statut de rattachement de chaque bloc, les attributs des cas, les anomalies et les statuts V&V.
+2. Déclarer successivement : un rapport qui se modifie lui-même, qui modifie un document inconnu, qui modifie l'autre rapport, puis un lien vers un rapport ; valider le projet.
+3. Exécuter `reqtrack analyse` sur le projet.
+
+[Résultat attendu] Chaque cas porte les attributs de son dernier bloc, ses attributs capturés restant inchangés ; le bloc à l'indice `a` complète l'indice `b` avec un avertissement ; le bloc sans correspondant est signalé et ignoré ; la vérification s'applique aux blocs ; les statuts V&V découlent des verdicts des blocs ; chaque déclaration de l'étape 2 est refusée par la validation ; la ligne de commande indique le document modifié et le nombre de cas complétés de chaque rapport.
+
 ### 3.5 Impact et évolutions
 
 [Test] TV_REQTRACK_0250_a : Impact amont et aval

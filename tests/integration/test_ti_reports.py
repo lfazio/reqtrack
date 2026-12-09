@@ -70,9 +70,9 @@ def test_TI_REQTRACK_0070_a_every_preset_every_format(docs_result, tmp_path, log
     # contenu attendu de quelques rapports sur la documentation
     synth = build_report(docs_result, PRESETS["synthese_couverture"], now=NOW)
     coverage = synth.sections[1].tables[0]
-    assert len(coverage.rows) == 11 and {r[-1] for r in coverage.rows} == {"100.0"}
+    assert len(coverage.rows) == len(docs_result.project.links) == 7 and {r[-1] for r in coverage.rows} == {"100.0"}
     counts = {r[0]: r[1:] for r in synth.sections[2].tables[0].rows}
-    assert "BU" not in counts and counts["SDD"] == ["62", "1", "0", "0", "0", "63"]
+    assert "BU" not in counts and counts["SDD"] == ["64", "1", "0", "0", "0", "65"]
     derived = build_report(docs_result, PRESETS["derivees"], now=NOW).sections[0].tables[1]
     assert [r[1] for r in derived.rows] == ["SDD_REQTRACK_NFR_0080_a"]
     assert sha256_tree(DOCS, "*") == before

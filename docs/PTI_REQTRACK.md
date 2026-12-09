@@ -210,3 +210,19 @@ Python 3.10 et 3.12, dépendances de `requirements.txt`, pytest, reportlab, Xvfb
 2. Analyser le journal des ouvertures de fichiers.
 
 [Résultat attendu] Les documents déclarés ne sont ouverts qu'en lecture ; toutes les ouvertures en écriture et tous les renommages sont précédés d'un appel à la garde d'écriture ; aucune écriture ne vise un document déclaré.
+
+[Test] TI_REQTRACK_0140_a : Boucle JUnit vers rapport modificateur
+
+[Source] AL_REQTRACK_FR_0240_a
+
+[Méthode] T
+
+[Prérequis] Copie de la documentation REQTRACK ; rapport JUnit synthétique nommé d'après les 13 cas TI, dont un en échec, plus un identifiant absent du plan.
+
+[Procédure]
+
+1. Convertir le JUnit en rapport Markdown avec les titres du projet.
+2. Réviser un cas du plan PTI de la copie (indice `b`), désigner le rapport produit comme document RTI (modificateur de PTI) et analyser.
+3. Enregistrer le projet de la copie et exécuter `reqtrack analyse`.
+
+[Résultat attendu] Bloc du cas révisé rattaché à l'indice `b` (avertissement), bloc inconnu signalé ; verdict et justification lus sur les cas du plan ; cas en échec FAILED et exigences SDS et SRS amont en échec ; les autres rapports complètent toujours leur plan ; décompte « 14 blocs, 13/13 » en ligne de commande ; documents originaux inchangés.

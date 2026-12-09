@@ -163,17 +163,20 @@ STD_TYPES = {
 
 @pytest.fixture
 def make_project(tmp_path):
-    """Crée un projet : ``docs`` = {alias: (type, contenu Markdown)} ; liens (aval, amont, nature)."""
+    """Crée un projet : ``docs`` = {alias: (type, contenu Markdown[, document modifié])} ;
+    liens (aval, amont, nature)."""
     from reqtrack.core.project_io import project_from_dict
 
     def _make(docs: dict, links=(), checks=(), settings=None, types=None, subdir="proj"):
         base = tmp_path / subdir
         base.mkdir(parents=True, exist_ok=True)
         documents = []
-        for alias, (dtype, content) in docs.items():
+        for alias, (dtype, content, *modifies) in docs.items():
             path = base / f"{alias}.md"
             path.write_text(textwrap.dedent(content).lstrip("\n"), encoding="utf-8")
             documents.append({"alias": alias, "path": path.name, "type": dtype})
+            if modifies:
+                documents[-1]["modifies"] = modifies[0]
         data = {"schema_version": 1, "project": {"name": "Mini", "version": "1"},
                 "settings": settings or {}, "doc_types": types or STD_TYPES, "documents": documents,
                 "links": [{"downstream": d, "upstream": u, "kind": k} for d, u, k in links],
@@ -417,3 +420,77 @@ def mini_docs():
 def mini_result(analysed):
     """Résultat d'analyse du mini-projet V."""
     return analysed(MINI_DOCS, MINI_LINKS)
+
+
+# --------------------------------------------------------------------------- jeux d'essai de dépôt
+ROOT = Path(__file__).resolve().parents[1]
+DOCS_DIR = ROOT / "docs"
+DOCS_PROJECT_FILE = DOCS_DIR / "reqtrack_docs.rqtk.yaml"
+EXAMPLES_DIR = ROOT / "examples"
+
+
+def _copy_files(sources, target: Path) -> None:
+    import shutil
+    target.mkdir(parents=True, exist_ok=True)
+    for path in sources:
+        shutil.copy2(path, target / path.name)
+
+
+@pytest.fixture
+def docs_copy(tmp_path) -> Path:
+    """Copie des documents Markdown et du projet de la documentation ; retourne le fichier projet.
+    Les documents d'origine (``docs/``) ne sont jamais modifiés : les essais travaillent sur la copie."""
+    _copy_files([*DOCS_DIR.glob("*.md"), DOCS_PROJECT_FILE], tmp_path / "docs")
+    return tmp_path / "docs" / DOCS_PROJECT_FILE.name
+
+
+@pytest.fixture
+def demo_copy(tmp_path) -> Path:
+    """Copie du projet d'exemple ``examples/demo`` (DOCX, PDF, Markdown, JUnit) ; retourne le fichier projet."""
+    _copy_files([p for p in (EXAMPLES_DIR / "demo").iterdir() if p.is_file()], tmp_path / "demo")
+    return tmp_path / "demo" / "demo.rqtk.yaml"
+
+
+def _load_example(name: str):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(f"reqtrack_example_{name}", EXAMPLES_DIR / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture(scope="session")
+def large_project(tmp_path_factory) -> Path:
+    """Jeu volumineux de ``examples/generate_large.py`` (5 000 éléments, 1 000 pages), généré une fois."""
+    pytest.importorskip("docx")
+    pytest.importorskip("reportlab")
+    return _load_example("generate_large").generate(tmp_path_factory.mktemp("large"))
+
+
+@pytest.fixture
+def screenshot(tmp_path):
+    """Capture d'écran d'une fenêtre (preuve des démonstrations IHM) dans ``$REQTRACK_SHOTS`` ou un
+    répertoire temporaire ; retourne le chemin de l'image et vérifie qu'elle n'est pas uniforme."""
+    import os
+    out = Path(os.environ.get("REQTRACK_SHOTS") or tmp_path / "captures")
+
+    def _shot(window, name: str) -> Path | None:
+        try:
+            from PIL import ImageGrab
+        except ImportError:                       # Pillow absent : démonstration sans image
+            return None
+        import time
+        window.update_idletasks()
+        window.update()
+        time.sleep(0.15)
+        window.update()
+        x, y = window.winfo_rootx(), window.winfo_rooty()
+        box = (x, y, x + window.winfo_width(), y + window.winfo_height())
+        display = os.environ.get("DISPLAY")
+        image = ImageGrab.grab(bbox=box, xdisplay=display) if display else ImageGrab.grab(bbox=box)
+        assert len(image.getcolors(1 << 16) or range(300)) > 8, f"capture « {name} » uniforme"
+        out.mkdir(parents=True, exist_ok=True)
+        path = out / f"{name}.png"
+        image.save(path)
+        return path
+    return _shot

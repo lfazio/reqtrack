@@ -1,0 +1,86 @@
+schema_version: 1
+project:
+  name: Supervision des stations de pompage
+  version: 1.0.0
+  description: Projet d'exemple mêlant DOCX, PDF, Markdown et JUnit, chacun avec sa propre convention.
+settings:
+  propagate_status: true
+
+doc_types:
+  # Spécification Word : exigences EXF dans un tableau, ENF en paragraphes de style « Exigence ».
+  # style_prefix préfixe chaque paragraphe par [[nom du style]].
+  SPECIFICATION_WORD:
+    role: exigence
+    extractor: docx
+    extractor_options: {style_prefix: true}
+    element:
+      start: '^\[\[[^\]]+\]\]\s*(?P<id>E[XN]F-\d{3})\s*:\s*(?P<title>.+?)\s*$'
+      end: '^(?=\[\[Heading)'
+    attributes:
+      - {name: priorite, pattern: 'Priorité\s*:\s*(?P<value>\w+)'}
+
+  # Conception PDF : en-tête et numéros de page retirés par ignore_lines.
+  CONCEPTION_PDF:
+    role: exigence
+    extractor: pdf
+    ignore_lines: ['Supervision des stations de pompage — .*', 'Page \d+/\d+']
+    element:
+      start: '^(?P<id>CPT_\d{3})\s+—\s+(?P<title>.+?)\s*$'
+    references:
+      - {name: couvre, pattern: '^Couvre\s*:\s*(?P<refs>.+)$', item_pattern: 'E[XN]F-\d{3}', kind: couvre}
+
+  # Cas d'essai Markdown.
+  ESSAIS_MD:
+    role: test
+    element:
+      start: '^##\s+(?P<id>ESSAI-\d{2})\s*:\s*(?P<title>.+?)\s*$'
+      end: '^(?=#{1,2}\s)'
+    references:
+      - {name: verifie, pattern: '^Vérifie\s*:\s*(?P<refs>.+)$', item_pattern: 'CPT_\d{3}', kind: vérifie}
+    attributes:
+      - {name: methode, pattern: '^Méthode\s*:\s*(?P<value>[IADT])\s*$'}
+
+  # Résultats JUnit capturés directement : l'identifiant du cas est une propriété « essai ».
+  RESULTATS_JUNIT:
+    role: résultat
+    extractor: junit
+    element:
+      start: '^\[testcase\]\s+(?P<id>\S+)'
+    references:
+      - {name: cas, pattern: '^\[property\]\s*essai\s*=\s*(?P<ref>ESSAI-\d{2})', kind: résultat}
+    attributes:
+      - {name: verdict, pattern: '^\[verdict\]\s*(?P<value>\w+)'}
+      - {name: message, pattern: '^\[message\]\s*(?P<value>.+?)\s*$'}
+    verdict_attribute: verdict
+    verdict_map: {passed: PASSED, failed: FAILED, error: FAILED, skipped: NOT_RUN}
+
+documents:
+  - {alias: SPEC, path: specification.docx, type: SPECIFICATION_WORD, description: Spécification du système}
+  - {alias: CONC, path: conception.pdf, type: CONCEPTION_PDF, description: Dossier de conception}
+  - {alias: ESSAIS, path: essais.md, type: ESSAIS_MD, description: Plan d'essais}
+  - {alias: RESULTATS, path: essais_junit.xml, type: RESULTATS_JUNIT, description: Résultats de la campagne}
+
+links:
+  - {downstream: CONC, upstream: SPEC, kind: couvre}
+  - {downstream: ESSAIS, upstream: CONC, kind: vérifie}
+  - {downstream: RESULTATS, upstream: ESSAIS, kind: résultat}
+
+checks:
+  - name: Priorité renseignée
+    kind: attribute_values
+    severity: warning
+    documents: [SPEC]
+    params: {attribute: priorite, values: [haute, normale, basse]}
+  - name: Méthode d'essai obligatoire
+    kind: attribute_required
+    severity: error
+    documents: [ESSAIS]
+    params: {attribute: methode}
+
+reports:
+  - name: essais_en_echec
+    title: Essais en échec ou non exécutés
+    format: html
+    output: ../../build/demo_essais_en_echec.html
+    sections:
+      - {kind: failed_tests, title: Essais à reprendre}

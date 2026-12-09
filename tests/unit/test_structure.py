@@ -5,7 +5,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PKG = ROOT / "reqtrack"
-TEST_NAME = re.compile(r"^test_T[UI]_REQTRACK_\d{4}_[a-z]_\w+$")
+TEST_NAME = re.compile(r"^test_T(?P<level>[UIVA])_REQTRACK_\d{4}_[a-z]_\w+$")
+LEVEL_OF_DIR = {"unit": "U", "integration": "I", "validation": "V", "acceptance": "A"}
 
 
 def _imports(path: Path) -> set[str]:
@@ -42,8 +43,15 @@ def test_TU_REQTRACK_0060_a_packaging():
 
 
 def test_TU_REQTRACK_0060_a_test_naming_convention():
+    """Chaque fonction de test porte l'identifiant d'un cas du niveau de son répertoire
+    (TU : unit, TI : integration, TV : validation, TA : acceptance)."""
+    found = set()
     for path in (ROOT / "tests").rglob("test_*.py"):
+        level = LEVEL_OF_DIR[path.relative_to(ROOT / "tests").parts[0]]
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in tree.body:
             if isinstance(node, ast.FunctionDef) and node.name.startswith("test"):
-                assert TEST_NAME.match(node.name), f"{path.name}::{node.name}"
+                m = TEST_NAME.match(node.name)
+                assert m and m.group("level") == level, f"{path.name}::{node.name}"
+                found.add(level)
+    assert found == set(LEVEL_OF_DIR.values())

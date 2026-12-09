@@ -11,13 +11,13 @@
 
 ## 1. Objet
 
-Ce rapport consigne les résultats de l'exécution du plan PTV_REQTRACK. Chaque résultat suit le gabarit `[Test] <identifiant du cas> : <titre>` (titre facultatif), puis `[Resultat] PASS` (réussi) ou `[Resultat] FAIL` (échoué ou non exécuté) ; tout FAIL est suivi de `[Justification] <texte de la justification>`. La version du logiciel et la date de la campagne figurent dans l'en-tête. Exécution : automatisée (pytest) et démonstrations IHM.
+Ce rapport consigne les résultats de l'exécution du plan PTV_REQTRACK. Il est déclaré document modificateur de PTV_REQTRACK (`modifies: PTV` dans le projet) : chaque bloc complète le cas de même identifiant du plan, dont il ne reprend que le résultat. Chaque résultat suit le gabarit `[Test] <identifiant du cas> : <titre>` (titre facultatif), puis `[Resultat] PASS` (réussi) ou `[Resultat] FAIL` (échoué ou non exécuté) ; tout FAIL est suivi de `[Justification] <texte de la justification>`. La version du logiciel et la date de la campagne figurent dans l'en-tête. Exécution : automatisée (pytest) et démonstrations IHM.
 
 ## 2. Synthèse
 
 | Cas | PASS | FAIL |
 |---|---|---|
-| 39 | 0 | 39 |
+| 40 | 0 | 40 |
 
 ## 3. Résultats
 
@@ -250,6 +250,12 @@ Ce rapport consigne les résultats de l'exécution du plan PTV_REQTRACK. Chaque 
 [Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
 [Test] TV_REQTRACK_0350_a
+
+[Resultat] FAIL
+
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+
+[Test] TV_REQTRACK_0400_a
 
 [Resultat] FAIL
 

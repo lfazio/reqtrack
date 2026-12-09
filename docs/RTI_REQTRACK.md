@@ -11,13 +11,13 @@
 
 ## 1. Objet
 
-Ce rapport consigne les résultats de l'exécution du plan PTI_REQTRACK. Chaque résultat suit le gabarit `[Test] <identifiant du cas> : <titre>` (titre facultatif), puis `[Resultat] PASS` (réussi) ou `[Resultat] FAIL` (échoué ou non exécuté) ; tout FAIL est suivi de `[Justification] <texte de la justification>`. La version du logiciel et la date de la campagne figurent dans l'en-tête. Exécution : automatisée (pytest) — remplacé par la sortie de `reqtrack junit2md`.
+Ce rapport consigne les résultats de l'exécution du plan PTI_REQTRACK. Il est déclaré document modificateur de PTI_REQTRACK (`modifies: PTI` dans le projet) : chaque bloc complète le cas de même identifiant du plan, dont il ne reprend que le résultat. Chaque résultat suit le gabarit `[Test] <identifiant du cas> : <titre>` (titre facultatif), puis `[Resultat] PASS` (réussi) ou `[Resultat] FAIL` (échoué ou non exécuté) ; tout FAIL est suivi de `[Justification] <texte de la justification>`. La version du logiciel et la date de la campagne figurent dans l'en-tête. Exécution : automatisée (pytest) — remplacé par la sortie de `reqtrack junit2md`.
 
 ## 2. Synthèse
 
 | Cas | PASS | FAIL |
 |---|---|---|
-| 13 | 0 | 13 |
+| 14 | 0 | 14 |
 
 ## 3. Résultats
 
@@ -94,6 +94,12 @@ Ce rapport consigne les résultats de l'exécution du plan PTI_REQTRACK. Chaque 
 [Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
 [Test] TI_REQTRACK_0130_a
+
+[Resultat] FAIL
+
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+
+[Test] TI_REQTRACK_0140_a
 
 [Resultat] FAIL
 

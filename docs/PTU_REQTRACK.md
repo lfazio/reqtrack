@@ -509,3 +509,15 @@ Python 3.10 et 3.12, pytest, pytest-cov, reportlab (génération de PDF), Xvfb p
 [Procédure] Protéger des chemins (absolus, relatifs, via lien symbolique) ; appeler `is_protected`, `check_writable` et `open_output` sur des chemins protégés, existants et nouveaux, avec et sans écrasement ; appeler `protect_project` sur un projet ; appeler `compat.write_text` sur un chemin protégé.
 
 [Résultat attendu] `ProtectedPathError` pour tout chemin protégé, quelle que soit sa forme, et pour un fichier existant sans écrasement ; écriture réalisée sinon ; ensemble protégé égal aux chemins des documents du projet.
+
+[Test] TU_REQTRACK_0420_a : Documents modificateurs
+
+[Source] SDD_REQTRACK_FR_0550_a, SDD_REQTRACK_FR_0560_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py` ; affichage virtuel pour le volet IHM.
+
+[Procédure] Analyser un mini-projet dont deux rapports modifient un plan (bloc exact, bloc à l'indice antérieur, bloc inconnu, cas complété deux fois, attribut masqué) ; réappliquer les modificateurs ; reconstruire le graphe sans le second rapport ; contrôler la V&V, les vérifications sur les blocs, un cas sans bloc, la validation des quatre déclarations invalides et l'aller-retour YAML de `modifies` ; dans l'IHM, éditer les documents (colonne, dialogue, refus de lien, renommage, suppression), lire le détail d'un cas, l'onglet Éléments et la boîte du cycle en V.
+
+[Résultat attendu] Statuts `resolved`, `obsolete`, `unknown` et avertissements correspondants ; surcouche du dernier bloc sans altération des attributs capturés, hors égalité et sérialisation, identique après réapplication ; résultat retenu par date ; vérifications appliquées aux blocs ; erreurs de validation sur les clés attendues ; `modifies` conservé ; affichages IHM conformes.

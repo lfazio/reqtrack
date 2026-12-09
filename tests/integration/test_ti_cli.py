@@ -19,7 +19,7 @@ def reqtrack(*args, cwd):
     return proc.returncode, proc.stdout, proc.stderr
 
 
-def test_TI_REQTRACK_0090_a_cli_end_to_end(docs_copy, tmp_path, junit_file):
+def test_TI_REQTRACK_0090_a_cli_end_to_end(docs_copy, tmp_path, junit_file, expected_docs):
     docs = docs_copy.parent
     before = sha256_tree(docs)
     work = tmp_path / "travail"
@@ -27,7 +27,12 @@ def test_TI_REQTRACK_0090_a_cli_end_to_end(docs_copy, tmp_path, junit_file):
 
     code, out, err = reqtrack("analyse", docs_copy, cwd=work)
     assert code == 0, err
-    assert "12 documents, 419 éléments" in out and out.count("100.0 %") == 11
+    total = sum(expected_docs["elements"].values())
+    assert f"12 documents, {total} éléments" in out and out.count("100.0 %") == 7 + 4
+    assert "Documents modificateurs" in out
+    for report, info in expected_docs["modifiers"].items():
+        plan, n = info["target"], info["blocks"]
+        assert any(line.split()[:4] == [report, "→", plan, str(n)] and f"{n}/{n}" in line for line in out.splitlines())
     assert "Anomalies : 0 erreur(s), 0 avertissement(s), 1 information(s)" in out
     code, out, _ = reqtrack("analyse", docs_copy, "--fail-on", "info", "--quiet", cwd=work)
     assert code == 1 and "Seuil « info » atteint" in out

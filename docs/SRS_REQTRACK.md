@@ -474,6 +474,14 @@ L'outil doit convertir un rapport JUnit XML en rapport de test Markdown dont le 
 
 [Justification] T
 
+[Exigence] SP_REQTRACK_FR_0708_a : Documents modificateurs
+
+L'outil doit permettre de déclarer qu'un document en modifie un autre. Chaque élément capturé dans un document modificateur (bloc) doit compléter l'élément de même identifiant du document modifié, ou à défaut l'indice de révision courant de cet identifiant avec un avertissement, en superposant ses attributs à ceux de l'élément sans les altérer, ceux du dernier bloc appliqué l'emportant ; un bloc sans élément correspondant doit être signalé par un avertissement et ignoré. Les blocs ne doivent pas être des éléments de traçabilité : un document modificateur ne peut être relié par un lien, ne peut se modifier lui-même ni modifier un document modificateur. Les blocs d'un document modificateur de rôle `résultat` doivent constituer les résultats des cas de test du document modifié pour la vérification et la validation ; les vérifications déclarées sur un document modificateur doivent s'appliquer à ses blocs. L'IHM et la ligne de commande doivent indiquer, pour chaque document modificateur, le document modifié et le nombre d'éléments complétés.
+
+[Source] BU_REQTRACK_0022, BU_REQTRACK_0007
+
+[Justification] T, D
+
 ### 3.8 Impact et évolutions
 
 [Exigence] SP_REQTRACK_FR_0801_a : Impact aval

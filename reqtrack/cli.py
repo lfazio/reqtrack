@@ -133,6 +133,15 @@ def cmd_analyse(args) -> int:
         _out(tr("cli.coverage"))
         for label, cov in result.coverage.items():
             _out(f"  {label:<24} {cov.link.kind:<10} {cov.covered:>5}/{cov.total:<5} {cov.percent:>6.1f} %")
+        g = result.graph
+        if g.modifier_targets:
+            _out(tr("cli.modifiers"))
+            for alias, target in g.modifier_targets.items():
+                total = len(g.elements(target))
+                done = sum(1 for e in g.elements(target) if any(m.doc == alias for m in g.modifications.get(e.key, [])))
+                pct = 100.0 * done / total if total else 0.0
+                _out(f"  {alias + ' → ' + target:<24} {tr('cli.modifier_blocks', n=len(g.modifier_elements(alias))):<10} "
+                     f"{done:>5}/{total:<5} {pct:>6.1f} %")
     _out(tr("cli.issues", error=result.count("error"), warning=result.count("warning"), info=result.count("info")))
     if not args.quiet:
         for issue in result.issues:

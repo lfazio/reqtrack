@@ -68,6 +68,9 @@ def compute_levels(project) -> dict[str, int]:
             if (link.kind == kind and roles.get(link.downstream) == role and roles.get(link.upstream) == wanted
                     and link.upstream in levels):
                 levels[link.downstream] = max(levels.get(link.downstream, -1), levels[link.upstream])
+    for doc in project.documents:          # document modificateur : au niveau du document modifié
+        if doc.modifies and doc.modifies in levels:
+            levels[doc.alias] = levels[doc.modifies]
     return levels
 
 
@@ -84,8 +87,11 @@ def layout(project) -> dict[str, Box]:
         if link.kind == "résultat" and roles.get(link.downstream) == "résultat":
             tests_of.setdefault(link.downstream, link.upstream)
     for doc in project.documents:
+        if doc.modifies:
+            tests_of[doc.alias] = doc.modifies
+    for doc in project.documents:
         alias, role = doc.alias, roles.get(doc.alias)
-        if alias not in levels or role not in ("exigence", "test"):
+        if alias not in levels or role not in ("exigence", "test") or doc.modifies:
             continue
         lvl = levels[alias]
         side = "left" if role == "exigence" else "right"
@@ -123,12 +129,12 @@ def _percent(part: int, total: int) -> float | None:
 def box_stats(result, alias: str) -> dict:
     """Chiffres affichés dans la boîte d'un document."""
     g, vv = result.graph, result.vv
-    elements = g.elements(alias)
+    elements = g.document_elements(alias)
     role = g.role(alias)
     cov = g.doc_coverage(alias)
     stats = {"alias": alias, "role": role, "elements": len(elements),
              "coverage": cov.percent if cov is not None else None, "verified": None,
-             "justified": 0, "unjustified": 0, "verdicts": None}
+             "justified": 0, "unjustified": 0, "verdicts": None, "modifies": g.modifier_targets.get(alias)}
     if role == "résultat":
         verdicts = {v: 0 for v in Verdict}
         for e in elements:
@@ -204,6 +210,13 @@ class VCycleTab(Tab):
             x2, y2 = border_point(up, *down.center)
             dash = () if link.kind == "couvre" else (4, 3)
             c.create_line(x1, y1, x2, y2, arrow="last", fill="#546e7a", width=1.5, dash=dash, tags=("link",))
+        for doc in project.documents:          # document modificateur → document modifié (pointillés fins)
+            down, up = self.boxes.get(doc.alias), self.boxes.get(doc.modifies) if doc.modifies else None
+            if down is None or up is None:
+                continue
+            x1, y1 = border_point(down, *up.center)
+            x2, y2 = border_point(up, *down.center)
+            c.create_line(x1, y1, x2, y2, arrow="last", fill="#6a1b9a", width=1.5, dash=(2, 2), tags=("modifier",))
         for alias, box in self.boxes.items():
             self._draw_box(box, self.stats.get(alias))
         bbox = c.bbox("all")
@@ -218,6 +231,8 @@ class VCycleTab(Tab):
                            tags=("box", tag))
         x, y = box.x + 8, box.y + 6
         title = box.alias if stats is None else f"{box.alias} ({stats['elements']})"
+        if stats is not None and stats.get("modifies"):
+            title = tr("gui.vcycle.modifier", alias=box.alias, target=stats["modifies"], count=stats["elements"])
         c.create_text(x, y, text=title, anchor="nw", font="TkHeadingFont", tags=("box", tag))
         if stats is None:
             return

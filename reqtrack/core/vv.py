@@ -128,13 +128,13 @@ class VVAnalyzer:
         g, res = self.graph, self.result
         for alias in g.doc_order:
             if g.role(alias) == "résultat":
-                for e in g.elements(alias):
+                for e in g.document_elements(alias):           # blocs des modificateurs compris
                     res.result_verdict[e.key] = self.verdict_of(e)
         for alias in g.doc_order:
             if g.role(alias) != "test":
                 continue
             for test in g.elements(alias):
-                results = g.children(test.key, "résultat")
+                results = g.results(test.key)
                 if not results:
                     res.test_status[test.key] = Verdict.NOT_RUN
                     res.tests_without_result.append(test)

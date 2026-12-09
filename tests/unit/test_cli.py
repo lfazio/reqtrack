@@ -194,7 +194,8 @@ def test_TU_REQTRACK_0340_a_init(capsys, tmp_path):
     project = load_project(target)
     assert validate_project(project, CHECKS.keys()) == []
     assert {"SPECIFICATION", "BESOINS_WORD", "PLAN_TEST", "RAPPORT_TEST"} <= set(project.doc_types)
-    assert project.reports and project.checks and len(project.links) == 3
+    assert project.reports and project.checks and len(project.links) == 2
+    assert project.document("RESULTATS").modifies == "TESTS"     # rapport modificateur du plan
     before = digest(target)
     code, _, err = run(capsys, "init", target)
     assert code == 2 and "existe déjà" in err and digest(target) == before
