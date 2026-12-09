@@ -281,8 +281,19 @@ def test_TU_REQTRACK_0350_a_junit_dialog(mini_app, junit_file, tmp_path, pump):
     dialog.set("id_pattern", r"TU_X_\d{4}_[a-z]")
     assert dialog.ok() is True
     pump(app, lambda: not app.tasks)
-    assert "TU_X_0002_a : KO" in (tmp_path / "rapport_tu.md").read_text(encoding="utf-8")
+    assert "[Test] TU_X_0002_a\n\n[Resultat] FAIL\n\n[Justification] Échec : assert 1 == 2" in (
+        tmp_path / "rapport_tu.md").read_text(encoding="utf-8")
     assert app.status_var.get() == tr("cli.junit_done", path=tmp_path / "rapport_tu.md")
+
+    xml = tmp_path / "mini.xml"                          # titres repris des plans de la dernière analyse
+    xml.write_text('<testsuite><testcase classname="c" name="test_T_2_a"/></testsuite>', encoding="utf-8")
+    dialog = app.junit_dialog(modal=False)
+    dialog.set("xml", str(xml))
+    dialog.set("output", str(tmp_path / "rapport_t.md"))
+    dialog.set("id_pattern", r"T_\d_a")
+    assert dialog.ok() is True
+    pump(app, lambda: not app.tasks)
+    assert "[Test] T_2_a : Test deux\n\n[Resultat] PASS\n" in (tmp_path / "rapport_t.md").read_text(encoding="utf-8")
 
     res = app.project.base_dir / "RES.md"               # document déclaré : jamais écrasé
     before = res.read_bytes()

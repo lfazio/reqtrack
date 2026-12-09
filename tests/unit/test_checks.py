@@ -137,3 +137,22 @@ def test_TU_REQTRACK_0250_a_derived_check_scope_silences_builtin(analysed):
     r = analysed({"UP": ("REQ", UP), "B": ("REQ", "[R] B_9_a : seule\n")}, links=[("B", "UP", "couvre")],
                  checks=[check("derived_justified", "error")])
     assert [(i.code, i.severity) for i in r.issues if i.element == "B_9_a"] == [("derived_undeclared", "error")]
+
+
+def test_TU_REQTRACK_0250_a_conditional_attribute_required(analysed):
+    r = analysed({"UP": ("REQ", UP), "B": ("REQ", DECL)}, links=[("B", "UP", "couvre")], checks=[
+        dict(check("attribute_required", attribute="derivee", when_attribute="justification", when_pattern="T.*"),
+             name="si T"),
+        dict(check("attribute_required", attribute="derivee", when_attribute="justification"), name="si présent"),
+        dict(check("attribute_required", attribute="derivee", when_attribute="justification", when_pattern="("),
+             name="invalide"),
+    ])
+    by_check = {}
+    for i in r.issues:
+        if i.check:
+            by_check.setdefault(i.check, []).append(i)
+    # B_3_a et b_4 n'ont pas de justification : non contrôlés ; B_5_a (D) ne correspond pas à T.*
+    assert [i.element for i in by_check["si T"]] == ["B_1_a", "B_2_a"]
+    assert [i.element for i in by_check["si présent"]] == ["B_1_a", "B_2_a", "B_5_a"]
+    assert "« justification » correspond à « T.* »" in by_check["si T"][0].message
+    assert [i.code for i in by_check["invalide"]] == ["check_failure"]

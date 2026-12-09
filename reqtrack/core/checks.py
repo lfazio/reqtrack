@@ -137,10 +137,18 @@ def check_id_pattern(ctx, spec):
 
 
 def check_attribute_required(ctx, spec):
+    """Attribut obligatoire ; avec ``when_attribute``, seulement pour les éléments dont une valeur de
+    cet attribut correspond entièrement à ``when_pattern`` (par défaut : une valeur non vide)."""
     attr = spec.params["attribute"]
+    when_attr = spec.params.get("when_attribute")
+    when = re.compile(spec.params.get("when_pattern") or ".+")
     for e in ctx.scope(spec):
+        if when_attr and not any(when.fullmatch(v) for v in e.attributes.get(when_attr, [])):
+            continue
         if not e.attr(attr).strip():
-            yield issue_for(e, spec.severity, "attribute_required", tr("issue.attribute_required", attribute=attr), spec.name)
+            message = (tr("issue.attribute_required_when", attribute=attr, condition=when_attr, pattern=when.pattern)
+                       if when_attr else tr("issue.attribute_required", attribute=attr))
+            yield issue_for(e, spec.severity, "attribute_required", message, spec.name)
 
 
 def check_attribute_pattern(ctx, spec):
@@ -214,8 +222,11 @@ def check_attribute_consistency(ctx, spec):
 
 register_check("id_pattern", check_id_pattern, [ParamSpec("pattern", "regex")],
                "L'identifiant doit correspondre entièrement à l'expression.")
-register_check("attribute_required", check_attribute_required, [ParamSpec("attribute")],
-               "L'attribut doit être présent et non vide.")
+register_check("attribute_required", check_attribute_required,
+               [ParamSpec("attribute"), ParamSpec("when_attribute", "str", False),
+                ParamSpec("when_pattern", "regex", False)],
+               "L'attribut doit être présent et non vide ; avec une condition, seulement pour les éléments "
+               "dont l'attribut de condition correspond à l'expression (par exemple justification exigée si FAIL).")
 register_check("attribute_pattern", check_attribute_pattern,
                [ParamSpec("attribute"), ParamSpec("pattern", "regex")],
                "Chaque valeur de l'attribut doit correspondre entièrement à l'expression.")

@@ -4,19 +4,19 @@ import re
 import pytest
 
 from reqtrack.core.analysis import analyse
-from reqtrack.core.junit import junit_to_markdown
+from reqtrack.core.junit import junit_to_markdown, titles_from_project
 from reqtrack.core.project_io import load_project
 from reqtrack.core.vv import Verdict, VStatus
 from reqtrack.errors import ProtectedPathError
 
 OUTCOMES = ["", '<failure message="assertion">trace</failure>', "<skipped/>", '<error message="boom"/>']
-EXPECTED = [Verdict.PASSED, Verdict.FAILED, Verdict.NOT_RUN, Verdict.FAILED]
+EXPECTED = [Verdict.PASSED, Verdict.FAILED, Verdict.FAILED, Verdict.FAILED]     # non exécuté → FAIL justifié
 
 
 def _junit(ids):
     cases = [f'<testcase classname="tests.unit.test_m{i % 7}" name="test_{ident}_cas" time="0.01">'
              f"{OUTCOMES[i % 4]}</testcase>" for i, ident in enumerate(ids)]
-    # un second cas en échec pour le premier identifiant : KO l'emporte sur OK
+    # un second cas en échec pour le premier identifiant : FAIL l'emporte sur PASS
     cases.append(f'<testcase classname="tests.unit.test_x" name="test_{ids[0]}_bis"><failure/></testcase>')
     return ('<?xml version="1.0" encoding="utf-8"?>\n<testsuites><testsuite name="pytest">'
             + "".join(cases) + "</testsuite></testsuites>\n")
@@ -32,16 +32,21 @@ def test_TI_REQTRACK_0080_a_junit_loop(docs_copy):
     with pytest.raises(ProtectedPathError):
         junit_to_markdown(xml, d / "RTU_REQTRACK.md", r"TU_REQTRACK_\d{4}_[a-z]", force=True)
     out = junit_to_markdown(xml, d / "RTU_junit.md", r"TU_REQTRACK_\d{4}_[a-z]", title="RTU", version="0.1.0",
-                            date="2026-12-08")
+                            date="2026-12-08", titles=titles_from_project(p))
     p.document("RTU").path = out.name
     r = analyse(p, use_cache=False)
+    # titres repris du plan, justification présente pour chaque FAIL (vérification du projet satisfaite)
+    plan = {e.id: e.title for e in r.graph.elements("PTU")}
+    rtu = r.graph.elements("RTU")
+    assert [e.id for e in rtu] == ids and all(e.title == plan[e.id] for e in rtu)
+    assert all(bool(e.attr("justification")) == (e.attr("verdict") == "FAIL") for e in rtu)
 
     expected = {ident: EXPECTED[i % 4] for i, ident in enumerate(ids)}
     expected[ids[0]] = Verdict.FAILED
     assert {ident: r.vv.test_status[("PTU", ident)] for ident in ids} == expected
     assert r.coverage["RTU>PTU"].ratio == 1.0 and not r.vv.tests_without_result
     assert not [i for i in r.issues if i.doc == "RTU" and i.severity == "error"]
-    # propagation : une exigence SDD vérifiée par un cas KO est en échec, ainsi que ses amonts
+    # propagation : une exigence SDD vérifiée par un cas FAIL est en échec, ainsi que ses amonts
     failed_test = ("PTU", ids[1])
     sdd = r.graph.parents(failed_test, "vérifie")[0]
     assert r.vv.req_status[sdd.key] == VStatus.FAILED

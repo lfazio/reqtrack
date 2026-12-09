@@ -10,7 +10,7 @@
 
 ## 1. Objet et stratégie
 
-Ce plan décrit les tests unitaires de REQTRACK, qui vérifient chaque exigence de conception détaillée de SDD_REQTRACK au niveau des fonctions et des classes, isolément (dépendances remplacées par des objets factices lorsque nécessaire). Les cas de méthode T sont réalisés par des fonctions pytest de `tests/unit/` dont le nom contient l'identifiant du cas (`test_TU_REQTRACK_NNNN_x_…`) ; un cas peut être réalisé par plusieurs fonctions, son verdict étant KO si l'une échoue. Le rapport RTU_REQTRACK est produit par `reqtrack junit2md`.
+Ce plan décrit les tests unitaires de REQTRACK, qui vérifient chaque exigence de conception détaillée de SDD_REQTRACK au niveau des fonctions et des classes, isolément (dépendances remplacées par des objets factices lorsque nécessaire). Les cas de méthode T sont réalisés par des fonctions pytest de `tests/unit/` dont le nom contient l'identifiant du cas (`test_TU_REQTRACK_NNNN_x_…`) ; un cas peut être réalisé par plusieurs fonctions, son verdict étant FAIL si l'une échoue ou n'est pas exécutée. Le rapport RTU_REQTRACK est produit par `reqtrack junit2md`.
 
 ## 2. Environnement
 

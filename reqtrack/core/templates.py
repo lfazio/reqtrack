@@ -90,19 +90,19 @@ doc_types:
   RAPPORT_TEST:
     role: résultat
     element:
-      start: '^\\[Résultat\\]\\s+(?P<id>TEST_\\d{{4}}_[a-z])\\s*:\\s*(?P<title>\\S+)\\s*$'
+      start: '^\\[Test\\]\\s+(?P<id>TEST_\\d{{4}}_[a-z])(?:\\s*:\\s*(?P<title>.+?))?\\s*$'
+      end: '^(?=#{{1,6}}\\s)'
     references:
       - name: cas
-        pattern: '^\\[Résultat\\]\\s+(?P<ref>TEST_\\d{{4}}_[a-z])'
+        pattern: '^\\[Test\\]\\s+(?P<ref>TEST_\\d{{4}}_[a-z])'
         kind: résultat
     attributes:
-      - name: verdict
-        pattern: '^\\[Résultat\\]\\s+\\S+\\s*:\\s*(?P<value>OK|KO|NE|NA)\\s*$'
-      - name: date
-        pattern: '^\\[Date\\]\\s*(?P<value>\\S+)'
+      - name: verdict                # [Resultat] PASS ou FAIL
+        pattern: '^\\[Resultat\\]\\s*(?P<value>PASS|FAIL)\\s*$'
+      - name: justification          # obligatoire si FAIL (vérification ci-dessous)
+        pattern: '^\\[Justification\\]\\s*(?P<value>.+?)\\s*$'
     verdict_attribute: verdict
-    verdict_map: {{OK: PASSED, KO: FAILED, NE: NOT_RUN, NA: NOT_APPLICABLE}}
-    date_attribute: date
+    verdict_map: {{PASS: PASSED, FAIL: FAILED}}
 
 documents:                      # chemins relatifs au répertoire de ce fichier
   - {{alias: BESOINS, path: besoins.docx, type: BESOINS_WORD}}
@@ -121,6 +121,11 @@ checks:
     severity: error
     documents: [SPEC]
     params: {{attribute: justification, pattern: '[IADT](?:\\s*,\\s*[IADT])*'}}
+  - name: Justification de tout résultat FAIL
+    kind: attribute_required
+    severity: error
+    documents: [RESULTATS]
+    params: {{attribute: justification, when_attribute: verdict, when_pattern: FAIL}}
   - name: Source obligatoire (sauf dérivée justifiée)
     kind: reference_required
     severity: error

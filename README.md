@@ -282,15 +282,29 @@ pytest --junitxml=build/junit.xml
 reqtrack junit2md build/junit.xml -o build/RTU.md --id-pattern 'TU_\w+_\d{4}_[a-z]' --project projet.rqtk.yaml
 ```
 
-Les identifiants de cas sont cherchés dans `classe::nom` et dans les propriétés des cas :
+Les identifiants de cas sont cherchés dans `classe::nom` et dans les propriétés des cas. Chaque
+identifiant reçoit un verdict `PASS` ou `FAIL` :
 
-- `passed` donne OK ;
-- `failed` et `error` donnent KO ;
-- `skipped` donne NE.
+- `PASS` si tous les cas JUnit qui le citent ont réussi (`passed`) ;
+- `FAIL` si l'un d'eux a échoué (`failed`), est en erreur (`error`) ou n'a pas été exécuté
+  (`skipped`).
 
-Lorsqu'un même identifiant apparaît dans plusieurs cas, KO l'emporte sur NE, qui l'emporte sur
-OK. Avec `--project`, la conversion refuse d'écrire sur un document déclaré du projet. Le
-fichier produit se déclare ensuite comme document de rôle `résultat`.
+Un `FAIL` est toujours suivi d'une justification, construite à partir des messages des cas non
+réussis (« Échec : … », « Erreur : … », « Non exécuté : … »). Chaque entrée du rapport produit
+suit le gabarit :
+
+```text
+[Test] TU_REQTRACK_0010_a : Titre du cas
+
+[Resultat] FAIL
+
+[Justification] Échec : assert 1 == 2 (tests.unit.test_a::test_TU_REQTRACK_0010_a_ok)
+```
+
+Avec `--project`, la conversion refuse d'écrire sur un document déclaré du projet, et les
+titres des cas sont repris des plans de test (documents de rôle `test`). Le fichier produit se
+déclare ensuite comme document de rôle `résultat`. Une vérification `attribute_required` avec
+`when_attribute: verdict` et `when_pattern: FAIL` impose la justification de chaque échec.
 
 ## Exemple : la documentation de REQTRACK
 

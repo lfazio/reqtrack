@@ -208,12 +208,27 @@ def test_TU_REQTRACK_0340_a_junit2md(capsys, tmp_path, junit_file):
     text = out_md.read_text(encoding="utf-8")
     assert code == 0 and "Rapport de tests produit" in out
     assert text.startswith("# Rapport unitaire")
-    assert "[Résultat] TU_X_0002_a : KO" in text and "[Version] 2.0" in text and "[Date] 2026-12-09" in text
+    assert "[Test] TU_X_0002_a\n\n[Resultat] FAIL\n\n[Justification] Échec : assert 1 == 2" in text
+    assert "[Test] TU_X_0001_a\n\n[Resultat] PASS\n" in text and "2.0" in text and "2026-12-09" in text
     code, _, err = run(capsys, *args)
     assert code == 2 and "existe déjà" in err
     assert run(capsys, *args, "--force")[0] == 0
     code, _, err = run(capsys, "junit2md", junit_file, "-o", tmp_path / "x.md", "--id-pattern", "(")
     assert code == 2 and "invalide" in err
+
+
+def test_TU_REQTRACK_0340_a_junit2md_titles_from_project(capsys, tmp_path, make_project):
+    project = make_project({"TST": ("TEST", "[T] T_1_a : Test un\n\n[T] T_2_a : Test deux\n")})
+    project_path = save_project(project, project.base_dir / "plans.rqtk.yaml")
+    xml = tmp_path / "mini.xml"
+    xml.write_text('<testsuite><testcase classname="c" name="test_T_1_a"/>'
+                   '<testcase classname="c" name="test_T_2_a"><skipped/></testcase></testsuite>', encoding="utf-8")
+    out_md = tmp_path / "RT_mini.md"
+    code, _, err = run(capsys, "junit2md", xml, "-o", out_md, "--id-pattern", r"T_\d_a", "--project", project_path)
+    text = out_md.read_text(encoding="utf-8")
+    assert code == 0, err
+    assert "[Test] T_1_a : Test un\n\n[Resultat] PASS\n" in text
+    assert "[Test] T_2_a : Test deux\n\n[Resultat] FAIL\n\n[Justification] Non exécuté (c::test_T_2_a)\n" in text
 
 
 def test_TU_REQTRACK_0340_a_junit2md_protects_declared_documents(capsys, project_file, junit_file):

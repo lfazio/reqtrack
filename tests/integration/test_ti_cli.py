@@ -55,7 +55,7 @@ def test_TI_REQTRACK_0090_a_cli_end_to_end(docs_copy, tmp_path, junit_file):
     code, out, err = reqtrack("junit2md", junit_file, "-o", "RTU_essai.md", "--id-pattern", r"TU_X_\d{4}_[a-z]",
                               "--title", "Essai", cwd=work)
     assert code == 0, err
-    assert "[Résultat] TU_X_0001_a : OK" in (work / "RTU_essai.md").read_text(encoding="utf-8")
+    assert "[Test] TU_X_0001_a\n\n[Resultat] PASS\n" in (work / "RTU_essai.md").read_text(encoding="utf-8")
 
     code, out, err = reqtrack("init", "nouveau.rqtk.yaml", cwd=work)
     assert code == 0 and load_project(work / "nouveau.rqtk.yaml").doc_types

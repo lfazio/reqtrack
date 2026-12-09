@@ -391,7 +391,7 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 1. Exécuter `reqtrack junit2md` avec le gabarit par défaut puis un gabarit personnalisé.
 2. Analyser le rapport produit avec le type de rôle `résultat`.
 
-[Résultat attendu] Une entrée par identifiant ; l'identifiant à deux cas est KO ; l'identifiant en propriété est trouvé ; le gabarit personnalisé est respecté ; les résultats sont capturés.
+[Résultat attendu] Une entrée par identifiant ; l'identifiant à deux cas est FAIL avec une justification ; l'identifiant en propriété est trouvé ; le gabarit personnalisé est respecté ; les résultats sont capturés.
 
 ### 3.5 Impact et évolutions
 

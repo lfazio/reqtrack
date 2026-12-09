@@ -11,324 +11,246 @@
 
 ## 1. Objet
 
-Ce rapport consigne les résultats de l'exécution du plan PTV_REQTRACK. Chaque résultat suit le gabarit `[Résultat] <identifiant du cas> : <verdict>` où le verdict vaut OK (réussi), KO (échoué), NE (non exécuté) ou NA (non applicable), suivi de `[Version]`, `[Date]`, `[Commentaire]` et, si KO, `[Anomalie]`. Exécution : automatisée (pytest) et démonstrations IHM.
+Ce rapport consigne les résultats de l'exécution du plan PTV_REQTRACK. Chaque résultat suit le gabarit `[Test] <identifiant du cas> : <titre>` (titre facultatif), puis `[Resultat] PASS` (réussi) ou `[Resultat] FAIL` (échoué ou non exécuté) ; tout FAIL est suivi de `[Justification] <texte de la justification>`. La version du logiciel et la date de la campagne figurent dans l'en-tête. Exécution : automatisée (pytest) et démonstrations IHM.
 
 ## 2. Synthèse
 
-| Cas | OK | KO | NE | NA |
-|---|---|---|---|---|
-| 39 | 0 | 0 | 39 | 0 |
+| Cas | PASS | FAIL |
+|---|---|---|
+| 39 | 0 | 39 |
 
 ## 3. Résultats
 
-[Résultat] TV_REQTRACK_0010_a : NE
+[Test] TV_REQTRACK_0010_a
 
-[Version] 0.0.0
+[Resultat] FAIL
 
-[Date] 2026-12-08
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Test] TV_REQTRACK_0020_a
 
-[Résultat] TV_REQTRACK_0020_a : NE
+[Resultat] FAIL
 
-[Version] 0.0.0
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Date] 2026-12-08
+[Test] TV_REQTRACK_0030_a
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Resultat] FAIL
 
-[Résultat] TV_REQTRACK_0030_a : NE
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Version] 0.0.0
+[Test] TV_REQTRACK_0040_a
 
-[Date] 2026-12-08
+[Resultat] FAIL
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Résultat] TV_REQTRACK_0040_a : NE
+[Test] TV_REQTRACK_0050_a
 
-[Version] 0.0.0
+[Resultat] FAIL
 
-[Date] 2026-12-08
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Test] TV_REQTRACK_0060_a
 
-[Résultat] TV_REQTRACK_0050_a : NE
+[Resultat] FAIL
 
-[Version] 0.0.0
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Date] 2026-12-08
+[Test] TV_REQTRACK_0070_a
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Resultat] FAIL
 
-[Résultat] TV_REQTRACK_0060_a : NE
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Version] 0.0.0
+[Test] TV_REQTRACK_0080_a
 
-[Date] 2026-12-08
+[Resultat] FAIL
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Résultat] TV_REQTRACK_0070_a : NE
+[Test] TV_REQTRACK_0090_a
 
-[Version] 0.0.0
+[Resultat] FAIL
 
-[Date] 2026-12-08
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Test] TV_REQTRACK_0100_a
 
-[Résultat] TV_REQTRACK_0080_a : NE
+[Resultat] FAIL
 
-[Version] 0.0.0
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Date] 2026-12-08
+[Test] TV_REQTRACK_0110_a
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Resultat] FAIL
 
-[Résultat] TV_REQTRACK_0090_a : NE
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Version] 0.0.0
+[Test] TV_REQTRACK_0120_a
 
-[Date] 2026-12-08
+[Resultat] FAIL
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Résultat] TV_REQTRACK_0100_a : NE
+[Test] TV_REQTRACK_0130_a
 
-[Version] 0.0.0
+[Resultat] FAIL
 
-[Date] 2026-12-08
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Test] TV_REQTRACK_0140_a
 
-[Résultat] TV_REQTRACK_0110_a : NE
+[Resultat] FAIL
 
-[Version] 0.0.0
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Date] 2026-12-08
+[Test] TV_REQTRACK_0150_a
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Resultat] FAIL
 
-[Résultat] TV_REQTRACK_0120_a : NE
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Version] 0.0.0
+[Test] TV_REQTRACK_0160_a
 
-[Date] 2026-12-08
+[Resultat] FAIL
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Résultat] TV_REQTRACK_0130_a : NE
+[Test] TV_REQTRACK_0170_a
 
-[Version] 0.0.0
+[Resultat] FAIL
 
-[Date] 2026-12-08
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Test] TV_REQTRACK_0180_a
 
-[Résultat] TV_REQTRACK_0140_a : NE
+[Resultat] FAIL
 
-[Version] 0.0.0
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Date] 2026-12-08
+[Test] TV_REQTRACK_0190_a
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Resultat] FAIL
 
-[Résultat] TV_REQTRACK_0150_a : NE
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Version] 0.0.0
+[Test] TV_REQTRACK_0200_a
 
-[Date] 2026-12-08
+[Resultat] FAIL
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Résultat] TV_REQTRACK_0160_a : NE
+[Test] TV_REQTRACK_0210_a
 
-[Version] 0.0.0
+[Resultat] FAIL
 
-[Date] 2026-12-08
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Test] TV_REQTRACK_0360_a
 
-[Résultat] TV_REQTRACK_0170_a : NE
+[Resultat] FAIL
 
-[Version] 0.0.0
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Date] 2026-12-08
+[Test] TV_REQTRACK_0220_a
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Resultat] FAIL
 
-[Résultat] TV_REQTRACK_0180_a : NE
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Version] 0.0.0
+[Test] TV_REQTRACK_0230_a
 
-[Date] 2026-12-08
+[Resultat] FAIL
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Résultat] TV_REQTRACK_0190_a : NE
+[Test] TV_REQTRACK_0240_a
 
-[Version] 0.0.0
+[Resultat] FAIL
 
-[Date] 2026-12-08
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Test] TV_REQTRACK_0250_a
 
-[Résultat] TV_REQTRACK_0200_a : NE
+[Resultat] FAIL
 
-[Version] 0.0.0
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Date] 2026-12-08
+[Test] TV_REQTRACK_0260_a
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Resultat] FAIL
 
-[Résultat] TV_REQTRACK_0210_a : NE
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Version] 0.0.0
+[Test] TV_REQTRACK_0270_a
 
-[Date] 2026-12-08
+[Resultat] FAIL
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Résultat] TV_REQTRACK_0360_a : NE
+[Test] TV_REQTRACK_0280_a
 
-[Version] 0.0.0
+[Resultat] FAIL
 
-[Date] 2026-12-08
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Test] TV_REQTRACK_0290_a
 
-[Résultat] TV_REQTRACK_0220_a : NE
+[Resultat] FAIL
 
-[Version] 0.0.0
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Date] 2026-12-08
+[Test] TV_REQTRACK_0300_a
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Resultat] FAIL
 
-[Résultat] TV_REQTRACK_0230_a : NE
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Version] 0.0.0
+[Test] TV_REQTRACK_0380_a
 
-[Date] 2026-12-08
+[Resultat] FAIL
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Résultat] TV_REQTRACK_0240_a : NE
+[Test] TV_REQTRACK_0310_a
 
-[Version] 0.0.0
+[Resultat] FAIL
 
-[Date] 2026-12-08
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Test] TV_REQTRACK_0370_a
 
-[Résultat] TV_REQTRACK_0250_a : NE
+[Resultat] FAIL
 
-[Version] 0.0.0
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Date] 2026-12-08
+[Test] TV_REQTRACK_0320_a
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Resultat] FAIL
 
-[Résultat] TV_REQTRACK_0260_a : NE
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Version] 0.0.0
+[Test] TV_REQTRACK_0330_a
 
-[Date] 2026-12-08
+[Resultat] FAIL
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Résultat] TV_REQTRACK_0270_a : NE
+[Test] TV_REQTRACK_0340_a
 
-[Version] 0.0.0
+[Resultat] FAIL
 
-[Date] 2026-12-08
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Test] TV_REQTRACK_0390_a
 
-[Résultat] TV_REQTRACK_0280_a : NE
+[Resultat] FAIL
 
-[Version] 0.0.0
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Date] 2026-12-08
+[Test] TV_REQTRACK_0350_a
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Resultat] FAIL
 
-[Résultat] TV_REQTRACK_0290_a : NE
-
-[Version] 0.0.0
-
-[Date] 2026-12-08
-
-[Commentaire] Campagne non exécutée (gabarit initial).
-
-[Résultat] TV_REQTRACK_0300_a : NE
-
-[Version] 0.0.0
-
-[Date] 2026-12-08
-
-[Commentaire] Campagne non exécutée (gabarit initial).
-
-[Résultat] TV_REQTRACK_0380_a : NE
-
-[Version] 0.0.0
-
-[Date] 2026-12-08
-
-[Commentaire] Campagne non exécutée (gabarit initial).
-
-[Résultat] TV_REQTRACK_0310_a : NE
-
-[Version] 0.0.0
-
-[Date] 2026-12-08
-
-[Commentaire] Campagne non exécutée (gabarit initial).
-
-[Résultat] TV_REQTRACK_0370_a : NE
-
-[Version] 0.0.0
-
-[Date] 2026-12-08
-
-[Commentaire] Campagne non exécutée (gabarit initial).
-
-[Résultat] TV_REQTRACK_0320_a : NE
-
-[Version] 0.0.0
-
-[Date] 2026-12-08
-
-[Commentaire] Campagne non exécutée (gabarit initial).
-
-[Résultat] TV_REQTRACK_0330_a : NE
-
-[Version] 0.0.0
-
-[Date] 2026-12-08
-
-[Commentaire] Campagne non exécutée (gabarit initial).
-
-[Résultat] TV_REQTRACK_0340_a : NE
-
-[Version] 0.0.0
-
-[Date] 2026-12-08
-
-[Commentaire] Campagne non exécutée (gabarit initial).
-
-[Résultat] TV_REQTRACK_0390_a : NE
-
-[Version] 0.0.0
-
-[Date] 2026-12-08
-
-[Commentaire] Campagne non exécutée (gabarit initial).
-
-[Résultat] TV_REQTRACK_0350_a : NE
-
-[Version] 0.0.0
-
-[Date] 2026-12-08
-
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).

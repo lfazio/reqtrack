@@ -11,116 +11,90 @@
 
 ## 1. Objet
 
-Ce rapport consigne les résultats de l'exécution du plan PTI_REQTRACK. Chaque résultat suit le gabarit `[Résultat] <identifiant du cas> : <verdict>` où le verdict vaut OK (réussi), KO (échoué), NE (non exécuté) ou NA (non applicable), suivi de `[Version]`, `[Date]`, `[Commentaire]` et, si KO, `[Anomalie]`. Exécution : automatisée (pytest) — remplacé par la sortie de `reqtrack junit2md`.
+Ce rapport consigne les résultats de l'exécution du plan PTI_REQTRACK. Chaque résultat suit le gabarit `[Test] <identifiant du cas> : <titre>` (titre facultatif), puis `[Resultat] PASS` (réussi) ou `[Resultat] FAIL` (échoué ou non exécuté) ; tout FAIL est suivi de `[Justification] <texte de la justification>`. La version du logiciel et la date de la campagne figurent dans l'en-tête. Exécution : automatisée (pytest) — remplacé par la sortie de `reqtrack junit2md`.
 
 ## 2. Synthèse
 
-| Cas | OK | KO | NE | NA |
-|---|---|---|---|---|
-| 13 | 0 | 0 | 13 | 0 |
+| Cas | PASS | FAIL |
+|---|---|---|
+| 13 | 0 | 13 |
 
 ## 3. Résultats
 
-[Résultat] TI_REQTRACK_0010_a : NE
+[Test] TI_REQTRACK_0010_a
 
-[Version] 0.0.0
+[Resultat] FAIL
 
-[Date] 2026-12-08
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Test] TI_REQTRACK_0020_a
 
-[Résultat] TI_REQTRACK_0020_a : NE
+[Resultat] FAIL
 
-[Version] 0.0.0
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Date] 2026-12-08
+[Test] TI_REQTRACK_0030_a
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Resultat] FAIL
 
-[Résultat] TI_REQTRACK_0030_a : NE
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Version] 0.0.0
+[Test] TI_REQTRACK_0040_a
 
-[Date] 2026-12-08
+[Resultat] FAIL
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Résultat] TI_REQTRACK_0040_a : NE
+[Test] TI_REQTRACK_0050_a
 
-[Version] 0.0.0
+[Resultat] FAIL
 
-[Date] 2026-12-08
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Test] TI_REQTRACK_0060_a
 
-[Résultat] TI_REQTRACK_0050_a : NE
+[Resultat] FAIL
 
-[Version] 0.0.0
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Date] 2026-12-08
+[Test] TI_REQTRACK_0070_a
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Resultat] FAIL
 
-[Résultat] TI_REQTRACK_0060_a : NE
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Version] 0.0.0
+[Test] TI_REQTRACK_0080_a
 
-[Date] 2026-12-08
+[Resultat] FAIL
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Résultat] TI_REQTRACK_0070_a : NE
+[Test] TI_REQTRACK_0090_a
 
-[Version] 0.0.0
+[Resultat] FAIL
 
-[Date] 2026-12-08
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Test] TI_REQTRACK_0100_a
 
-[Résultat] TI_REQTRACK_0080_a : NE
+[Resultat] FAIL
 
-[Version] 0.0.0
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Date] 2026-12-08
+[Test] TI_REQTRACK_0110_a
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Resultat] FAIL
 
-[Résultat] TI_REQTRACK_0090_a : NE
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Version] 0.0.0
+[Test] TI_REQTRACK_0120_a
 
-[Date] 2026-12-08
+[Resultat] FAIL
 
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).
 
-[Résultat] TI_REQTRACK_0100_a : NE
+[Test] TI_REQTRACK_0130_a
 
-[Version] 0.0.0
+[Resultat] FAIL
 
-[Date] 2026-12-08
-
-[Commentaire] Campagne non exécutée (gabarit initial).
-
-[Résultat] TI_REQTRACK_0110_a : NE
-
-[Version] 0.0.0
-
-[Date] 2026-12-08
-
-[Commentaire] Campagne non exécutée (gabarit initial).
-
-[Résultat] TI_REQTRACK_0120_a : NE
-
-[Version] 0.0.0
-
-[Date] 2026-12-08
-
-[Commentaire] Campagne non exécutée (gabarit initial).
-
-[Résultat] TI_REQTRACK_0130_a : NE
-
-[Version] 0.0.0
-
-[Date] 2026-12-08
-
-[Commentaire] Campagne non exécutée (gabarit initial).
+[Justification] Non exécuté : campagne non exécutée (gabarit initial).

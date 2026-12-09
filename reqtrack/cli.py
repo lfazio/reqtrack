@@ -196,11 +196,14 @@ def cmd_init(args) -> int:
 
 
 def cmd_junit2md(args) -> int:
-    from .core.junit import junit_to_markdown
-    if args.project:                # documents déclarés protégés, même avec --force
-        guard.protect_project(load_project(args.project))
+    from .core.junit import junit_to_markdown, titles_from_project
+    titles = None
+    if args.project:                # documents déclarés protégés, même avec --force ; titres des cas
+        project = load_project(args.project)
+        guard.protect_project(project)
+        titles = titles_from_project(project)
     path = junit_to_markdown(args.xml, args.output, args.id_pattern, title=args.title,
-                             version=args.test_version, date=args.date, force=args.force)
+                             version=args.test_version, date=args.date, force=args.force, titles=titles)
     _out(tr("cli.junit_done", path=path))
     return EXIT_OK
 

@@ -42,6 +42,7 @@ MESSAGES: dict[str, str] = {
     "issue.test_without_result": "cas de test sans résultat",
     "issue.id_pattern": "identifiant non conforme à « {pattern} »",
     "issue.attribute_required": "attribut « {attribute} » absent ou vide",
+    "issue.attribute_required_when": "attribut « {attribute} » absent ou vide alors que « {condition} » correspond à « {pattern} »",
     "issue.attribute_pattern": "valeur « {value} » de l'attribut « {attribute} » non conforme à « {pattern} »",
     "issue.attribute_values": "valeur « {value} » de l'attribut « {attribute} » non autorisée (valeurs : {allowed})",
     "issue.reference_required": "aucune référence amont",
@@ -212,6 +213,10 @@ MESSAGES: dict[str, str] = {
     "junit.summary": "Synthèse",
     "junit.results": "Résultats",
     "junit.intro": "Rapport généré par REQTRACK à partir de « {source} » le {date}.",
+    "junit.version": "Version testée : {version}.",
+    "junit.outcome.failed": "Échec",
+    "junit.outcome.error": "Erreur",
+    "junit.outcome.skipped": "Non exécuté",
     "junit.regex": "expression d'identifiant invalide : {error}",
     "junit.template": "gabarit invalide : {error}",
     # Ligne de commande
@@ -240,7 +245,8 @@ MESSAGES: dict[str, str] = {
     "cli.help.version": "version testée",
     "cli.help.date": "date du rapport (défaut : aujourd'hui)",
     "cli.help.force": "remplacer le fichier de sortie s'il existe (jamais un document déclaré)",
-    "cli.help.junit_project": "projet dont les documents déclarés ne doivent pas être écrasés (refus même avec --force)",
+    "cli.help.junit_project": "projet dont les documents déclarés ne doivent pas être écrasés (refus même avec --force) "
+                             "et dont les plans de test fournissent les titres des cas",
     "cli.help.snapshot": "enregistrer un instantané des éléments capturés",
     "cli.help.snapshot_file": "fichier d'instantané YAML",
     "cli.help.diff": "comparer le projet à un instantané",

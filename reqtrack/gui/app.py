@@ -487,11 +487,15 @@ class App(tk.Tk):
         values = dialog.result
         if not values:
             return
-        from ..core.junit import junit_to_markdown
+        from ..core.junit import junit_to_markdown, titles_of
         guard.protect_project(self.project)
+        titles = None
+        if self.result is not None:     # titres des cas lus dans les plans de test déjà analysés
+            g = self.result.graph
+            titles = titles_of(e for alias in g.doc_order if g.role(alias) == "test" for e in g.elements(alias))
         self.run_task(junit_to_markdown, values["xml"], values["output"], values["id_pattern"],
                       title=values["title"] or None, version=values["version"], date=values["date"] or None,
-                      force=bool(values["force"]),
+                      force=bool(values["force"]), titles=titles,
                       on_done=lambda p: self.set_status(tr("cli.junit_done", path=p)))
 
     def about(self) -> None:

@@ -97,30 +97,21 @@ doc_types:
   RAPPORT_TEST:
     role: résultat
     element:
-      start: '^\[Résultat\]\s+(?P<id>T[AVIU]_REQTRACK_\d{4}_[a-z])\s*:\s*(?P<title>\S+)'
+      start: '^\[Test\]\s+(?P<id>T[AVIU]_REQTRACK_\d{4}_[a-z])(?:\s*:\s*(?P<title>.+?))?\s*$'
       end: '^(?=#{1,6}\s)'
     references:
       - name: cas
-        pattern: '^\[Résultat\]\s+(?P<ref>\S+)'
+        pattern: '^\[Test\]\s+(?P<ref>T[AVIU]_REQTRACK_\d{4}_[a-z])'
         kind: résultat
     attributes:
       - name: verdict
-        pattern: '^\[Résultat\]\s+\S+\s*:\s*(?P<value>\S+)'
-      - name: version
-        pattern: '^\[Version\]\s*(?P<value>.+?)\s*$'
-      - name: date
-        pattern: '^\[Date\]\s*(?P<value>\S+)'
-      - name: commentaire
-        pattern: '^\[Commentaire\]\s*(?P<value>.+?)\s*$'
-      - name: anomalie
-        pattern: '^\[Anomalie\]\s*(?P<value>.+?)\s*$'
+        pattern: '^\[Resultat\]\s*(?P<value>\S+)\s*$'
+      - name: justification
+        pattern: '^\[Justification\]\s*(?P<value>.+?)\s*$'
     verdict_attribute: verdict
     verdict_map:
-      'OK': PASSED
-      'KO': FAILED
-      'NE': NOT_RUN
-      'NA': NOT_APPLICABLE
-    date_attribute: date
+      'PASS': PASSED
+      'FAIL': FAILED
 
 documents:
   - {alias: BU,  path: BU_REQTRACK.md,  type: BESOIN,       description: Expression de besoin}
@@ -199,7 +190,13 @@ checks:
     kind: attribute_values
     severity: error
     documents: [RTA, RTV, RTI, RTU]
-    params: {attribute: verdict, values: [OK, KO, NE, NA]}
+    params: {attribute: verdict, values: [PASS, FAIL]}
+
+  - name: Justification d'un échec
+    kind: attribute_required
+    severity: error
+    documents: [RTA, RTV, RTI, RTU]
+    params: {attribute: justification, when_attribute: verdict, when_pattern: FAIL}
 
 reports:
   - name: exigences_nfr
