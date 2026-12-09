@@ -1,0 +1,39 @@
+# Invariants attendus de l'analyse de la documentation REQTRACK (TI_REQTRACK_0050_a).
+# À mettre à jour lorsque la documentation évolue (ajout ou suppression d'éléments).
+elements:
+  BU: 21
+  SRS: 92
+  SDS: 31
+  SDD: 63
+  PTA: 13
+  PTV: 39
+  PTI: 13
+  PTU: 41
+  RTA: 13
+  RTV: 39
+  RTI: 13
+  RTU: 41
+
+# Couverture de chaque lien déclaré dans le projet, en pourcentage.
+coverage_percent: 100.0
+
+issues:
+  error: 0
+  warning: 0
+  info:
+    - {code: derived, doc: SDD, element: SDD_REQTRACK_NFR_0080_a}
+
+# Éléments non tracés (classification autre que TRACED), par document.
+derived:
+  SDD:
+    SDD_REQTRACK_NFR_0080_a: DERIVED_JUSTIFIED
+
+# Statuts de vérification interdits pour les exigences (BU, SRS, SDS, SDD).
+forbidden_requirement_status: [NOT_TESTED]
+
+# Chaque plan de test et son rapport : même nombre d'éléments, un résultat par cas.
+plan_report_pairs:
+  PTA: RTA
+  PTV: RTV
+  PTI: RTI
+  PTU: RTU

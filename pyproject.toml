@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "reqtrack"
+version = "0.1.0"
+description = "Outil générique de traçabilité des exigences (DOCX, PDF, Markdown, JUnit) avec IHM tkinter"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "Propriétaire"}
+dependencies = [
+  "python-docx>=1.0",
+  "pdfplumber>=0.10",
+  "pypdf>=3.0",
+  "openpyxl>=3.1",
+  "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=7", "pytest-cov>=4", "reportlab>=3.6"]
+
+[project.scripts]
+reqtrack = "reqtrack.cli:main"
+reqtrack-gui = "reqtrack.cli:gui_entry"
+
+[tool.setuptools.packages.find]
+include = ["reqtrack*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

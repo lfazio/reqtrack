@@ -1,0 +1,436 @@
+"""Éditeur de type de document (SDD_REQTRACK_FR_0450_a).
+
+Fenêtre modale éditant toutes les règles d'un ``DocType`` ; chaque expression est validée à
+la frappe (``RegexField``) et OK est refusé tant qu'une règle est invalide. « Essayer sur un
+document » extrait et capture un document choisi dans un fil séparé, en lecture seule.
+"""
+from __future__ import annotations
+
+import tkinter as tk
+from tkinter import ttk
+
+from ..compat import yaml_error_types, yaml_load
+from ..core.capture import capture, rule_errors
+from ..core.model import (LINK_KINDS, ROLES, AttributeRule, DerivedRule, DocType, ElementRule, ReferenceRule,
+                          RegexSpec)
+from ..extractors import extract
+from ..extractors.base import extractor_names
+from ..i18n import tr
+from .widgets import PAD, Dialogs, ModalDialog, RegexField, ScrolledTree, regex_error
+from .worker import TaskWorker
+
+
+def inline_mapping(text: str, what: str) -> dict:
+    """Mapping YAML écrit sur une ligne (``{clé: valeur}``) ; vide → {}."""
+    text = text.strip()
+    if not text:
+        return {}
+    try:
+        value = yaml_load(text)
+    except yaml_error_types() as exc:
+        raise ValueError(tr("gui.type.yaml", what=what, error=exc)) from exc
+    if not isinstance(value, dict):
+        raise ValueError(tr("gui.type.mapping", what=what))
+    return value
+
+
+def flow_mapping(data: dict) -> str:
+    """Écriture inverse de ``inline_mapping`` (une ligne)."""
+    if not data:
+        return ""
+    return "{" + ", ".join(f"{k}: {v if not isinstance(v, bool) else str(v).lower()}" for k, v in data.items()) + "}"
+
+
+def trial_capture(dt: DocType, path) -> tuple[list, list[str]]:
+    """Extraction + capture d'un document avec le type en cours d'édition (aucune écriture)."""
+    source = extract(path, dt.extractor_options, dt.extractor)
+    return capture(source, "essai", dt), list(source.warnings)
+
+
+# --------------------------------------------------------------------------- listes de règles
+class RuleList(ttk.LabelFrame):
+    """Liste éditable : arbre des règles + formulaire de la règle sélectionnée."""
+
+    columns: tuple = ()
+
+    def __init__(self, master, title: str, items=()) -> None:
+        super().__init__(master, text=title, padding=PAD)
+        self.items = list(items)
+        self.view = ScrolledTree(self, self.columns, height=4)
+        self.view.grid(row=0, column=0, sticky="nsew")
+        buttons = ttk.Frame(self)
+        buttons.grid(row=0, column=1, sticky="ns", padx=PAD)
+        for key, func in (("add", self.on_add), ("apply", self.on_update), ("remove", self.on_remove),
+                          ("up", lambda: self.on_move(-1)), ("down", lambda: self.on_move(1))):
+            ttk.Button(buttons, text=tr(f"gui.btn.{key}"), command=func).pack(fill="x", pady=1)
+        self.form = ttk.Frame(self)
+        self.form.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(PAD, 0))
+        self.form.columnconfigure(1, weight=1)
+        self.message = tk.Label(self, fg="#c62828", anchor="w")
+        self.message.grid(row=2, column=0, columnspan=2, sticky="ew")
+        self.columnconfigure(0, weight=1)
+        self.build_form(self.form)
+        self.view.tree.bind("<<TreeviewSelect>>", self._on_select)
+        self.fill()
+
+    # à redéfinir
+    def build_form(self, frame) -> None: ...                       # pragma: no cover
+    def row(self, item) -> tuple: ...                              # pragma: no cover
+    def form_item(self): ...                                       # pragma: no cover
+    def load_form(self, item) -> None: ...                         # pragma: no cover
+    def item_error(self, item) -> str: ...                         # pragma: no cover
+
+    def _field(self, label: str, row: int, widget) -> None:
+        ttk.Label(self.form, text=label).grid(row=row, column=0, sticky="nw", padx=PAD)
+        widget.grid(row=row, column=1, sticky="ew")
+
+    def fill(self) -> None:
+        self.view.clear()
+        for i, item in enumerate(self.items):
+            self.view.tree.insert("", "end", iid=str(i), values=self.row(item))
+
+    def selected(self) -> int | None:
+        sel = self.view.tree.selection()
+        return int(sel[0]) if sel else None
+
+    def _on_select(self, _event=None) -> None:
+        index = self.selected()
+        if index is not None and index < len(self.items):
+            self.load_form(self.items[index])
+
+    def _apply(self, func) -> bool:
+        try:
+            func()
+        except ValueError as exc:
+            self.message.configure(text=str(exc))
+            return False
+        self.message.configure(text="")
+        self.fill()
+        return True
+
+    def add(self, item=None) -> bool:
+        return self._apply(lambda: self.items.append(item if item is not None else self.form_item()))
+
+    def update(self, index: int, item=None) -> bool:
+        def do():
+            self.items[index] = item if item is not None else self.form_item()
+        return self._apply(do)
+
+    def remove(self, index: int) -> None:
+        del self.items[index]
+        self.fill()
+
+    def move(self, index: int, delta: int) -> int:
+        target = max(0, min(len(self.items) - 1, index + delta))
+        self.items.insert(target, self.items.pop(index))
+        self.fill()
+        self.view.tree.selection_set(str(target))
+        return target
+
+    def on_add(self) -> None:
+        self.add()
+
+    def on_update(self) -> None:
+        index = self.selected()
+        if index is not None:
+            self.update(index)
+
+    def on_remove(self) -> None:
+        index = self.selected()
+        if index is not None:
+            self.remove(index)
+
+    def on_move(self, delta: int) -> None:
+        index = self.selected()
+        if index is not None:
+            self.move(index, delta)
+
+    def errors(self) -> list[str]:
+        out = []
+        for i, item in enumerate(self.items, start=1):
+            err = self.item_error(item)
+            if err:
+                out.append(f"{self.cget('text')} n° {i} : {err}")
+        return out
+
+
+class IgnoreList(RuleList):
+    columns = (("pattern", tr("gui.type.pattern"), 360), ("flags", tr("gui.type.flags"), 160))
+
+    def build_form(self, frame) -> None:
+        self.pattern = RegexField(frame, width=50)
+        self._field(tr("gui.type.pattern"), 0, self.pattern)
+
+    def row(self, item: RegexSpec) -> tuple:
+        return item.pattern, ", ".join(item.flags)
+
+    def form_item(self) -> RegexSpec:
+        if not self.pattern.valid:
+            raise ValueError(self.pattern.error)
+        return self.pattern.get_spec()
+
+    def load_form(self, item: RegexSpec) -> None:
+        self.pattern.set_spec(item)
+
+    def item_error(self, item: RegexSpec) -> str:
+        return regex_error(item.pattern, item.flag_value())
+
+
+class ReferenceList(RuleList):
+    columns = (("name", tr("gui.col.name"), 90), ("pattern", tr("gui.type.pattern"), 280),
+               ("item", tr("gui.type.item_pattern"), 180), ("kind", tr("report.col.kind"), 80))
+
+    def build_form(self, frame) -> None:
+        self.name = tk.StringVar(self)
+        self.kind = tk.StringVar(self, LINK_KINDS[0])
+        self._field(tr("gui.col.name"), 0, ttk.Entry(frame, textvariable=self.name, width=20))
+        self.pattern = RegexField(frame, any_groups=("ref", "refs"), width=50)
+        self._field(tr("gui.type.pattern"), 1, self.pattern)
+        self.item_pattern = RegexField(frame, optional=True, width=50, show_flags=False)
+        self._field(tr("gui.type.item_pattern"), 2, self.item_pattern)
+        self._field(tr("report.col.kind"), 3, ttk.Combobox(frame, textvariable=self.kind, values=LINK_KINDS,
+                                                           state="readonly", width=12))
+
+    def row(self, item: ReferenceRule) -> tuple:
+        return item.name, item.pattern.pattern, item.item_pattern or "", item.kind
+
+    def form_item(self) -> ReferenceRule:
+        if not self.name.get().strip():
+            raise ValueError(tr("gui.type.name_missing"))
+        for field in (self.pattern, self.item_pattern):
+            if not field.valid:
+                raise ValueError(field.error)
+        return ReferenceRule(self.name.get().strip(), self.pattern.get_spec(), self.item_pattern.pattern or None,
+                             self.kind.get())
+
+    def load_form(self, item: ReferenceRule) -> None:
+        self.name.set(item.name)
+        self.pattern.set_spec(item.pattern)
+        self.item_pattern.set(item.item_pattern or "")
+        self.kind.set(item.kind)
+
+    def item_error(self, item: ReferenceRule) -> str:
+        err = regex_error(item.pattern.pattern, item.pattern.flag_value())
+        if not err and not {"ref", "refs"} & set(item.pattern.compile().groupindex):
+            err = tr("rule.groups_missing", groups="ref / refs")
+        return err or (regex_error(item.item_pattern) if item.item_pattern else "")
+
+
+class AttributeList(RuleList):
+    columns = (("name", tr("gui.col.name"), 110), ("pattern", tr("gui.type.pattern"), 320),
+               ("multiple", tr("gui.type.multiple"), 70), ("split", tr("gui.type.split"), 90))
+
+    def build_form(self, frame) -> None:
+        self.name = tk.StringVar(self)
+        self.multiple = tk.BooleanVar(self, False)
+        self.split = tk.StringVar(self)
+        self._field(tr("gui.col.name"), 0, ttk.Entry(frame, textvariable=self.name, width=20))
+        self.pattern = RegexField(frame, groups=("value",), width=50)
+        self._field(tr("gui.type.pattern"), 1, self.pattern)
+        self._field(tr("gui.type.multiple"), 2, ttk.Checkbutton(frame, variable=self.multiple))
+        self._field(tr("gui.type.split"), 3, ttk.Entry(frame, textvariable=self.split, width=20))
+
+    def row(self, item: AttributeRule) -> tuple:
+        return item.name, item.pattern.pattern, tr("gui.yes") if item.multiple else "", item.split or ""
+
+    def form_item(self) -> AttributeRule:
+        if not self.name.get().strip():
+            raise ValueError(tr("gui.type.name_missing"))
+        if not self.pattern.valid:
+            raise ValueError(self.pattern.error)
+        split = self.split.get().strip() or None
+        if split and regex_error(split):
+            raise ValueError(regex_error(split))
+        return AttributeRule(self.name.get().strip(), self.pattern.get_spec(), bool(self.multiple.get()), split)
+
+    def load_form(self, item: AttributeRule) -> None:
+        self.name.set(item.name)
+        self.pattern.set_spec(item.pattern)
+        self.multiple.set(item.multiple)
+        self.split.set(item.split or "")
+
+    def item_error(self, item: AttributeRule) -> str:
+        return regex_error(item.pattern.pattern, item.pattern.flag_value(), ("value",)) or \
+            (regex_error(item.split) if item.split else "")
+
+
+# --------------------------------------------------------------------------- éditeur
+class DocTypeEditor(ModalDialog):
+    """Édition d'un type ; ``result`` reçoit le ``DocType`` validé (None si annulé)."""
+
+    def __init__(self, master, doc_type: DocType | None = None, other_names=(), project=None,
+                 dialogs: Dialogs | None = None, modal: bool = True) -> None:
+        super().__init__(master, tr("gui.type.title", name=doc_type.name if doc_type else tr("gui.type.new")), modal)
+        self.other_names = set(other_names)
+        self.project = project
+        self.dialogs = dialogs or Dialogs()
+        self.trial_worker: TaskWorker | None = None
+        self.trial_elements: list = []
+        self.trial_error = ""
+        dt = doc_type or DocType("NOUVEAU_TYPE", ElementRule(RegexSpec(r"^(?P<id>REQ_\d+)\s*:\s*(?P<title>.+)$")))
+        self.geometry("980x720")
+        pages = ttk.Notebook(self.body)
+        pages.pack(fill="both", expand=True)
+        self.pages = pages
+        pages.add(self._general(pages, dt), text=tr("gui.type.page.general"))
+        pages.add(self._rules(pages, dt), text=tr("gui.type.page.rules"))
+        pages.add(self._trial(pages), text=tr("gui.type.page.trial"))
+
+    # ------------------------------------------------------------------ pages
+    def _general(self, parent, dt: DocType) -> ttk.Frame:
+        frame = ttk.Frame(parent, padding=PAD)
+        frame.columnconfigure(1, weight=1)
+        self.name = tk.StringVar(self, dt.name)
+        self.role = tk.StringVar(self, dt.role)
+        self.extractor = tk.StringVar(self, dt.extractor or "")
+        self.options = tk.StringVar(self, flow_mapping(dt.extractor_options))
+        self.verdict_attribute = tk.StringVar(self, dt.verdict_attribute or "")
+        self.verdict_map = tk.StringVar(self, flow_mapping(dt.verdict_map))
+        self.date_attribute = tk.StringVar(self, dt.date_attribute or "")
+        self.justification = tk.StringVar(self, dt.derived.justification_attribute if dt.derived else "")
+        row = 0
+
+        def add(label: str, widget) -> None:
+            nonlocal row
+            ttk.Label(frame, text=label).grid(row=row, column=0, sticky="nw", padx=PAD, pady=2)
+            widget.grid(row=row, column=1, sticky="ew", pady=2)
+            row += 1
+
+        add(tr("gui.col.name"), ttk.Entry(frame, textvariable=self.name, width=30))
+        add(tr("report.col.role"), ttk.Combobox(frame, textvariable=self.role, values=ROLES, state="readonly", width=14))
+        add(tr("gui.col.extractor"), ttk.Combobox(frame, textvariable=self.extractor,
+                                                  values=[""] + extractor_names(), state="readonly", width=14))
+        add(tr("gui.type.options"), ttk.Entry(frame, textvariable=self.options))
+        self.regex: dict[str, RegexField] = {
+            "start": RegexField(frame, groups=("id",)),
+            "end": RegexField(frame, optional=True),
+            "scope_start": RegexField(frame, optional=True),
+            "scope_end": RegexField(frame, optional=True),
+            "revision": RegexField(frame, groups=("base", "rev"), optional=True),
+            "derived": RegexField(frame, optional=True),
+        }
+        values = {"start": dt.element.start, "end": dt.element.end, "scope_start": dt.scope_start,
+                  "scope_end": dt.scope_end, "revision": dt.revision,
+                  "derived": dt.derived.marker if dt.derived else None}
+        for key, field in self.regex.items():
+            field.set_spec(values[key])
+            add(tr(f"gui.type.{key}"), field)
+        add(tr("gui.type.justification"), ttk.Entry(frame, textvariable=self.justification, width=30))
+        add(tr("gui.type.verdict_attribute"), ttk.Entry(frame, textvariable=self.verdict_attribute, width=30))
+        add(tr("gui.type.verdict_map"), ttk.Entry(frame, textvariable=self.verdict_map))
+        add(tr("gui.type.date_attribute"), ttk.Entry(frame, textvariable=self.date_attribute, width=30))
+        return frame
+
+    def _rules(self, parent, dt: DocType) -> ttk.Frame:
+        frame = ttk.Frame(parent, padding=PAD)
+        self.references = ReferenceList(frame, tr("gui.type.references"), dt.references)
+        self.attributes = AttributeList(frame, tr("gui.type.attributes"), dt.attributes)
+        self.ignore_lines = IgnoreList(frame, tr("gui.type.ignore"), dt.ignore_lines)
+        for lst in (self.references, self.attributes, self.ignore_lines):
+            lst.pack(fill="both", expand=True, pady=(0, PAD))
+        return frame
+
+    def _trial(self, parent) -> ttk.Frame:
+        frame = ttk.Frame(parent, padding=PAD)
+        top = ttk.Frame(frame)
+        top.pack(fill="x")
+        ttk.Button(top, text=tr("gui.type.try"), command=self.try_document).pack(side="left")
+        self.trial_status = ttk.Label(top, text="")
+        self.trial_status.pack(side="left", padx=PAD)
+        self.trial_view = ScrolledTree(frame, [("id", tr("report.col.id"), 200), ("title", tr("report.col.title"), 300),
+                                               ("location", tr("report.col.location"), 110),
+                                               ("references", tr("report.col.references"), 200),
+                                               ("attributes", tr("gui.type.attributes"), 250)], height=18)
+        self.trial_view.pack(fill="both", expand=True, pady=PAD)
+        return frame
+
+    # ------------------------------------------------------------------ construction du type
+    def build(self) -> DocType:
+        """DocType décrit par le formulaire ; ValueError si la saisie est incomplète."""
+        name = self.name.get().strip()
+        if not name:
+            raise ValueError(tr("gui.type.name_missing"))
+        if name in self.other_names:
+            raise ValueError(tr("gui.type.exists", name=name))
+        spec = {k: f.get_spec() for k, f in self.regex.items()}
+        derived = None
+        if spec["derived"] is not None:
+            derived = DerivedRule(spec["derived"], self.justification.get().strip())
+        return DocType(
+            name=name, role=self.role.get(), element=ElementRule(spec["start"], spec["end"]),
+            extractor=self.extractor.get() or None,
+            extractor_options=inline_mapping(self.options.get(), tr("gui.type.options")),
+            ignore_lines=list(self.ignore_lines.items), scope_start=spec["scope_start"], scope_end=spec["scope_end"],
+            references=list(self.references.items), attributes=list(self.attributes.items),
+            revision=spec["revision"], verdict_attribute=self.verdict_attribute.get().strip() or None,
+            verdict_map={str(k): str(v) for k, v in
+                         inline_mapping(self.verdict_map.get(), tr("gui.type.verdict_map")).items()},
+            date_attribute=self.date_attribute.get().strip() or None, derived=derived)
+
+    def errors(self) -> list[str]:
+        errors = [f"{tr('gui.type.' + k)} : {f.error}" for k, f in self.regex.items() if not f.valid]
+        for lst in (self.references, self.attributes, self.ignore_lines):
+            errors += lst.errors()
+        if errors:
+            return errors
+        try:
+            dt = self.build()
+        except ValueError as exc:
+            return [str(exc)]
+        return [str(e) for e in rule_errors(dt)]
+
+    def validate(self) -> DocType:
+        errors = self.errors()
+        if errors:
+            raise ValueError("\n".join(errors))
+        return self.build()
+
+    # ------------------------------------------------------------------ essai
+    def try_document(self, path=None) -> bool:
+        if path is None:
+            base = str(self.project.base_dir) if self.project is not None else ""
+            path = self.dialogs.ask_open_file(self, tr("gui.type.try"), (), base)
+            if not path:
+                return False
+        try:
+            dt = self.validate()
+        except ValueError as exc:
+            self.show_trial([], [], str(exc))
+            return False
+        self.pages.select(2)
+        self.trial_status.configure(text=tr("gui.type.trying", path=path))
+        self.trial_worker = TaskWorker(trial_capture, dt, path).start()
+        self.after(100, self._poll_trial)
+        return True
+
+    def _poll_trial(self) -> None:
+        if self.trial_worker is None:
+            return
+        for message in self.trial_worker.poll():
+            if message[0] == "done":
+                self.show_trial(*message[1])
+            else:
+                self.show_trial([], [], str(message[1]))
+        if not self.trial_worker.finished:
+            self.after(100, self._poll_trial)
+
+    def show_trial(self, elements: list, warnings: list[str], error: str = "") -> None:
+        self.trial_elements, self.trial_error = list(elements), error
+        self.trial_view.clear()
+        for i, e in enumerate(elements):
+            refs = ", ".join(r.target for r in e.references)
+            attrs = "; ".join(f"{k}={', '.join(v)}" for k, v in e.attributes.items())
+            self.trial_view.tree.insert("", "end", iid=str(i), values=(e.id, e.title, e.location.label(), refs, attrs))
+        if error:
+            text = tr("gui.type.trial_error", error=error)
+        else:
+            text = tr("gui.type.trial_done", count=len(elements))
+            if warnings:
+                text += " — " + "; ".join(warnings[:3])
+        self.trial_status.configure(text=text, foreground="#c62828" if error else "")
+        self.error_label.configure(text=error)
+
+    def destroy(self) -> None:
+        self.trial_worker = None
+        super().destroy()
+

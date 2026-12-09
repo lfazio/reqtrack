@@ -1,0 +1,432 @@
+# REQTRACK — Description de conception détaillée (SDD)
+
+| Référence | SDD_REQTRACK |
+|---|---|
+| Version | 1.0 (indice a) |
+| Date | 2026-12-08 |
+| Document amont | SDS_REQTRACK |
+| Documents aval | Code source, PTU_REQTRACK |
+| Statut | Projet — en relecture |
+
+## 1. Introduction
+
+Ce document détaille la conception de chaque module de REQTRACK : classes, fonctions, structures de données et algorithmes. Les exigences suivent le gabarit `[Exigence] SDD_REQTRACK_(FR|NFR)_NNNN_x : Titre`, suivi d'une description et de `[Source]` listant les exigences SDS couvertes. Elles sont vérifiées par le plan de tests unitaires PTU_REQTRACK.
+
+## 2. Organisation du code
+
+```text
+reqtrack/
+  pyproject.toml            README.md            requirements.txt
+  reqtrack/
+    __init__.py  __main__.py  cli.py  i18n.py  errors.py  compat.py  system.py  log.py  guard.py
+    core/        model.py  project_io.py  capture.py  cache.py  graph.py  checks.py
+                 vv.py  impact.py  analysis.py  junit.py  templates.py
+    extractors/  __init__.py (registre)  base.py  docx_ext.py  pdf_ext.py  text_ext.py  junit_ext.py
+    reports/     model.py  builders.py  presets.py  html_render.py  docx_render.py  xlsx_render.py  __init__.py
+    gui/         app.py  worker.py  widgets.py  project_tab.py  doctype_editor.py  checks_tab.py
+                 elements_tab.py  coverage_tab.py  matrix_tab.py  vcycle_tab.py  issues_tab.py
+                 impact_tab.py  regex_tab.py  reports_tab.py  report_wizard.py
+  tests/       docs/       examples/
+```
+
+## 3. Conception détaillée
+
+### 3.1 Modules transverses
+
+[Exigence] SDD_REQTRACK_NFR_0010_a : Arborescence et point d'entrée
+
+Le code respecte l'arborescence de la section 2. `pyproject.toml` déclare le paquet `reqtrack`, Python >= 3.10, les dépendances et le point d'entrée console `reqtrack = reqtrack.cli:main` ; `python -m reqtrack` sans argument lance l'IHM et avec arguments la CLI. Le chargement des extensions déclarées dans `plugins` se fait par `importlib.import_module` ; un module d'extension appelle les fonctions `register_*` des registres.
+
+[Source] AL_REQTRACK_NFR_0010_a, AL_REQTRACK_NFR_0070_a
+
+[Exigence] SDD_REQTRACK_NFR_0020_a : Import paresseux
+
+`compat.require(module: str, pip_name: str)` importe le module par `importlib.import_module` et, en cas d'`ImportError`, lève `MissingDependencyError` dont le message indique `pip install <pip_name>`. `compat.pdf_backend()` retourne `"pdfplumber"` si disponible, sinon `"pypdf"`, sinon lève `MissingDependencyError`.
+
+[Source] AL_REQTRACK_NFR_0020_a
+
+[Exigence] SDD_REQTRACK_NFR_0030_a : Module système
+
+`system.open_file(path)` utilise `os.startfile` sous Windows, `open` sous macOS et `xdg-open` sous les autres systèmes (via `subprocess.Popen`, sans shell). `system.config_dir()` retourne `%APPDATA%/reqtrack` sous Windows, `~/Library/Application Support/reqtrack` sous macOS et `$XDG_CONFIG_HOME/reqtrack` (défaut `~/.config/reqtrack`) ailleurs.
+
+[Source] AL_REQTRACK_NFR_0030_a
+
+[Exigence] SDD_REQTRACK_NFR_0040_a : Libellés
+
+`i18n.MESSAGES` est un dictionnaire clé → gabarit `str.format`. `i18n.tr(key, **kwargs)` retourne le gabarit formaté ; une clé inconnue retourne la clé elle-même entre chevrons pour être repérable sans lever d'exception.
+
+[Source] AL_REQTRACK_NFR_0040_a
+
+[Exigence] SDD_REQTRACK_NFR_0050_a : Lecture de textes
+
+`compat.read_text(path)` lit les octets, tente le décodage `utf-8-sig` puis `cp1252` et normalise les fins de ligne en `\n`. Les écritures utilisent `encoding="utf-8"` et `newline="\n"` ; `yaml.safe_dump` est appelé avec `allow_unicode=True` et `sort_keys=False`.
+
+[Source] AL_REQTRACK_NFR_0050_a
+
+[Exigence] SDD_REQTRACK_NFR_0060_a : Exceptions
+
+`errors.py` définit `ReqtrackError` et ses sous-classes `ProjectError` (porte `key_path`), `RuleError` (porte `doc_type`, `rule`, `position`), `ExtractionError` (porte `path`), `MissingDependencyError`, `ReportError` et `ProtectedPathError` (porte `path`). L'orchestrateur convertit ces exceptions en objets `Issue` de sévérité `error`.
+
+[Source] AL_REQTRACK_NFR_0060_a
+
+[Exigence] SDD_REQTRACK_NFR_0070_a : Organisation des tests
+
+Les tests sont dans `tests/`, un fichier par module (`test_<module>.py`). Chaque fonction de test est nommée `test_<ID>_<description>` où `<ID>` est l'identifiant TU ou TI réalisé, par exemple `test_TU_REQTRACK_0180_a_split_until_next_start`. `tests/conftest.py` fournit des fixtures générant à la volée des fichiers DOCX (python-docx), PDF (reportlab, dépendance de test) et Markdown dans un répertoire temporaire. La campagne est lancée par `pytest --junitxml=build/junit.xml --cov=reqtrack`.
+
+[Source] AL_REQTRACK_NFR_0070_a
+
+[Exigence] SDD_REQTRACK_NFR_0080_a : Journalisation
+
+Le module `log.py` configure un journal `logging` nommé `reqtrack` : niveau `INFO` par défaut, `DEBUG` avec l'option `--verbose` de la CLI ou la préférence correspondante de l'IHM ; sortie dans `system.config_dir()/reqtrack.log` par un `RotatingFileHandler` (1 Mo, 3 fichiers). Chaque étape de l'orchestrateur, chaque document analysé (durée, nombre d'éléments, utilisation du cache) et chaque exception convertie en anomalie (avec trace) sont journalisés.
+
+[Source] Dérivée
+
+[Dérivée] Exigence introduite au niveau de la conception détaillée pour faciliter le diagnostic des anomalies d'analyse signalées par les utilisateurs (expressions régulières, documents mal formés) ; elle ne découle d'aucune exigence de la SDS, qui ne traite pas de l'exploitation du logiciel.
+
+[Exigence] SDD_REQTRACK_NFR_0090_a : Garde d'écriture
+
+Le module `guard.py` tient l'ensemble des chemins protégés (chemins résolus par `Path.resolve()`, comparés en minuscules sous Windows). `protect(paths)` ajoute des chemins, `protect_project(project)` remplace l'ensemble par les chemins de tous les documents déclarés (appelée par `load_project`, par l'orchestrateur avant l'analyse et par l'IHM à chaque modification des documents), `is_protected(path)` teste un chemin. `check_writable(path, overwrite=True)` lève `ProtectedPathError` si le chemin est protégé, ou s'il existe et que `overwrite` est faux. `open_output(path, mode, overwrite=True)`, `atomic_write_text(path, text, overwrite=True)`, `atomic_write_bytes(path, data, overwrite=True)` (fichier temporaire voisin contrôlé puis `os.replace`) et `compat.write_text` appellent `check_writable` avant toute ouverture en écriture ; c'est le seul moyen d'écriture utilisé par `project_io`, `cache`, `impact`, les rendus de rapport, `junit` (avec `overwrite` égal à l'option `--force`), les préférences et le journal. Les extracteurs ouvrent les documents par `open(path, "rb")` ou par les bibliothèques en lecture, sans sauvegarde.
+
+[Source] AL_REQTRACK_NFR_0080_a
+
+### 3.2 Modèle
+
+[Exigence] SDD_REQTRACK_FR_0010_a : Localisation et texte source
+
+`Location(page: int|None, paragraph: int|None, line: int|None, style: str|None)` et sa méthode `label()` (ex. « p. 3, l. 12 »). `TextSource(text: str, offsets: list[int], locations: list[Location])` où `offsets` est la liste croissante des positions de début de segment ; `locate(pos)` retourne la localisation du segment contenant `pos` par `bisect_right(offsets, pos) - 1`. `TextBuilder.add(text, location)` ajoute un segment suivi d'un saut de ligne et `build()` produit le `TextSource`.
+
+[Source] AL_REQTRACK_FR_0010_a, AL_REQTRACK_FR_0030_a
+
+[Exigence] SDD_REQTRACK_FR_0020_a : Classes des règles et des types
+
+`RegexSpec(pattern: str, flags: list[str] = ["MULTILINE"])` avec `compile()` combinant les drapeaux `re`. `ElementRule(start: RegexSpec, end: RegexSpec|None)`. `ReferenceRule(name, pattern: RegexSpec, item_pattern: str|None, kind: str = "couvre")`. `AttributeRule(name, pattern: RegexSpec, multiple: bool = False, split: str|None)`. `DocType(name, role: "exigence"|"test"|"résultat", extractor: str|None, extractor_options: dict, ignore_lines: list[RegexSpec], scope_start, scope_end: RegexSpec|None, element: ElementRule, references: list[ReferenceRule], attributes: list[AttributeRule], revision: RegexSpec|None, verdict_attribute: str|None, verdict_map: dict[str, str], date_attribute: str|None, derived: DerivedRule|None)` avec `DerivedRule(marker: RegexSpec, justification_attribute: str)`. Chaque classe possède `to_dict()` et `from_dict()`.
+
+[Source] AL_REQTRACK_FR_0010_a
+
+[Exigence] SDD_REQTRACK_FR_0030_a : Classe Projet
+
+`DocumentRef(alias, path, type, description="")`, `Link(downstream, upstream, kind)`, `CheckSpec(kind, severity, documents: list[str], params: dict, name)`, `Project(schema_version, name, version, description, base_dir: Path, settings: dict, plugins: list[str], doc_types: dict[str, DocType], documents: list[DocumentRef], links: list[Link], checks: list[CheckSpec], reports: list[dict])`. Méthodes : `document(alias)`, `upstream_links(alias)`, `downstream_links(alias)`, `resolve_path(doc)`.
+
+[Source] AL_REQTRACK_FR_0010_a
+
+[Exigence] SDD_REQTRACK_FR_0040_a : Classe Élément
+
+`Reference(raw: str, target: str, rule: str, kind: str, status: "resolved"|"unknown"|"obsolete"|None, resolved_doc: str|None, current: str|None)`. `Element(doc, id, title, text, location, start, end, references: list[Reference], attributes: dict[str, list[str]], derivation: Derivation|None, derived_marker: bool)` où `Derivation` est l'énumération TRACED, DERIVED_JUSTIFIED, DERIVED_UNJUSTIFIED, DERIVED_UNDECLARED, INCONSISTENT (`None` pour un document sans amont) ; `derived_marker` est calculé à la capture (`marker.search(bloc)`) ; propriété `key = (doc, id)` ; méthode `attr(name, default="")` retournant la première valeur.
+
+[Source] AL_REQTRACK_FR_0010_a
+
+### 3.3 Persistance
+
+[Exigence] SDD_REQTRACK_FR_0050_a : Chargement du projet
+
+`load_project(path) -> Project` lit le fichier par `yaml.safe_load`, applique `migrate(data)` selon `schema_version` (version courante 1), construit les objets par `from_dict` en mémorisant le chemin de clé courant (ex. `doc_types.SRS.references[0].pattern`) pour lever `ProjectError(key_path, message)` en cas de valeur manquante ou mal typée, puis charge les extensions déclarées.
+
+[Source] AL_REQTRACK_FR_0020_a, AL_REQTRACK_FR_0210_a
+
+[Exigence] SDD_REQTRACK_FR_0060_a : Enregistrement du projet
+
+`save_project(project, path)` produit le dictionnaire par `to_dict`, remplace chaque chemin de document situé sous `path.parent` par son chemin relatif en séparateurs `/`, écrit le YAML par `safe_dump(allow_unicode=True, sort_keys=False)` dans un fichier temporaire puis le renomme atomiquement (`os.replace`).
+
+[Source] AL_REQTRACK_FR_0020_a, AL_REQTRACK_FR_0210_a
+
+[Exigence] SDD_REQTRACK_FR_0070_a : Validation du projet
+
+`validate_project(project) -> list[ValidationIssue(key_path, message, severity)]` contrôle : alias uniques et non vides, types référencés existants, extrémités des liens existantes, nature de lien parmi `couvre`, `vérifie`, `résultat`, compilation de chaque `RegexSpec` (message incluant `re.error.pos`), présence du groupe `id` dans `element.start`, de `ref` ou `refs` dans chaque règle de référence, de `value` dans chaque règle d'attribut, de `base` et `rev` dans `revision`, type de vérification connu du registre.
+
+[Source] AL_REQTRACK_FR_0020_a
+
+[Exigence] SDD_REQTRACK_FR_0080_a : Bibliothèque de types
+
+`export_doc_types(types: dict[str, DocType], path)` écrit `{schema_version, doc_types}` ; `import_doc_types(path) -> dict[str, DocType]` relit ce fichier ; à l'import dans un projet, un type de même nom est renommé avec un suffixe numérique sauf demande explicite de remplacement.
+
+[Source] AL_REQTRACK_FR_0020_a
+
+[Exigence] SDD_REQTRACK_FR_0090_a : Préférences utilisateur
+
+`Preferences` (dataclass : `recent_projects` limité à 10 entrées, `geometry`, `last_dir`) est lue par `load_preferences()` et écrite par `save_preferences()` dans `system.config_dir()/settings.yaml` ; un fichier absent ou invalide donne les valeurs par défaut.
+
+[Source] AL_REQTRACK_FR_0020_a
+
+[Exigence] SDD_REQTRACK_FR_0100_a : Schéma du fichier projet
+
+Le fichier projet respecte le schéma suivant (extrait) : `schema_version: 1` ; `project: {name, version, description}` ; `settings: {propagate_status: bool, cache_dir: ".reqtrack_cache", fail_on: "error"}` ; `plugins: [module]` ; `doc_types: {NOM: {role, extractor, extractor_options, ignore_lines: [{pattern, flags}], scope_start, scope_end, element: {start: {pattern, flags}, end}, references: [{name, pattern, flags, item_pattern, kind}], attributes: [{name, pattern, flags, multiple, split}], revision, verdict_attribute, verdict_map, date_attribute, derived: {marker, justification_attribute}}}` ; `documents: [{alias, path, type, description}]` ; `links: [{downstream, upstream, kind}]` ; `checks: [{name, kind, severity, documents, params}]` ; `reports: [ReportSpec]`. Une expression peut être écrite sous forme abrégée (chaîne seule) équivalente à `{pattern: chaîne, flags: [MULTILINE]}`.
+
+[Source] AL_REQTRACK_FR_0210_a
+
+### 3.4 Extracteurs
+
+[Exigence] SDD_REQTRACK_FR_0110_a : Registre d'extracteurs
+
+`extractors.register_extractor(name, extensions: list[str], func)` ; `extractors.get_extractor(path, name=None)` retourne la fonction par nom ou par extension en minuscules, ou lève `ExtractionError` ; `extractors.extract(path, options) -> TextSource` vérifie l'existence du fichier puis appelle l'extracteur. Les extracteurs fournis s'enregistrent à l'import du paquet : `docx` (`.docx`), `pdf` (`.pdf`), `text` (`.md`, `.markdown`, `.txt`, `.rst`, `.csv`), `junit` (`.xml`).
+
+[Source] AL_REQTRACK_FR_0030_a
+
+[Exigence] SDD_REQTRACK_FR_0120_a : Extracteur DOCX
+
+Parcourt les enfants de `document.element.body` : pour `w:p`, ajoute le texte du paragraphe ; pour `w:tbl`, ajoute chaque cellule de chaque ligne (cellules fusionnées dédoublonnées), récursivement pour les tableaux imbriqués. Les paragraphes sont numérotés à partir de 1 ; la localisation porte `paragraph` et `style`. Options : `style_prefix` (préfixe `[[Style]] `), `headers_footers` (sections ajoutées en début et fin avec style `En-tête`/`Pied de page`). Les paragraphes vides sont conservés comme lignes vides.
+
+[Source] AL_REQTRACK_FR_0040_a
+
+[Exigence] SDD_REQTRACK_FR_0130_a : Extracteur PDF
+
+Avec pdfplumber : `page.extract_text()` pour chaque page ; avec pypdf : `page.extract_text()`. Chaque ligne de page est un segment de localisation `(page, line)`. L'option `engine` force le moteur. Une page sans texte produit une ligne vide et un avertissement dans `TextSource.warnings`.
+
+[Source] AL_REQTRACK_FR_0040_a
+
+[Exigence] SDD_REQTRACK_FR_0140_a : Extracteur texte
+
+Lit le fichier par `compat.read_text` et ajoute chaque ligne comme segment de localisation `line` (à partir de 1), sans autre transformation.
+
+[Source] AL_REQTRACK_FR_0040_a
+
+[Exigence] SDD_REQTRACK_FR_0150_a : Extracteur JUnit
+
+Analyse le XML par `xml.etree.ElementTree` (racine `testsuites` ou `testsuite`). Pour chaque `testcase`, produit les lignes : `[testsuite] <nom>`, `[testcase] <classname>::<name>`, `[verdict] passed|failed|error|skipped`, `[time] <secondes>`, `[message] <message>` si présent, puis `[property] <nom> = <valeur>` pour chaque propriété, suivies d'une ligne vide. La localisation `line` est le rang du cas de test.
+
+[Source] AL_REQTRACK_FR_0040_a
+
+### 3.5 Capture
+
+[Exigence] SDD_REQTRACK_FR_0160_a : Compilation des règles
+
+`compile_doc_type(dt) -> CompiledDocType` compile chaque `RegexSpec` ; une `re.error` est convertie en `RuleError(doc_type, rule, position, message)`. Les groupes requis sont vérifiés via `pattern.groupindex`. Le résultat est mémorisé par l'identité et l'empreinte du type.
+
+[Source] AL_REQTRACK_FR_0050_a
+
+[Exigence] SDD_REQTRACK_FR_0170_a : Prétraitement
+
+`preprocess(source, compiled) -> TextSource` : supprime chaque segment dont une ligne correspond entièrement (`fullmatch` après `strip`) à une expression de `ignore_lines` en reconstruisant `offsets` ; puis, si `scope_start` est défini, ne conserve que le texte suivant la fin de sa première correspondance, et si `scope_end` est défini, que le texte précédant le début de sa première correspondance suivante. Les décalages de localisation sont recalculés pour que `locate` reste exact.
+
+[Source] AL_REQTRACK_FR_0050_a
+
+[Exigence] SDD_REQTRACK_FR_0180_a : Découpage
+
+`split_elements(text, compiled)` : `starts = list(start.finditer(text))` ; pour l'élément i, `debut = starts[i].start()`, `limite = starts[i+1].start()` ou `len(text)` ; si `end` est défini, la fin est la fin de la première correspondance de `end` dans `text[starts[i].end():limite]`, sinon `limite`. Le bloc est `text[debut:fin].rstrip()`. `id` et `title` (vide si absent) sont pris dans les groupes de `starts[i]`, `strip()` appliqué.
+
+[Source] AL_REQTRACK_FR_0050_a
+
+[Exigence] SDD_REQTRACK_FR_0190_a : Extraction des références
+
+Pour chaque `ReferenceRule`, pour chaque correspondance dans le bloc : si le groupe `ref` existe et n'est pas vide, une référence ; si le groupe `refs` existe, découpage par `re.findall(item_pattern, valeur)` si `item_pattern` est défini, sinon par `re.split(r"[,;\s]+", valeur)` en ignorant les chaînes vides. Les identifiants sont dédoublonnés en conservant l'ordre ; chaque `Reference` porte `raw`, `target`, `rule = name`, `kind`.
+
+[Source] AL_REQTRACK_FR_0050_a
+
+[Exigence] SDD_REQTRACK_FR_0200_a : Extraction des attributs
+
+Pour chaque `AttributeRule`, les valeurs du groupe `value` (`strip()`) de toutes les correspondances sont collectées ; si `multiple` est faux seule la première est conservée ; si `split` est défini chaque valeur est découpée par `re.split(split, valeur)`. Le résultat est une liste de chaînes non vides sous la clé `name`.
+
+[Source] AL_REQTRACK_FR_0050_a
+
+[Exigence] SDD_REQTRACK_FR_0210_a : Cache de capture
+
+`CaptureCache(dir)`. `key(path, doc_type) = sha1(str(path.resolve()) + size + mtime_ns + yaml.safe_dump(doc_type.to_dict()))`. `get(doc_alias, key)` lit `dir/<alias>.yaml` et retourne les éléments si la clé stockée est égale, sinon `None` ; `put(doc_alias, key, elements)` écrit `{schema_version, key, elements}`. Un fichier de cache illisible est ignoré et réécrit.
+
+[Source] AL_REQTRACK_FR_0060_a
+
+### 3.6 Graphe, vérifications, V&V, impact
+
+[Exigence] SDD_REQTRACK_FR_0220_a : Index et graphe des documents
+
+`TraceGraph(project, elements_by_doc)` : `index[doc][id] -> Element` (premier rencontré en cas de doublon), `duplicates[doc] -> list[id]`, `upstreams[doc] -> list[Link]`. `find_cycles()` par parcours en profondeur à trois couleurs ; retourne chaque cycle sous forme de liste d'alias.
+
+[Source] AL_REQTRACK_FR_0070_a
+
+[Exigence] SDD_REQTRACK_FR_0230_a : Résolution des références
+
+Pour chaque élément aval, chaque référence de nature `k` est recherchée dans l'index des documents amont des liens de nature `k` du document. Trouvée : `status = resolved`, arête `(élément aval, élément amont, k)`. Sinon, si le type amont a un motif `revision` et que `base(référence)` correspond à la base d'un identifiant amont : `status = obsolete`, `current` = identifiant courant, et l'arête est créée. Sinon `status = unknown`. Une référence dont la nature ne correspond à aucun lien amont du document reçoit `status = unlinked` et n'est pas signalée. Les arêtes sont stockées dans `down_edges[key]` et `up_edges[key]`.
+
+[Source] AL_REQTRACK_FR_0070_a
+
+[Exigence] SDD_REQTRACK_FR_0240_a : Couverture
+
+`coverage(link) -> LinkCoverage(link, total, covered, uncovered: list[Element], ratio)` : `covered` = éléments amont ayant au moins une arête entrante issue du document aval du lien avec la nature du lien ; `ratio = covered / total` (1.0 si `total = 0`). `derived(doc)` = éléments du document dont la dérivation est différente de TRACED.
+
+[Source] AL_REQTRACK_FR_0070_a
+
+[Exigence] SDD_REQTRACK_FR_0540_a : Classification de dérivation
+
+`classify_derivation(graph)` est exécutée après la résolution. Pour chaque document ayant au moins un lien amont et pour chaque élément : `traced` = au moins une référence de statut `resolved` ou `obsolete` ; `marker` = `element.derived_marker` ; `justified` = l'attribut `derived.justification_attribute` existe et sa première valeur n'est pas vide après `strip()`. Règles, dans l'ordre : `marker and traced` → INCONSISTENT ; `traced` → TRACED ; `marker and justified` → DERIVED_JUSTIFIED ; `marker` → DERIVED_UNJUSTIFIED ; sinon DERIVED_UNDECLARED. Sans option `derived` dans le type, `marker` est faux. Les éléments des documents sans lien amont gardent `None`. `graph.derivation_counts[doc]` donne le nombre d'éléments par classe.
+
+[Source] AL_REQTRACK_FR_0230_a
+
+[Exigence] SDD_REQTRACK_FR_0250_a : Anomalies et vérifications intégrées
+
+`Issue(severity: "error"|"warning"|"info", code, doc, element, message, location)`. Registre `CHECKS: dict[kind, func(ctx, spec) -> Iterable[Issue]]` alimenté par `register_check`. Vérifications intégrées exécutées systématiquement : `duplicate_id` (erreur), `unknown_reference` (erreur), `obsolete_reference` (avertissement), `uncovered` (avertissement ; non émis pour un lien `résultat` dont l'amont est un document de rôle `test`, couvert par `test_without_result`), `derived` (information : éléments DERIVED_JUSTIFIED, et éléments DERIVED_UNDECLARED ou DERIVED_UNJUSTIFIED des documents hors du périmètre d'une vérification `derived_justified`), `document_cycle` (erreur), `test_without_result` (avertissement). Les anomalies sont triées par sévérité, document, position.
+
+[Source] AL_REQTRACK_FR_0080_a
+
+[Exigence] SDD_REQTRACK_FR_0260_a : Vérifications déclaratives
+
+Types fournis, paramètres dans `params` : `id_pattern {pattern}` (fullmatch de l'identifiant) ; `attribute_required {attribute}` ; `attribute_pattern {attribute, pattern}` (fullmatch de chaque valeur) ; `attribute_values {attribute, values}` ; `reference_required {kind?, allow_derived = false}` (si `allow_derived`, les éléments DERIVED_JUSTIFIED sont exemptés) ; `derived_justified {}` (anomalie pour chaque élément DERIVED_UNDECLARED ou DERIVED_UNJUSTIFIED, sévérité de la spécification) ; `derived_consistency {}` (anomalie pour chaque élément INCONSISTENT, sévérité recommandée `warning`) ; `attribute_consistency {attribute, upstream_attribute, split = "[,;\s]+", mode = "subset"|"intersect"}` : pour chaque arête montante, les valeurs découpées de l'attribut aval doivent être incluses dans (subset) ou intersecter (intersect) celles de l'attribut amont. Une exception dans une vérification produit une anomalie `check_failure`.
+
+[Source] AL_REQTRACK_FR_0080_a
+
+[Exigence] SDD_REQTRACK_FR_0270_a : Verdicts et statut des tests
+
+`Verdict` (énumération : PASSED, FAILED, NOT_RUN, NOT_APPLICABLE). Pour un élément résultat, la valeur de `verdict_attribute` est comparée en `fullmatch` insensible à la casse aux clés (expressions) de `verdict_map`, dont les valeurs sont des noms de `Verdict` ; aucune correspondance donne NOT_RUN. Le statut d'un test est le verdict du résultat retenu : date maximale (`date_attribute` interprété en ISO 8601) sinon dernier résultat dans l'ordre des documents et des positions.
+
+[Source] AL_REQTRACK_FR_0090_a
+
+[Exigence] SDD_REQTRACK_FR_0280_a : Statut de vérification des exigences
+
+`VStatus` (énumération ordonnée par priorité : FAILED > NOT_RUN > VERIFIED > NOT_APPLICABLE > NOT_TESTED). `status(req)` agrège les statuts des tests reliés par une arête `vérifie` : aucun test → NOT_TESTED ; sinon le statut de priorité maximale, avec VERIFIED seulement si au moins un test est PASSED. Si `settings.propagate_status`, les statuts des exigences aval reliées par `couvre` sont agrégés de la même manière, par mémoïsation récursive protégée contre les cycles.
+
+[Source] AL_REQTRACK_FR_0090_a
+
+[Exigence] SDD_REQTRACK_FR_0290_a : Tests sans résultat
+
+`tests_without_result()` retourne les éléments des documents de rôle `test` n'ayant aucune arête descendante de nature `résultat` ; leur statut est NOT_RUN.
+
+[Source] AL_REQTRACK_FR_0090_a
+
+[Exigence] SDD_REQTRACK_FR_0300_a : Parcours d'impact
+
+`downstream(key, max_depth=None)` et `upstream(key, max_depth=None)` : parcours en largeur sur `down_edges` / `up_edges` avec ensemble des visités ; retournent un arbre `ImpactNode(element, kind, depth, children)` et la liste à plat des éléments atteints.
+
+[Source] AL_REQTRACK_FR_0100_a
+
+[Exigence] SDD_REQTRACK_FR_0310_a : Instantané
+
+`make_snapshot(result) -> dict` : `{schema_version, created, project: {name, version}, elements: {doc: {id: {title, text_hash: sha1(texte normalisé espaces), attributes, references: [cibles]}}}}` ; `save_snapshot(result, path)` et `load_snapshot(path)` en YAML.
+
+[Source] AL_REQTRACK_FR_0100_a
+
+[Exigence] SDD_REQTRACK_FR_0320_a : Comparaison
+
+`diff_snapshot(result, snapshot) -> SnapshotDiff(added, removed, modified: list[(key, champs)], impacted)` : comparaison par clé `(doc, id)` des champs `title`, `text_hash`, `attributes`, `references` ; `impacted` = union des parcours aval des éléments modifiés et, pour les supprimés, des éléments courants qui les référençaient.
+
+[Source] AL_REQTRACK_FR_0100_a
+
+### 3.7 Orchestrateur et conversion
+
+[Exigence] SDD_REQTRACK_FR_0330_a : Orchestrateur
+
+`analyse(project, progress=None, cancel=None, use_cache=True) -> AnalysisResult`. Étapes : validation (erreurs bloquantes → `ProjectError`), puis pour chaque document (progression de 5 % à 80 % au prorata) : cache, extraction, prétraitement, capture ; puis graphe (85 %), vérifications (90 %), V&V (95 %), fin (100 %). `progress(pourcentage, message)` est appelée à chaque étape ; si `cancel.is_set()`, l'analyse lève `AnalysisCancelled`. `AnalysisResult` (dataclass gelée) : `project`, `elements_by_doc`, `graph`, `coverage`, `issues`, `vv`, `doc_errors`, `started`, `duration`.
+
+[Source] AL_REQTRACK_FR_0110_a, AL_REQTRACK_FR_0220_a
+
+[Exigence] SDD_REQTRACK_FR_0410_a : Conversion JUnit
+
+`junit_to_markdown(xml_path, out_path, id_pattern, template, title, version, date)` : pour chaque cas, les identifiants sont cherchés par `re.findall(id_pattern)` dans `classname::name` et les valeurs de propriétés ; verdicts : passed → `OK`, failed/error → `KO`, skipped → `NE` ; pour un identifiant présent dans plusieurs cas, `KO` l'emporte sur `NE` qui l'emporte sur `OK`. Le gabarit par défaut produit `[Résultat] {id} : {verdict}`, une ligne vide, `[Version] {version}`, `[Date] {date}`, `[Commentaire] {cases} ({message})`. Les identifiants sont triés (tri naturel). Le document produit comporte un titre, une phrase d'origine, un tableau de synthèse (cas, OK, KO, NE, NA) et une section « Résultats » ; il est capturable par le type de document des rapports de test. Le fichier de sortie est écrit par `guard.open_output(out_path, overwrite=force)` : il n'écrase un fichier existant que si l'option `force` est donnée.
+
+[Source] AL_REQTRACK_FR_0140_a
+
+### 3.8 Rapports
+
+[Exigence] SDD_REQTRACK_FR_0340_a : Spécification de rapport
+
+`ReportSpec(name, title, author, logo, format: ""|"html"|"docx"|"xlsx", output, sections: list[SectionSpec])` (format vide : déduit de l'extension ; `logo` et `output` relatifs au répertoire du projet) ; `SectionSpec(kind, title, documents: list[str], links: list[str "aval>amont"], columns: list[str], filters: Filters, sort: list[str], options: dict)` ; `Filters(id_regex, title_regex, text_regex, attributes: dict[nom, regex], coverage: "all"|"covered"|"uncovered", vstatus: list[str], derivation: list[str])`. Sérialisation par `to_dict/from_dict` ; un filtre vide n'est pas écrit ; toute erreur de structure lève `ReportError` avec le chemin de clé. `load_specs(path)` lit un fichier séparé contenant une spécification ou `reports: [...]`, `save_spec(spec, path)` l'écrit par la garde.
+
+[Source] AL_REQTRACK_FR_0120_a
+
+[Exigence] SDD_REQTRACK_FR_0350_a : Constructeurs de section
+
+`ReportData(header: dict, sections: list[Section])`, `Section(title, kind, paragraphs: list[str], tables: list[Table], landscape: bool)`, `Table(headers, rows: list[list[str]], row_status: list["ok"|"ko"|"warn"|None], col_widths, title)`. Statut de ligne : vérifiée, réussi, couvert, tracé ou dérivé justifié → `ok` ; échec, non testée, non couvert, dérivé non justifié ou non déclaré, erreur → `ko` ; non exécuté, incohérent, avertissement → `warn`. Registre `SECTION_BUILDERS[kind] = SectionType(func, columns, default_columns, prefixes, options: list[ParamSpec], description, filters)` alimenté par `register_section` ; options : `matrix` (`layout: list|grid`, `landscape`), `elements` (`row_status: vstatus|coverage|derivation|none`), `issues` (`severities`), `failed_tests` (`statuses`), `impact` (`element: DOC:ID` obligatoire, `direction: down|up|both`, `max_depth`), `diff` (`snapshot` obligatoire), `derived` (`counts_only` ; par défaut, documents de rôle `exigence`) ; colonnes dynamiques `attr:<nom>`, et pour `verification_matrix` / `failed_tests` `test_attr:<nom>` / `result_attr:<nom>`. Types : `summary`, `coverage`, `matrix`, `uncovered`, `elements`, `issues`, `verification_matrix`, `vv_summary`, `failed_tests`, `impact`, `diff`, `derived` (tableau des décomptes par document puis liste des éléments dérivés). Colonnes disponibles pour `elements` : `doc`, `id`, `title`, `text`, `location`, `references`, `covered_by`, `vstatus`, `derivation`, `derived_justification`, `attr:<nom>` ; le filtre `derivation` restreint aux classes choisies. `spec_errors(spec, project)` liste les incohérences (type, colonne, clé de tri, document, lien, expression, valeur de filtre, option, format). `build_report(result, spec, context) -> ReportData` contrôle la spécification, fusionne dans les options de chaque section les valeurs par défaut, ses options puis les paramètres `context` qu'elle déclare, applique filtres puis tri (préfixe `-` décroissant, tri naturel des identifiants) ; les constructeurs ne lisent que le résultat d'analyse et, pour `diff`, l'instantané.
+
+[Source] AL_REQTRACK_FR_0120_a
+
+[Exigence] SDD_REQTRACK_FR_0360_a : Rapports types
+
+`PRESETS: dict[str, ReportSpec]` : `synthese_couverture`, `matrice_tracabilite`, `non_couverts`, `anomalies`, `liste_elements`, `matrice_verification`, `synthese_vv`, `tests_ko`, `derivees`, `impact` (paramètre `element`), `comparaison` (paramètre `snapshot`). `preset(name, **params)` retourne une copie paramétrée ; `find_spec(project, name)` retourne le rapport personnalisé du projet de ce nom, sinon le rapport type. `synthese_couverture` inclut le tableau des décomptes de dérivation ; `synthese_vv` associe synthèse V&V et couverture.
+
+[Source] AL_REQTRACK_FR_0120_a
+
+[Exigence] SDD_REQTRACK_FR_0370_a : Rendu HTML
+
+Produit un document HTML5 autonome : feuille de style dans `<style>`, logo intégré en `data:` base64, en-tête (titre, auteur, date, projet, version), sommaire à ancres, tableaux avec classes `st-ok`, `st-ko`, `st-warn`, `st-none` selon `row_status`. Tout texte est débarrassé des caractères de contrôle puis échappé par `html.escape`. `html_string(data)` fournit le texte pour l'aperçu de l'assistant.
+
+[Source] AL_REQTRACK_FR_0130_a
+
+[Exigence] SDD_REQTRACK_FR_0380_a : Rendu DOCX
+
+Utilise python-docx : titre (style `Title`), tableau d'en-tête, `Heading 1` par section, paragraphes, tableaux de style `Table Grid` avec ligne d'en-tête en gras et ombrée, ombrage des lignes selon `row_status` (élément `w:shd`), orientation paysage pour les sections `landscape` (par défaut les matrices) puis retour au portrait ; caractères de contrôle retirés ; document produit en mémoire puis écrit par `guard.atomic_write_bytes`.
+
+[Source] AL_REQTRACK_FR_0130_a
+
+[Exigence] SDD_REQTRACK_FR_0390_a : Rendu XLSX
+
+Utilise openpyxl : feuille « Synthèse » avec l'en-tête, puis une feuille par tableau (nom de section tronqué à 31 caractères, caractères interdits remplacés, unicité assurée), en-tête en gras, `freeze_panes = "A2"`, `auto_filter` sur la plage, remplissage selon `row_status`, largeur de colonnes ajustée (maximum 80), sommaire à liens internes dans « Synthèse », logo intégré si Pillow (dépendance de pdfplumber) est disponible. Une valeur commençant par `=` est écrite comme texte (`data_type = "s"`), jamais comme formule ; caractères interdits retirés (`ILLEGAL_CHARACTERS_RE`), cellules tronquées à 32 767 caractères ; écriture par `guard.atomic_write_bytes`.
+
+[Source] AL_REQTRACK_FR_0130_a
+
+[Exigence] SDD_REQTRACK_FR_0400_a : Génération de rapport
+
+Dans `reports/__init__.py` : `RENDERERS: dict[format, func(ReportData, path)]`, `register_renderer(format, func, extensions)` (bibliothèques importées à l'appel du rendu). `generate_report(result, spec, path=None, context=None) -> Path` : fichier de sortie `path` (relatif au répertoire courant) sinon `spec.output` (relatif au projet), extension ajoutée si absente ; format `spec.format` sinon déduit de l'extension, HTML par défaut ; protège les documents du projet, contrôle la destination par la garde avant toute construction, construit les données puis appelle le rendu.
+
+[Source] AL_REQTRACK_FR_0130_a
+
+### 3.9 Ligne de commande
+
+[Exigence] SDD_REQTRACK_FR_0420_a : Commandes
+
+`cli.main(argv=None) -> int`, option globale `--verbose`. `analyse PROJET [--no-cache] [--fail-on error|warning|info|never] [--quiet]` : affiche par lien la couverture et le nombre d'anomalies par sévérité. `report PROJET (--preset NOM | --spec FICHIER | --name NOM) [--format F] [-o SORTIE] [--param clé=valeur] [--no-cache]` (sortie par défaut : `output` de la spécification, relatif au répertoire du projet ; `--format` prioritaire sur le format de la spécification ; paramètre inconnu refusé). `presets`. `init FICHIER`. `junit2md XML -o SORTIE --id-pattern REGEX [--title T] [--version V] [--date D] [--force] [--project PROJET]` (avec `--project`, les documents déclarés du projet sont protégés par la garde, même avec `--force`). `snapshot PROJET -o FICHIER`. `diff PROJET INSTANTANÉ`. `gui [PROJET]` lance l'IHM (`gui.app.main`), également installée comme commande `reqtrack-gui`. Codes : 0, 1 si anomalie de sévérité au moins égale au seuil, 2 sur `ReqtrackError` ou argument invalide (message sur la sortie d'erreur).
+
+[Source] AL_REQTRACK_FR_0150_a
+
+### 3.10 Interface graphique
+
+[Exigence] SDD_REQTRACK_FR_0430_a : Application et exécuteur
+
+`App(tk.Tk)` : menus Fichier (Nouveau, Ouvrir, Récents, Enregistrer, Enregistrer sous, Quitter), Analyse (Lancer F5, Annuler, Sans cache), Rapports, Outils (Instantané, Comparer, Importer/Exporter types, JUnit → Markdown), Aide ; barre d'outils ; `ttk.Notebook` ; barre d'état (`ttk.Label` et `ttk.Progressbar`). `AnalysisWorker` exécute `analyse` dans un `threading.Thread` démon et dépose dans une `queue.Queue` des messages `("progress", pct, msg)`, `("done", result)`, `("error", exc)` ; `App._poll()` vide la file toutes les 100 ms via `after`. Annulation par `threading.Event`. L'analyse porte sur une copie profonde du projet : l'édition reste possible pendant l'analyse. À la fin, seul l'onglet visible est rafraîchi ; les autres sont marqués « à rafraîchir » et le sont à leur affichage. `TaskWorker` exécute de la même façon les autres traitements longs (génération de rapport, essai d'un type, chargement d'un document dans le testeur, conversion JUnit), avec des fonctions de rappel en cas de succès ou d'échec. Les boîtes de dialogue passent par une façade `Dialogs` remplaçable dans les essais. Fermeture avec projet modifié : confirmation.
+
+[Source] AL_REQTRACK_FR_0160_a
+
+[Exigence] SDD_REQTRACK_FR_0440_a : Onglet Projet
+
+Champs nom, version, description, case « propager les statuts » ; `ttk.Treeview` des documents (alias, type, chemin, nombre d'éléments, état) avec boutons Ajouter (sélection de fichier), Modifier, Supprimer, Ouvrir ; `Treeview` des liens (aval, nature, amont) avec ajout par listes déroulantes ; liste des types avec Nouveau, Éditer, Dupliquer, Supprimer.
+
+[Source] AL_REQTRACK_FR_0170_a
+
+[Exigence] SDD_REQTRACK_FR_0450_a : Éditeur de type de document
+
+`DocTypeEditor(tk.Toplevel)` modal : nom, rôle, extracteur et options ; champs d'expression `RegexField` (Entry + cases d'options + voyant de validité mis à jour à chaque frappe avec message d'erreur et position) pour début, fin, zone, révision ; listes éditables des lignes ignorées, des références (nom, expression, élément de liste, nature) et des attributs (nom, expression, multiple, séparation) ; attribut verdict, table des verdicts, attribut date ; bouton « Essayer sur un document » affichant les éléments capturés et les erreurs ; OK refusé tant qu'une expression est invalide.
+
+[Source] AL_REQTRACK_FR_0170_a
+
+[Exigence] SDD_REQTRACK_FR_0460_a : Onglet Vérifications
+
+`Treeview` des vérifications (nom, type, sévérité, documents) ; formulaire dynamique construit d'après le descripteur de paramètres déclaré par chaque type de vérification du registre.
+
+[Source] AL_REQTRACK_FR_0170_a
+
+[Exigence] SDD_REQTRACK_FR_0470_a : Onglet Éléments
+
+`Treeview` arborescent document → élément (colonnes id, titre, localisation, nb références, dérivation, statut V&V) ; filtre regex sur id/titre/texte (erreur de syntaxe signalée en rouge, filtrage différé de 300 ms) et liste déroulante de filtre par dérivation ; panneau de détail `tk.Text` en lecture seule (texte, attributs, dérivation et justification de dérivation, références amont avec statut, éléments aval) ; menu contextuel : ouvrir le document, voir l'impact.
+
+[Source] AL_REQTRACK_FR_0180_a
+
+[Exigence] SDD_REQTRACK_FR_0480_a : Onglet Couverture
+
+`Treeview` lien (avec taux) → élément amont → éléments aval couvrants ; étiquettes de couleur vert (couvert), rouge (non couvert) et violet (élément aval dérivé, listé sous un nœud « Dérivés » du lien) ; case « uniquement non couverts ».
+
+[Source] AL_REQTRACK_FR_0180_a
+
+[Exigence] SDD_REQTRACK_FR_0490_a : Onglet Matrice
+
+Liste déroulante du lien ; `tk.Canvas` avec barres de défilement dont seules les cellules visibles sont dessinées (virtualisation recalculée sur défilement et redimensionnement) ; en-têtes de lignes et colonnes figés ; cellule marquée d'une croix si l'arête existe ; infobulle avec les identifiants.
+
+[Source] AL_REQTRACK_FR_0180_a
+
+[Exigence] SDD_REQTRACK_FR_0500_a : Onglet Cycle en V
+
+Niveau d'un document d'exigences = longueur du plus long chemin `couvre` vers une racine ; dessin sur `tk.Canvas` : documents d'exigences sur la branche gauche descendante par niveau, documents de test à droite à la hauteur du niveau qu'ils vérifient, rapports de résultat à leur droite ; flèches pour les liens ; chaque boîte affiche alias, nombre d'éléments, % couverture, % vérifiées et nombre de dérivés justifiés / non justifiés (en violet), colorée selon le taux ; clic sur une boîte : sélection du document dans l'onglet Éléments.
+
+[Source] AL_REQTRACK_FR_0180_a
+
+[Exigence] SDD_REQTRACK_FR_0510_a : Onglets Anomalies et Impact
+
+Anomalies : `Treeview` (sévérité, code, document, élément, message, localisation), tri par clic sur l'en-tête, filtres par sévérité et document, double-clic → sélection de l'élément dans l'onglet Éléments. Impact : champ de sélection d'élément avec complétion, profondeur maximale, deux `Treeview` (amont, aval) ; section comparaison : choix d'un instantané et listes ajoutés, supprimés, modifiés, impactés.
+
+[Source] AL_REQTRACK_FR_0180_a
+
+[Exigence] SDD_REQTRACK_FR_0520_a : Onglet Testeur regex
+
+Champ d'expression avec cases d'options, bouton « Charger un document » (registre d'extracteurs), zone `tk.Text` ; à chaque modification (différée de 300 ms) : correspondance entière surlignée en jaune, chaque groupe nommé avec une couleur d'une palette cyclique ; `Treeview` des correspondances (n°, position, texte, groupes) ; bouton « Copier vers un type de document ».
+
+[Source] AL_REQTRACK_FR_0190_a
+
+[Exigence] SDD_REQTRACK_FR_0530_a : Onglet Rapports et assistant
+
+Liste des rapports types et personnalisés ; boutons Générer, Nouveau, Modifier, Dupliquer, Supprimer. `ReportWizard(tk.Toplevel)` en quatre étapes : (1) titre, auteur, logo, format, fichier de sortie ; (2) sections ajoutées depuis la liste des types, réordonnables ; (3) par section : documents, liens, colonnes (cases), filtres, tri ; (4) récapitulatif YAML et aperçu HTML ouvert dans le navigateur. Le résultat est un `ReportSpec` ajouté à `project.reports`. La génération s'exécute dans un fil séparé.
+
+[Source] AL_REQTRACK_FR_0200_a

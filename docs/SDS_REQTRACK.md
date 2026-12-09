@@ -1,0 +1,236 @@
+# REQTRACK — Spécification de conception logicielle (SDS)
+
+| Référence | SDS_REQTRACK |
+|---|---|
+| Version | 1.0 (indice a) |
+| Date | 2026-12-08 |
+| Document amont | SRS_REQTRACK |
+| Documents aval | SDD_REQTRACK, PTI_REQTRACK |
+| Statut | Projet — en relecture |
+
+## 1. Introduction
+
+Ce document décrit l'architecture logicielle de REQTRACK : décomposition en composants, responsabilités, interfaces, flux de données, formats de fichiers et principes transverses. Les exigences de conception suivent le gabarit `[Exigence] AL_REQTRACK_(FR|NFR)_NNNN_x : Titre`, suivi d'une description et de `[Source]` listant les exigences SRS couvertes. Elles sont détaillées dans SDD_REQTRACK et vérifiées par le plan de tests d'intégration PTI_REQTRACK.
+
+## 2. Vue d'ensemble
+
+```text
+                +-------------------- reqtrack.gui (tkinter) --------------------+
+                |  App, onglets, éditeurs, assistant de rapport, testeur regex   |
+                +-------------------------------+--------------------------------+
+                                                |            reqtrack.cli (argparse)
+                                                v                    |
+  +------------------------------- reqtrack.reports -----------------+-------------+
+  |  ReportSpec -> constructeurs de sections -> ReportData -> rendus HTML/DOCX/XLSX |
+  +---------------------------------------+-----------------------------------------+
+                                          v
+  +---------------------------------- reqtrack.core --------------------------------+
+  | model | project_io (YAML) | capture | graph | checks | vv | impact | analysis   |
+  +-------------------+-------------------------------------------------------------+
+                      v
+  +------------------------------ reqtrack.extractors ------------------------------+
+  |  registre | docx | pdf | markdown/texte | junit xml   -> TextSource            |
+  +----------------------------------------------------------------------------------+
+```
+
+Flux d'une analyse : projet YAML → validation → pour chaque document : extraction (TextSource) → capture (éléments, via cache) → graphe de traçabilité (résolution, couverture) → vérifications → statuts V&V → AnalysisResult, consommé par l'IHM, la CLI et les rapports.
+
+## 3. Exigences de conception
+
+### 3.1 Principes transverses
+
+[Exigence] AL_REQTRACK_NFR_0010_a : Découpage en paquets
+
+Le logiciel est organisé en un paquet Python `reqtrack` comprenant les sous-paquets `core`, `extractors`, `reports`, `gui` et le module `cli`. Les dépendances sont unidirectionnelles : `gui` et `cli` dépendent de `reports` et `core` ; `reports` dépend de `core` ; `core` dépend de `extractors` via son registre. Aucun module hors de `gui` n'importe tkinter. Les extracteurs, rendus de rapport, constructeurs de section et vérifications sont enregistrés dans des registres (dictionnaires alimentés par des fonctions `register_*`), et des extensions externes peuvent être chargées depuis la liste `plugins` du projet (modules Python importés au chargement).
+
+[Source] SP_REQTRACK_NFR_0050_a, SP_REQTRACK_NFR_0060_a, SP_REQTRACK_NFR_0100_a
+
+[Exigence] AL_REQTRACK_NFR_0020_a : Dépendances externes
+
+Les bibliothèques tierces (python-docx, pdfplumber, pypdf, openpyxl, PyYAML) sont importées de façon paresseuse par une fonction utilitaire unique qui, en cas d'absence, lève une erreur indiquant le paquet pip à installer. pdfplumber est le moteur PDF principal et pypdf le moteur de repli.
+
+[Source] SP_REQTRACK_NFR_0010_a, SP_REQTRACK_FR_0303_a, SP_REQTRACK_NFR_0080_a
+
+[Exigence] AL_REQTRACK_NFR_0030_a : Isolation des dépendances système
+
+Les chemins sont manipulés avec `pathlib`. Les seuls traitements dépendant du système d'exploitation (ouverture d'un fichier avec l'application associée, emplacement du répertoire de préférences) sont regroupés dans le module `reqtrack.system`.
+
+[Source] SP_REQTRACK_NFR_0020_a, SP_REQTRACK_FR_0912_a
+
+[Exigence] AL_REQTRACK_NFR_0040_a : Libellés centralisés
+
+Tous les libellés de l'interface, des messages d'anomalie et des rapports sont définis dans le module `reqtrack.i18n` et obtenus par une fonction de traduction à paramètres nommés.
+
+[Source] SP_REQTRACK_NFR_0110_a
+
+[Exigence] AL_REQTRACK_NFR_0050_a : Unicode
+
+Toutes les lectures et écritures de fichiers texte précisent l'encodage UTF-8 ; la lecture des documents texte accepte la marque d'ordre d'octets et se replie sur cp1252 en cas d'échec de décodage ; le YAML est écrit avec les caractères Unicode non échappés.
+
+[Source] SP_REQTRACK_NFR_0090_a
+
+[Exigence] AL_REQTRACK_NFR_0060_a : Gestion des erreurs
+
+Les erreurs sont représentées par une hiérarchie d'exceptions propre à l'outil. Les erreurs survenant dans le traitement d'un document, d'une règle ou d'une vérification sont interceptées par l'orchestrateur d'analyse et converties en anomalies de sévérité erreur, sans interrompre les autres traitements.
+
+[Source] SP_REQTRACK_NFR_0080_a, SP_REQTRACK_FR_0308_a
+
+[Exigence] AL_REQTRACK_NFR_0070_a : Tests et documentation
+
+Le dépôt comprend un répertoire `tests` (pytest) dont chaque test porte dans son nom l'identifiant du cas de test TU ou TI qu'il réalise, un fichier README décrivant installation et usage, un guide des règles d'expressions régulières et la documentation d'ingénierie dans `docs`, accompagnée d'un projet REQTRACK l'analysant.
+
+[Source] SP_REQTRACK_NFR_0100_a, SP_REQTRACK_NFR_0120_a
+
+[Exigence] AL_REQTRACK_NFR_0080_a : Accès en lecture seule aux documents
+
+Les extracteurs ouvrent les documents exclusivement en lecture binaire et ne disposent d'aucune fonction d'écriture. Toutes les écritures de fichiers de l'outil (projet, cache, instantanés, rapports, conversions, préférences, journaux) passent par une garde d'écriture unique qui refuse toute destination égale à un document déclaré du projet chargé et toute destination existante lorsque l'écrasement n'est pas autorisé. Aucun composant ne renomme, ne déplace ni ne supprime de document.
+
+[Source] SP_REQTRACK_NFR_0130_a
+
+### 3.2 Modèle et persistance
+
+[Exigence] AL_REQTRACK_FR_0010_a : Composant Modèle
+
+Le module `core.model` définit, sous forme de classes de données sans dépendance d'entrée-sortie, les objets : projet, référence de document, type de document et ses règles (début, fin, référence, attribut, révision, options d'expression régulière), lien entre documents, spécification de vérification, élément capturé, référence, localisation. Le type de document porte l'option de dérivation (marqueur et attribut de justification) et l'élément porte sa classification de dérivation.
+
+[Source] SP_REQTRACK_FR_0103_a, SP_REQTRACK_FR_0201_a, SP_REQTRACK_FR_0501_a, SP_REQTRACK_FR_0502_a, SP_REQTRACK_FR_0608_a
+
+[Exigence] AL_REQTRACK_FR_0020_a : Composant Persistance YAML
+
+Le module `core.project_io` charge et enregistre le projet YAML (chargement sûr, version de schéma et migration, chemins relatifs), valide le projet et produit la liste des défauts avec leur chemin de clé YAML, importe et exporte des bibliothèques de types, et lit et écrit les préférences utilisateur.
+
+[Source] SP_REQTRACK_FR_0101_a, SP_REQTRACK_FR_0102_a, SP_REQTRACK_FR_0104_a, SP_REQTRACK_FR_0105_a, SP_REQTRACK_FR_0211_a, SP_REQTRACK_NFR_0070_a
+
+[Exigence] AL_REQTRACK_FR_0210_a : Format du fichier projet
+
+Le fichier projet YAML comporte les clés de premier niveau `schema_version`, `project` (nom, version, description), `settings` (propagation des statuts, répertoire de cache, seuil d'échec), `plugins`, `doc_types`, `documents`, `links`, `checks` et `reports`. Les instantanés, le cache et les bibliothèques de types sont également des fichiers YAML portant `schema_version`.
+
+[Source] SP_REQTRACK_FR_0101_a, SP_REQTRACK_FR_0103_a, SP_REQTRACK_FR_0501_a, SP_REQTRACK_NFR_0070_a
+
+### 3.3 Extraction et capture
+
+[Exigence] AL_REQTRACK_FR_0030_a : Interface d'extraction
+
+Un extracteur est une fonction recevant un chemin et un dictionnaire d'options et retournant un objet `TextSource` composé du texte concaténé et d'une table de segments associant à chaque position du texte une localisation. Le registre des extracteurs associe extensions de fichier et nom d'extracteur ; l'option `extractor` du type de document prévaut sur l'extension.
+
+[Source] SP_REQTRACK_FR_0306_a, SP_REQTRACK_FR_0307_a
+
+[Exigence] AL_REQTRACK_FR_0040_a : Extracteurs fournis
+
+Le paquet `extractors` fournit les extracteurs `docx` (paragraphes et tableaux dans l'ordre, en-têtes et pieds optionnels, préfixe de style optionnel), `pdf` (page par page, pdfplumber puis pypdf), `text` (Markdown et texte brut) et `junit` (rendu normalisé des cas de test).
+
+[Source] SP_REQTRACK_FR_0301_a, SP_REQTRACK_FR_0302_a, SP_REQTRACK_FR_0303_a, SP_REQTRACK_FR_0304_a, SP_REQTRACK_FR_0305_a
+
+[Exigence] AL_REQTRACK_FR_0050_a : Composant Capture
+
+Le module `core.capture` compile et valide les règles d'un type de document, prétraite le texte (lignes ignorées, zone d'analyse) en conservant la correspondance des positions, découpe le texte en éléments, puis applique à chaque bloc les règles de référence et d'attribut pour produire la liste des éléments du document.
+
+[Source] SP_REQTRACK_FR_0202_a, SP_REQTRACK_FR_0203_a, SP_REQTRACK_FR_0204_a, SP_REQTRACK_FR_0205_a, SP_REQTRACK_FR_0206_a, SP_REQTRACK_FR_0207_a, SP_REQTRACK_FR_0208_a, SP_REQTRACK_FR_0209_a, SP_REQTRACK_FR_0210_a, SP_REQTRACK_FR_0401_a, SP_REQTRACK_FR_0402_a, SP_REQTRACK_FR_0403_a
+
+[Exigence] AL_REQTRACK_FR_0060_a : Cache de capture
+
+Le module `core.cache` mémorise, dans un fichier YAML par document situé dans le répertoire de cache du projet, les éléments capturés et une empreinte calculée à partir du chemin, de la taille, de la date de modification du fichier et de la définition sérialisée du type de document.
+
+[Source] SP_REQTRACK_FR_0405_a, SP_REQTRACK_NFR_0030_a
+
+### 3.4 Analyse
+
+[Exigence] AL_REQTRACK_FR_0070_a : Composant Graphe de traçabilité
+
+Le module `core.graph` construit l'index des éléments par document, le graphe orienté des documents et détecte ses cycles, résout les références des éléments selon la nature des liens, classe les références (résolue, inconnue, obsolète) et calcule pour chaque lien la couverture, les éléments non couverts et les éléments dérivés.
+
+[Source] SP_REQTRACK_FR_0503_a, SP_REQTRACK_FR_0504_a, SP_REQTRACK_FR_0601_a, SP_REQTRACK_FR_0602_a, SP_REQTRACK_FR_0603_a, SP_REQTRACK_FR_0604_a, SP_REQTRACK_FR_0605_a
+
+[Exigence] AL_REQTRACK_FR_0230_a : Classification de dérivation
+
+Après la résolution des références, le composant Graphe de traçabilité attribue à chaque élément d'un document ayant au moins un lien amont une classification de dérivation (tracé, dérivé justifié, dérivé non justifié, dérivé non déclaré, incohérent) à partir des références résolues, du marqueur de dérivation et de l'attribut de justification déclarés dans son type de document, et calcule par document le décompte de chaque classe. Cette classification est la seule source utilisée par les vérifications, l'IHM et les rapports.
+
+[Source] SP_REQTRACK_FR_0604_a, SP_REQTRACK_FR_0608_a, SP_REQTRACK_FR_0609_a, SP_REQTRACK_FR_0610_a
+
+[Exigence] AL_REQTRACK_FR_0080_a : Composant Vérifications
+
+Le module `core.checks` produit les anomalies : vérifications intégrées (doublons, références inconnues ou obsolètes, éléments non couverts, éléments dérivés, cycles, tests sans résultat) et vérifications déclaratives enregistrées dans un registre par type, dont la vérification de cohérence entre un attribut aval et un attribut amont, et les vérifications de justification et de cohérence de dérivation exploitant la classification de dérivation.
+
+[Source] SP_REQTRACK_FR_0404_a, SP_REQTRACK_FR_0606_a, SP_REQTRACK_FR_0607_a, SP_REQTRACK_FR_0705_a, SP_REQTRACK_FR_0609_a, SP_REQTRACK_FR_0610_a
+
+[Exigence] AL_REQTRACK_FR_0090_a : Composant V&V
+
+Le module `core.vv` détermine le verdict de chaque résultat, le statut de chaque cas de test (résultat retenu selon la date ou l'ordre), le statut de vérification de chaque exigence et, sur option, sa propagation vers l'amont, et liste les cas de test sans résultat.
+
+[Source] SP_REQTRACK_FR_0701_a, SP_REQTRACK_FR_0702_a, SP_REQTRACK_FR_0703_a, SP_REQTRACK_FR_0704_a, SP_REQTRACK_FR_0706_a
+
+[Exigence] AL_REQTRACK_FR_0100_a : Composant Impact et évolutions
+
+Le module `core.impact` calcule les parcours amont et aval d'un élément sur le graphe des éléments, enregistre et relit les instantanés YAML et compare l'analyse courante à un instantané.
+
+[Source] SP_REQTRACK_FR_0801_a, SP_REQTRACK_FR_0802_a, SP_REQTRACK_FR_0803_a, SP_REQTRACK_FR_0804_a
+
+[Exigence] AL_REQTRACK_FR_0110_a : Orchestrateur d'analyse
+
+Le module `core.analysis` enchaîne validation, extraction, capture, graphe, vérifications et V&V, rapporte la progression par une fonction de rappel, s'interrompt sur demande via un événement d'annulation et retourne un objet `AnalysisResult` immuable rassemblant tous les résultats et la durée de l'analyse.
+
+[Source] SP_REQTRACK_FR_0913_a, SP_REQTRACK_NFR_0030_a
+
+[Exigence] AL_REQTRACK_FR_0220_a : Flux de données de l'analyse
+
+Les données circulent d'un composant à l'autre exclusivement par les objets du modèle : `TextSource` de l'extraction vers la capture, listes d'éléments de la capture vers le graphe, `AnalysisResult` vers l'IHM, la CLI et les rapports ; aucun composant aval ne relit les documents sources.
+
+[Source] SP_REQTRACK_FR_0401_a, SP_REQTRACK_FR_0601_a
+
+### 3.5 Rapports et conversion
+
+[Exigence] AL_REQTRACK_FR_0120_a : Modèle des rapports
+
+Le module `reports.model` définit la spécification de rapport (en-tête, format, sections ; chaque section avec type, documents, liens, colonnes, filtres et tri) sérialisable en YAML, et le modèle de données produit (sections composées de paragraphes et de tableaux typés). Des constructeurs de section, enregistrés par type, transforment un `AnalysisResult` et une spécification de section en données de section. Le module `reports.presets` définit les rapports types sous forme de spécifications.
+
+[Source] SP_REQTRACK_FR_1001_a, SP_REQTRACK_FR_1002_a, SP_REQTRACK_FR_1003_a, SP_REQTRACK_FR_1007_a, SP_REQTRACK_FR_1008_a
+
+[Exigence] AL_REQTRACK_FR_0130_a : Rendus de rapport
+
+Les rendus HTML, DOCX et XLSX, enregistrés dans un registre par format, transforment les données de rapport en fichier ; ils ne contiennent aucune logique d'analyse.
+
+[Source] SP_REQTRACK_FR_1004_a, SP_REQTRACK_FR_1005_a, SP_REQTRACK_FR_1006_a
+
+[Exigence] AL_REQTRACK_FR_0140_a : Conversion JUnit
+
+Le module `core.junit` lit un rapport JUnit XML, identifie les cas de test par expression régulière, agrège les verdicts par identifiant et écrit un rapport de test Markdown à partir d'un gabarit de ligne.
+
+[Source] SP_REQTRACK_FR_0707_a
+
+### 3.6 Interfaces utilisateur
+
+[Exigence] AL_REQTRACK_FR_0150_a : Interface en ligne de commande
+
+Le module `cli` fournit, via argparse, la commande `reqtrack` et ses sous-commandes `analyse`, `report`, `presets`, `init`, `junit2md`, `snapshot`, `diff` et `gui` (lancement de l'IHM, également accessible par la commande `reqtrack-gui`) ; les codes de sortie sont 0 (succès), 1 (anomalies au-delà du seuil) et 2 (erreur d'utilisation ou de projet).
+
+[Source] SP_REQTRACK_FR_1101_a, SP_REQTRACK_FR_1102_a, SP_REQTRACK_FR_1103_a
+
+[Exigence] AL_REQTRACK_FR_0160_a : Architecture de l'IHM
+
+Le paquet `gui` comprend une application principale (fenêtre, menus, barre d'outils, carnet d'onglets, barre d'état) et un exécuteur d'analyse lançant l'orchestrateur dans un fil d'exécution séparé ; la communication vers l'IHM passe par une file de messages consultée périodiquement depuis la boucle tkinter. Chaque onglet est une classe indépendante recevant l'`AnalysisResult` par une méthode de rafraîchissement.
+
+[Source] SP_REQTRACK_FR_0901_a, SP_REQTRACK_FR_0913_a, SP_REQTRACK_NFR_0040_a
+
+[Exigence] AL_REQTRACK_FR_0170_a : Éditeurs de configuration
+
+L'IHM comprend un onglet Projet (documents, liens, réglages), un éditeur de type de document en fenêtre modale et un onglet Vérifications ; toute modification marque le projet comme modifié.
+
+[Source] SP_REQTRACK_FR_0902_a, SP_REQTRACK_FR_0903_a, SP_REQTRACK_FR_0904_a
+
+[Exigence] AL_REQTRACK_FR_0180_a : Vues d'analyse
+
+L'IHM comprend les onglets Éléments, Couverture, Matrice, Cycle en V, Anomalies et Impact ; une sélection d'élément dans un onglet peut être transmise aux autres onglets par l'application, et chaque élément peut être ouvert dans son document source. Les vues Éléments, Couverture et Cycle en V exploitent la classification de dérivation pour l'affichage, le filtrage et la coloration.
+
+[Source] SP_REQTRACK_FR_0914_a, SP_REQTRACK_FR_0905_a, SP_REQTRACK_FR_0906_a, SP_REQTRACK_FR_0907_a, SP_REQTRACK_FR_0908_a, SP_REQTRACK_FR_0909_a, SP_REQTRACK_FR_0910_a, SP_REQTRACK_FR_0912_a
+
+[Exigence] AL_REQTRACK_FR_0190_a : Testeur d'expressions régulières
+
+L'IHM comprend un onglet Testeur regex indépendant du projet, réutilisant le registre d'extracteurs pour charger le texte d'un document.
+
+[Source] SP_REQTRACK_FR_0911_a
+
+[Exigence] AL_REQTRACK_FR_0200_a : Rapports dans l'IHM
+
+L'IHM comprend un onglet Rapports listant les rapports types et les rapports personnalisés du projet, et un assistant en plusieurs étapes produisant une spécification de rapport enregistrée dans le projet ; la génération s'effectue hors du fil d'exécution de l'interface.
+
+[Source] SP_REQTRACK_FR_1001_a, SP_REQTRACK_FR_1002_a

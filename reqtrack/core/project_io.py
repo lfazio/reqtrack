@@ -1,0 +1,262 @@
+"""Persistance YAML du projet, validation, bibliothèque de types et préférences
+(SDD_REQTRACK_FR_0050_a à SDD_REQTRACK_FR_0100_a).
+"""
+from __future__ import annotations
+
+import importlib
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Iterable
+
+from .. import SCHEMA_VERSION, guard, system
+from ..compat import read_text, yaml_dump, yaml_error_types, yaml_load
+from ..errors import ProjectError
+from ..i18n import tr
+from ..log import logger
+from .capture import rule_errors
+from .model import (DEFAULT_SETTINGS, LINK_KINDS, ROLES, SEVERITIES, CheckSpec, DocType,
+                    DocumentRef, Link, Project, _get, _mapping)
+
+PROJECT_HEADER = "# Projet REQTRACK — fichier de configuration (YAML).\n"
+
+
+# --------------------------------------------------------------------------- chargement
+def migrate(data: dict) -> dict:
+    """Met à niveau un projet d'une version de schéma antérieure (version courante : 1)."""
+    version = data.get("schema_version", 1)
+    if not isinstance(version, int):
+        raise ProjectError(tr("project.type", expected="int"), "schema_version")
+    if version > SCHEMA_VERSION:
+        raise ProjectError(tr("project.schema_newer", version=version, supported=SCHEMA_VERSION),
+                           "schema_version")
+    data["schema_version"] = SCHEMA_VERSION
+    return data
+
+
+def project_from_dict(data: dict, base_dir: Path) -> Project:
+    data = migrate(_mapping(data, ""))
+    head = _mapping(data.get("project") or {}, "project")
+    settings = dict(DEFAULT_SETTINGS)
+    settings.update(_get(data, "settings", "", dict, required=False, default={}))
+    types = _get(data, "doc_types", "", dict, required=False, default={})
+    docs = _get(data, "documents", "", list, required=False, default=[])
+    links = _get(data, "links", "", list, required=False, default=[])
+    checks = _get(data, "checks", "", list, required=False, default=[])
+    reports = _get(data, "reports", "", list, required=False, default=[])
+    return Project(
+        name=str(head.get("name") or "Projet"),
+        version=str(head.get("version") or ""),
+        description=str(head.get("description") or ""),
+        base_dir=Path(base_dir),
+        schema_version=SCHEMA_VERSION,
+        settings=settings,
+        plugins=[str(p) for p in _get(data, "plugins", "", list, required=False, default=[])],
+        doc_types={str(n): DocType.from_dict(str(n), v, f"doc_types.{n}") for n, v in types.items()},
+        documents=[DocumentRef.from_dict(v, f"documents[{i}]") for i, v in enumerate(docs)],
+        links=[Link.from_dict(v, f"links[{i}]") for i, v in enumerate(links)],
+        checks=[CheckSpec.from_dict(v, f"checks[{i}]") for i, v in enumerate(checks)],
+        reports=[_mapping(r, f"reports[{i}]") for i, r in enumerate(reports)],
+    )
+
+
+def load_plugins(project: Project) -> None:
+    """Importe les modules d'extension déclarés (le répertoire du projet est consultable)."""
+    if not project.plugins:
+        return
+    base = str(Path(project.base_dir).resolve())
+    added = base not in sys.path
+    if added:
+        sys.path.insert(0, base)
+    try:
+        for i, module in enumerate(project.plugins):
+            try:
+                importlib.import_module(module)
+            except Exception as exc:
+                raise ProjectError(tr("project.plugin", module=module, error=exc), f"plugins[{i}]") from exc
+    finally:
+        if added:
+            sys.path.remove(base)
+
+
+def load_project(path: str | Path, plugins: bool = True) -> Project:
+    """Charge un projet YAML, charge ses extensions et protège ses documents en écriture."""
+    path = Path(path)
+    try:
+        data = yaml_load(read_text(path))
+    except yaml_error_types() as exc:
+        raise ProjectError(tr("project.yaml_error", error=exc), str(path)) from exc
+    if data is None:
+        data = {}
+    project = project_from_dict(data, path.resolve().parent)
+    if plugins:
+        load_plugins(project)
+    guard.protect_project(project)
+    logger.info("projet chargé : %s (%d documents)", path, len(project.documents))
+    return project
+
+
+# --------------------------------------------------------------------------- enregistrement
+def project_to_dict(project: Project) -> dict:
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "project": {"name": project.name, "version": project.version, "description": project.description},
+        "settings": dict(project.settings),
+        "plugins": list(project.plugins),
+        "doc_types": {n: t.to_dict() for n, t in project.doc_types.items()},
+        "documents": [d.to_dict() for d in project.documents],
+        "links": [l.to_dict() for l in project.links],
+        "checks": [c.to_dict() for c in project.checks],
+        "reports": [dict(r) for r in project.reports],
+    }
+
+
+def _portable_path(target: Path, base: Path) -> str:
+    try:
+        return target.resolve().relative_to(base.resolve()).as_posix()
+    except ValueError:
+        return str(target.resolve())
+
+
+def save_project(project: Project, path: str | Path) -> Path:
+    """Enregistre le projet ; met à jour ``base_dir`` et les chemins des documents.
+
+    Les chemins des documents situés sous le répertoire du fichier projet deviennent relatifs.
+    L'écriture passe par la garde : un document déclaré ne peut jamais être écrasé.
+    """
+    path = Path(path)
+    new_base = path.resolve().parent
+    for doc in project.documents:
+        doc.path = _portable_path(project.resolve_path(doc), new_base)
+    project.base_dir = new_base
+    guard.protect_project(project)
+    guard.atomic_write_text(path, PROJECT_HEADER + yaml_dump(project_to_dict(project)))
+    logger.info("projet enregistré : %s", path)
+    return path
+
+
+# --------------------------------------------------------------------------- validation
+@dataclass
+class ValidationIssue:
+    key_path: str
+    message: str
+    severity: str = "error"
+
+    def __str__(self) -> str:
+        return f"{self.key_path} : {self.message}"
+
+
+def validate_project(project: Project, check_kinds: Iterable[str] | None = None) -> list[ValidationIssue]:
+    """Contrôle la cohérence du projet ; ``check_kinds`` = types de vérification connus."""
+    issues: list[ValidationIssue] = []
+    aliases: set[str] = set()
+    for i, doc in enumerate(project.documents):
+        kp = f"documents[{i}]"
+        if not doc.alias.strip():
+            issues.append(ValidationIssue(f"{kp}.alias", tr("val.alias_empty")))
+        elif doc.alias in aliases:
+            issues.append(ValidationIssue(f"{kp}.alias", tr("val.alias_dup", alias=doc.alias)))
+        aliases.add(doc.alias)
+        if doc.type not in project.doc_types:
+            issues.append(ValidationIssue(f"{kp}.type", tr("val.type_unknown", type=doc.type)))
+    for name, dt in project.doc_types.items():
+        if dt.role not in ROLES:
+            issues.append(ValidationIssue(f"doc_types.{name}.role",
+                                          tr("val.role", role=dt.role, expected=", ".join(ROLES))))
+        for err in rule_errors(dt):
+            pos = f" (position {err.position})" if err.position is not None else ""
+            issues.append(ValidationIssue(f"doc_types.{name}.{err.rule}", f"{err.message}{pos}"))
+    for i, link in enumerate(project.links):
+        kp = f"links[{i}]"
+        for end in ("downstream", "upstream"):
+            alias = getattr(link, end)
+            if alias not in aliases:
+                issues.append(ValidationIssue(f"{kp}.{end}", tr("val.link_doc_unknown", alias=alias)))
+        if link.kind not in LINK_KINDS:
+            issues.append(ValidationIssue(f"{kp}.kind", tr("val.link_kind", kind=link.kind,
+                                                            expected=", ".join(LINK_KINDS))))
+    known = set(check_kinds) if check_kinds is not None else None
+    for i, check in enumerate(project.checks):
+        kp = f"checks[{i}]"
+        if known is not None and check.kind not in known:
+            issues.append(ValidationIssue(f"{kp}.kind", tr("val.check_unknown", kind=check.kind)))
+        if check.severity not in SEVERITIES:
+            issues.append(ValidationIssue(f"{kp}.severity", tr("val.severity", severity=check.severity,
+                                                                expected=", ".join(SEVERITIES))))
+        for j, alias in enumerate(check.documents):
+            if alias not in aliases:
+                issues.append(ValidationIssue(f"{kp}.documents[{j}]", tr("val.link_doc_unknown", alias=alias)))
+    return issues
+
+
+# --------------------------------------------------------------------------- bibliothèque de types
+def export_doc_types(types: dict[str, DocType], path: str | Path) -> Path:
+    data = {"schema_version": SCHEMA_VERSION, "doc_types": {n: t.to_dict() for n, t in types.items()}}
+    return guard.atomic_write_text(path, yaml_dump(data))
+
+
+def import_doc_types(path: str | Path) -> dict[str, DocType]:
+    data = migrate(_mapping(yaml_load(read_text(path)) or {}, ""))
+    types = _get(data, "doc_types", "", dict, required=False, default={})
+    return {str(n): DocType.from_dict(str(n), v, f"doc_types.{n}") for n, v in types.items()}
+
+
+def merge_doc_types(project: Project, types: dict[str, DocType], replace: bool = False) -> dict[str, str]:
+    """Ajoute des types au projet ; retourne {nom importé: nom retenu}."""
+    names: dict[str, str] = {}
+    for name, dt in types.items():
+        target = name
+        if not replace:
+            n = 2
+            while target in project.doc_types:
+                target = f"{name}_{n}"
+                n += 1
+        dt.name = target
+        project.doc_types[target] = dt
+        names[name] = target
+    return names
+
+
+# --------------------------------------------------------------------------- préférences
+MAX_RECENT = 10
+
+
+@dataclass
+class Preferences:
+    recent_projects: list[str] = field(default_factory=list)
+    geometry: str = ""
+    last_dir: str = ""
+    verbose: bool = False
+
+    def add_recent(self, path: str | Path) -> None:
+        p = str(Path(path).resolve())
+        self.recent_projects = [p] + [r for r in self.recent_projects if r != p]
+        del self.recent_projects[MAX_RECENT:]
+
+
+def preferences_file(directory: Path | None = None) -> Path:
+    return (Path(directory) if directory else system.config_dir()) / "settings.yaml"
+
+
+def load_preferences(directory: Path | None = None) -> Preferences:
+    path = preferences_file(directory)
+    try:
+        data = yaml_load(read_text(path)) or {}
+        if not isinstance(data, dict):
+            return Preferences()
+        prefs = Preferences(
+            recent_projects=[str(p) for p in data.get("recent_projects") or [] if isinstance(p, str)],
+            geometry=str(data.get("geometry") or ""),
+            last_dir=str(data.get("last_dir") or ""),
+            verbose=bool(data.get("verbose", False)),
+        )
+        del prefs.recent_projects[MAX_RECENT:]
+        return prefs
+    except (OSError, *yaml_error_types()):
+        return Preferences()
+
+
+def save_preferences(prefs: Preferences, directory: Path | None = None) -> Path:
+    data = {"schema_version": SCHEMA_VERSION, "recent_projects": prefs.recent_projects[:MAX_RECENT],
+            "geometry": prefs.geometry, "last_dir": prefs.last_dir, "verbose": prefs.verbose}
+    return guard.atomic_write_text(preferences_file(directory), yaml_dump(data))

@@ -1,0 +1,291 @@
+"""Interface en ligne de commande (SDD_REQTRACK_FR_0420_a).
+
+Codes de sortie : 0 succès ; 1 anomalie de sévérité au moins égale au seuil (``analyse``) ;
+2 erreur d'utilisation, de projet, d'entrée-sortie ou de rapport (message sur la sortie
+d'erreur). Aucune sous-commande n'écrit un document déclaré : toutes les écritures passent
+par la garde (``guard``).
+"""
+from __future__ import annotations
+
+import argparse
+import logging
+import sys
+from pathlib import Path
+
+from . import __version__, guard
+from .compat import yaml_error_types
+from .core.analysis import AnalysisResult, analyse
+from .core.checks import SEVERITY_ORDER
+from .core.project_io import load_project
+from .errors import ReportError, ReqtrackError
+from .i18n import tr
+from .log import logger, setup_logging
+
+FAIL_ON = ("error", "warning", "info", "never")
+EXIT_OK, EXIT_ISSUES, EXIT_ERROR = 0, 1, 2
+
+
+class _UsageError(ReqtrackError):
+    """Combinaison d'arguments invalide détectée après l'analyse syntaxique."""
+
+
+# --------------------------------------------------------------------------- analyseur
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="reqtrack", description=tr("cli.description"))
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    parser.add_argument("-v", "--verbose", action="store_true", help=tr("cli.help.verbose"))
+    sub = parser.add_subparsers(dest="command", required=True, metavar="COMMANDE")
+
+    p = sub.add_parser("analyse", help=tr("cli.help.analyse"))
+    p.add_argument("project", metavar="PROJET", help=tr("cli.help.project"))
+    p.add_argument("--no-cache", action="store_true", help=tr("cli.help.no_cache"))
+    p.add_argument("--fail-on", choices=FAIL_ON, help=tr("cli.help.fail_on"))
+    p.add_argument("-q", "--quiet", action="store_true", help=tr("cli.help.quiet"))
+    p.set_defaults(func=cmd_analyse)
+
+    p = sub.add_parser("report", help=tr("cli.help.report"))
+    p.add_argument("project", metavar="PROJET", help=tr("cli.help.project"))
+    p.add_argument("--preset", metavar="NOM", help=tr("cli.help.preset"))
+    p.add_argument("--spec", metavar="FICHIER", help=tr("cli.help.spec"))
+    p.add_argument("--name", metavar="NOM", help=tr("cli.help.name"))
+    p.add_argument("--format", metavar="FORMAT", help=tr("cli.help.format"))
+    p.add_argument("-o", "--output", metavar="SORTIE", help=tr("cli.help.output"))
+    p.add_argument("--param", action="append", default=[], metavar="CLÉ=VALEUR", help=tr("cli.help.param"))
+    p.add_argument("--no-cache", action="store_true", help=tr("cli.help.no_cache"))
+    p.set_defaults(func=cmd_report)
+
+    p = sub.add_parser("presets", help=tr("cli.help.presets"))
+    p.set_defaults(func=cmd_presets)
+
+    p = sub.add_parser("init", help=tr("cli.help.init"))
+    p.add_argument("file", metavar="FICHIER", help=tr("cli.help.init_file"))
+    p.set_defaults(func=cmd_init)
+
+    p = sub.add_parser("junit2md", help=tr("cli.help.junit2md"))
+    p.add_argument("xml", metavar="XML", help=tr("cli.help.xml"))
+    p.add_argument("-o", "--output", required=True, metavar="SORTIE", help=tr("cli.help.md_output"))
+    p.add_argument("--id-pattern", required=True, metavar="REGEX", help=tr("cli.help.id_pattern"))
+    p.add_argument("--title", metavar="TITRE", help=tr("cli.help.title"))
+    p.add_argument("--version", dest="test_version", default="", metavar="V", help=tr("cli.help.version"))
+    p.add_argument("--date", metavar="D", help=tr("cli.help.date"))
+    p.add_argument("--force", action="store_true", help=tr("cli.help.force"))
+    p.add_argument("--project", metavar="PROJET", help=tr("cli.help.junit_project"))
+    p.set_defaults(func=cmd_junit2md)
+
+    p = sub.add_parser("snapshot", help=tr("cli.help.snapshot"))
+    p.add_argument("project", metavar="PROJET", help=tr("cli.help.project"))
+    p.add_argument("-o", "--output", required=True, metavar="FICHIER", help=tr("cli.help.snapshot_file"))
+    p.add_argument("--no-cache", action="store_true", help=tr("cli.help.no_cache"))
+    p.set_defaults(func=cmd_snapshot)
+
+    p = sub.add_parser("diff", help=tr("cli.help.diff"))
+    p.add_argument("project", metavar="PROJET", help=tr("cli.help.project"))
+    p.add_argument("snapshot", metavar="INSTANTANÉ", help=tr("cli.help.snapshot_file"))
+    p.add_argument("--no-cache", action="store_true", help=tr("cli.help.no_cache"))
+    p.set_defaults(func=cmd_diff)
+
+    p = sub.add_parser("gui", help=tr("cli.help.gui"))
+    p.add_argument("project", metavar="PROJET", nargs="?", help=tr("cli.help.gui_project"))
+    p.set_defaults(func=cmd_gui)
+    return parser
+
+
+# --------------------------------------------------------------------------- utilitaires
+def _out(text: str = "") -> None:
+    print(text, file=sys.stdout)
+
+
+def _analyse(path: str, use_cache: bool = True) -> AnalysisResult:
+    project = load_project(path)
+    return analyse(project, use_cache=use_cache)
+
+
+def _where(doc: str, element: str) -> str:
+    return f"{doc}:{element}" if element else doc
+
+
+def _key(key: tuple) -> str:
+    return _where(*key)
+
+
+def parse_params(values: list[str]) -> dict[str, str]:
+    """``["clé=valeur", ...]`` → dictionnaire ; une entrée sans « = » est une erreur d'usage."""
+    params: dict[str, str] = {}
+    for item in values:
+        key, sep, value = item.partition("=")
+        if not sep or not key.strip():
+            raise _UsageError(tr("cli.param_syntax", param=item))
+        params[key.strip()] = value
+    return params
+
+
+def element_count(result: AnalysisResult) -> int:
+    return sum(len(result.graph.elements(alias)) for alias in result.graph.doc_order)
+
+
+# --------------------------------------------------------------------------- sous-commandes
+def cmd_analyse(args) -> int:
+    result = _analyse(args.project, not args.no_cache)
+    project = result.project
+    _out(tr("cli.project_line", name=project.name, version=project.version, documents=len(project.documents),
+            elements=element_count(result), duration=result.duration))
+    if not args.quiet:
+        _out(tr("cli.coverage"))
+        for label, cov in result.coverage.items():
+            _out(f"  {label:<24} {cov.link.kind:<10} {cov.covered:>5}/{cov.total:<5} {cov.percent:>6.1f} %")
+    _out(tr("cli.issues", error=result.count("error"), warning=result.count("warning"), info=result.count("info")))
+    if not args.quiet:
+        for issue in result.issues:
+            loc = issue.location.label() if issue.location else ""
+            _out(f"  [{issue.severity}] {_where(issue.doc, issue.element)} {issue.code} — {issue.message}"
+                 + (f" ({loc})" if loc else ""))
+    threshold = args.fail_on or str(project.setting("fail_on") or "error")
+    if threshold != "never" and threshold in SEVERITY_ORDER and result.max_severity_reached(threshold):
+        _out(tr("cli.threshold", threshold=threshold))
+        return EXIT_ISSUES
+    return EXIT_OK
+
+
+def _report_spec(args, project):
+    from .reports import find_spec, load_spec, preset
+    if args.preset and (args.spec or args.name):
+        raise _UsageError(tr("cli.report_conflict"))
+    if args.spec:
+        return load_spec(args.spec, args.name)
+    if args.preset:
+        return preset(args.preset)
+    if args.name:
+        return find_spec(project, args.name)
+    raise _UsageError(tr("cli.report_source"))
+
+
+def cmd_report(args) -> int:
+    from .reports import SECTION_BUILDERS, generate_report
+    params = parse_params(args.param)
+    project = load_project(args.project)
+    spec = _report_spec(args, project)
+    for key in params:
+        if not any(SECTION_BUILDERS[s.kind].option(key) is not None
+                   for s in spec.sections if s.kind in SECTION_BUILDERS):
+            raise ReportError(tr("report.error.preset_param", name=spec.name, param=key))
+    if args.format:
+        spec.format = args.format.lower()
+    result = analyse(project, use_cache=not args.no_cache)
+    path = generate_report(result, spec, args.output, context=params)
+    _out(tr("cli.report_done", path=path))
+    return EXIT_OK
+
+
+def cmd_presets(args) -> int:
+    from .reports import PRESETS, SECTION_BUILDERS
+    from .reports.builders import report_title
+    for name, spec in PRESETS.items():
+        _out(f"{name:<22} {report_title(spec)}")
+        _out("    " + tr("cli.presets_sections", sections=", ".join(s.kind for s in spec.sections)))
+        required = [o.name for s in spec.sections for o in SECTION_BUILDERS[s.kind].options if o.required]
+        if required:
+            _out("    " + tr("cli.presets_params", params=", ".join(dict.fromkeys(required))))
+    return EXIT_OK
+
+
+def cmd_init(args) -> int:
+    from .core.templates import project_template
+    path = guard.atomic_write_text(Path(args.file), project_template(), overwrite=False)
+    _out(tr("cli.init_done", path=path))
+    return EXIT_OK
+
+
+def cmd_junit2md(args) -> int:
+    from .core.junit import junit_to_markdown
+    if args.project:                # documents déclarés protégés, même avec --force
+        guard.protect_project(load_project(args.project))
+    path = junit_to_markdown(args.xml, args.output, args.id_pattern, title=args.title,
+                             version=args.test_version, date=args.date, force=args.force)
+    _out(tr("cli.junit_done", path=path))
+    return EXIT_OK
+
+
+def cmd_snapshot(args) -> int:
+    from .core.impact import save_snapshot
+    result = _analyse(args.project, not args.no_cache)
+    guard.protect_project(result.project)
+    path = save_snapshot(result, args.output)
+    _out(tr("cli.snapshot_done", path=path, elements=element_count(result)))
+    return EXIT_OK
+
+
+def cmd_diff(args) -> int:
+    from .core.impact import diff_snapshot, load_snapshot
+    try:
+        snapshot = load_snapshot(args.snapshot)
+    except (OSError, *yaml_error_types()) as exc:
+        raise ReportError(tr("report.error.snapshot", path=args.snapshot, error=exc)) from exc
+    result = _analyse(args.project, not args.no_cache)
+    diff = diff_snapshot(result, snapshot)
+    _out(tr("cli.diff_title", path=args.snapshot, created=snapshot.get("created", "?")))
+    if diff.empty and not diff.impacted:
+        _out(tr("cli.diff_none"))
+        return EXIT_OK
+    groups = (("cli.diff_added", [_key(k) for k in diff.added]),
+              ("cli.diff_removed", [_key(k) for k in diff.removed]),
+              ("cli.diff_modified", [f"{_key(k)} ({', '.join(fields)})" for k, fields in diff.modified]),
+              ("cli.diff_impacted", [_key(k) for k in diff.impacted]))
+    for label, items in groups:
+        _out(tr(label, count=len(items)))
+        for item in items:
+            _out(f"  {item}")
+    return EXIT_OK
+
+
+def cmd_gui(args) -> int:
+    try:
+        from .gui.app import main as gui_main
+    except ImportError as exc:      # tkinter absent de l'interpréteur
+        raise ReqtrackError(tr("cli.gui_unavailable", error=exc)) from exc
+    return gui_main([args.project] if args.project else [])
+
+
+# --------------------------------------------------------------------------- point d'entrée
+def _configure_logging(verbose: bool) -> None:
+    try:
+        setup_logging(verbose)
+    except (OSError, ReqtrackError):
+        pass                        # journal indisponible : la commande s'exécute quand même
+    for handler in list(logger.handlers):
+        if getattr(handler, "_reqtrack_cli", False):
+            logger.removeHandler(handler)
+    if verbose:
+        handler = logging.StreamHandler(sys.stderr)
+        handler._reqtrack_cli = True  # type: ignore[attr-defined]
+        handler.setFormatter(logging.Formatter("%(levelname)s %(message)s"))
+        logger.addHandler(handler)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit as exc:       # --help, --version (0) ou erreur de syntaxe (2)
+        return int(exc.code or 0) if isinstance(exc.code, int) else EXIT_ERROR
+    _configure_logging(args.verbose)
+    try:
+        return args.func(args)
+    except ReqtrackError as exc:
+        logger.debug("commande %s en échec", args.command, exc_info=True)
+        print(tr("cli.error", error=exc), file=sys.stderr)
+        return EXIT_ERROR
+    except OSError as exc:
+        logger.debug("commande %s en échec", args.command, exc_info=True)
+        name = getattr(exc, "filename", None) or ""
+        message = tr("cli.io_error", path=name, error=exc.strerror or exc) if name else str(exc)
+        print(tr("cli.error", error=message), file=sys.stderr)
+        return EXIT_ERROR
+
+
+def gui_entry() -> int:
+    """Point d'entrée du script ``reqtrack-gui``."""
+    return main(["gui", *sys.argv[1:2]])
+
+
+if __name__ == "__main__":      # pragma: no cover
+    sys.exit(main())

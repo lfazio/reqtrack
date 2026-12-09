@@ -1,0 +1,504 @@
+"""Modèle de données de REQTRACK (SDD_REQTRACK_FR_0010_a à SDD_REQTRACK_FR_0040_a).
+
+Classes de données sans entrée-sortie. Chaque classe configurable possède ``to_dict`` et
+``from_dict`` ; ``from_dict`` reçoit le chemin de clé YAML courant pour produire des
+messages d'erreur localisés (``ProjectError.key_path``).
+"""
+from __future__ import annotations
+
+import bisect
+import re
+from dataclasses import dataclass, field
+from enum import Enum
+from pathlib import Path
+from typing import Any
+
+from .. import SCHEMA_VERSION
+from ..errors import ProjectError
+from ..i18n import tr
+
+ROLES = ("exigence", "test", "résultat")
+LINK_KINDS = ("couvre", "vérifie", "résultat")
+SEVERITIES = ("error", "warning", "info")
+FLAG_NAMES = ("IGNORECASE", "MULTILINE", "DOTALL", "VERBOSE", "ASCII")
+DEFAULT_FLAGS = ("MULTILINE",)
+
+
+# --------------------------------------------------------------------------- utilitaires
+def _get(data: dict, key: str, path: str, expected: type | tuple = str, required: bool = True,
+         default: Any = None) -> Any:
+    """Lit ``data[key]`` en contrôlant présence et type ; lève ProjectError localisée."""
+    kp = f"{path}.{key}" if path else key
+    if key not in data or data[key] is None:
+        if required:
+            raise ProjectError(tr("project.required"), kp)
+        return default
+    value = data[key]
+    if expected is not None and not isinstance(value, expected):
+        names = expected.__name__ if isinstance(expected, type) else "/".join(t.__name__ for t in expected)
+        raise ProjectError(tr("project.type", expected=names), kp)
+    return value
+
+
+def _mapping(data: Any, path: str) -> dict:
+    if not isinstance(data, dict):
+        raise ProjectError(tr("project.not_mapping"), path)
+    return data
+
+
+# --------------------------------------------------------------------------- texte source
+@dataclass(frozen=True)
+class Location:
+    """Position d'un élément dans son document source."""
+
+    page: int | None = None
+    paragraph: int | None = None
+    line: int | None = None
+    style: str | None = None
+
+    def label(self) -> str:
+        parts = []
+        if self.page is not None:
+            parts.append(tr("loc.page", page=self.page))
+        if self.paragraph is not None:
+            parts.append(tr("loc.paragraph", paragraph=self.paragraph))
+        if self.line is not None:
+            parts.append(tr("loc.line", line=self.line))
+        if self.style:
+            parts.append(f"[{self.style}]")
+        return ", ".join(parts)
+
+    def to_dict(self) -> dict:
+        return {k: v for k, v in (("page", self.page), ("paragraph", self.paragraph),
+                                  ("line", self.line), ("style", self.style)) if v is not None}
+
+    @classmethod
+    def from_dict(cls, data: dict | None) -> "Location":
+        data = data or {}
+        return cls(data.get("page"), data.get("paragraph"), data.get("line"), data.get("style"))
+
+
+@dataclass
+class TextSource:
+    """Texte extrait d'un document et table des segments (position de début → localisation)."""
+
+    text: str
+    offsets: list[int] = field(default_factory=list)
+    locations: list[Location] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+    def locate(self, pos: int) -> Location:
+        if not self.offsets:
+            return Location()
+        idx = bisect.bisect_right(self.offsets, pos) - 1
+        return self.locations[max(idx, 0)]
+
+
+class TextBuilder:
+    """Construit un TextSource segment par segment (un segment = une ligne logique)."""
+
+    def __init__(self) -> None:
+        self._parts: list[str] = []
+        self._offsets: list[int] = []
+        self._locations: list[Location] = []
+        self._pos = 0
+        self.warnings: list[str] = []
+
+    def add(self, text: str, location: Location) -> None:
+        text = text.replace("\r\n", "\n").replace("\r", "\n")
+        self._offsets.append(self._pos)
+        self._locations.append(location)
+        self._parts.append(text + "\n")
+        self._pos += len(text) + 1
+
+    def build(self) -> TextSource:
+        return TextSource("".join(self._parts), self._offsets, self._locations, list(self.warnings))
+
+
+# --------------------------------------------------------------------------- règles
+@dataclass
+class RegexSpec:
+    """Expression régulière et ses options (noms des drapeaux du module re)."""
+
+    pattern: str
+    flags: list[str] = field(default_factory=lambda: list(DEFAULT_FLAGS))
+
+    def flag_value(self) -> int:
+        value = 0
+        for name in self.flags:
+            value |= getattr(re, name)
+        return value
+
+    def compile(self) -> re.Pattern:
+        return re.compile(self.pattern, self.flag_value())
+
+    def to_dict(self) -> str | dict:
+        if list(self.flags) == list(DEFAULT_FLAGS):
+            return self.pattern
+        return {"pattern": self.pattern, "flags": list(self.flags)}
+
+    @classmethod
+    def from_value(cls, value: Any, path: str) -> "RegexSpec":
+        """Accepte la forme abrégée (chaîne) ou ``{pattern, flags}``."""
+        if isinstance(value, str):
+            return cls(value)
+        data = _mapping(value, path)
+        return cls(_get(data, "pattern", path), cls._flags(data, path))
+
+    @staticmethod
+    def _flags(data: dict, path: str) -> list[str]:
+        flags = _get(data, "flags", path, list, required=False, default=list(DEFAULT_FLAGS))
+        for i, name in enumerate(flags):
+            if name not in FLAG_NAMES:
+                raise ProjectError(tr("project.type", expected=" | ".join(FLAG_NAMES)),
+                                   f"{path}.flags[{i}]")
+        return list(flags)
+
+
+def _spec_with_flags(spec: RegexSpec) -> dict:
+    """Pour les règles nommées : pattern et flags au même niveau que les autres clés."""
+    out: dict = {"pattern": spec.pattern}
+    if list(spec.flags) != list(DEFAULT_FLAGS):
+        out["flags"] = list(spec.flags)
+    return out
+
+
+def _spec_from_rule(data: dict, path: str) -> RegexSpec:
+    return RegexSpec(_get(data, "pattern", path), RegexSpec._flags(data, path))
+
+
+def _opt_spec(data: dict, key: str, path: str) -> RegexSpec | None:
+    value = data.get(key)
+    return None if value is None else RegexSpec.from_value(value, f"{path}.{key}")
+
+
+@dataclass
+class ElementRule:
+    start: RegexSpec
+    end: RegexSpec | None = None
+
+    def to_dict(self) -> dict:
+        out: dict = {"start": self.start.to_dict()}
+        if self.end:
+            out["end"] = self.end.to_dict()
+        return out
+
+    @classmethod
+    def from_dict(cls, data: Any, path: str) -> "ElementRule":
+        data = _mapping(data, path)
+        if "start" not in data:
+            raise ProjectError(tr("project.required"), f"{path}.start")
+        return cls(RegexSpec.from_value(data["start"], f"{path}.start"), _opt_spec(data, "end", path))
+
+
+@dataclass
+class ReferenceRule:
+    name: str
+    pattern: RegexSpec
+    item_pattern: str | None = None
+    kind: str = "couvre"
+
+    def to_dict(self) -> dict:
+        out: dict = {"name": self.name, **_spec_with_flags(self.pattern)}
+        if self.item_pattern:
+            out["item_pattern"] = self.item_pattern
+        out["kind"] = self.kind
+        return out
+
+    @classmethod
+    def from_dict(cls, data: Any, path: str) -> "ReferenceRule":
+        data = _mapping(data, path)
+        return cls(_get(data, "name", path), _spec_from_rule(data, path),
+                   _get(data, "item_pattern", path, required=False),
+                   _get(data, "kind", path, required=False, default="couvre"))
+
+
+@dataclass
+class AttributeRule:
+    name: str
+    pattern: RegexSpec
+    multiple: bool = False
+    split: str | None = None
+
+    def to_dict(self) -> dict:
+        out: dict = {"name": self.name, **_spec_with_flags(self.pattern)}
+        if self.multiple:
+            out["multiple"] = True
+        if self.split:
+            out["split"] = self.split
+        return out
+
+    @classmethod
+    def from_dict(cls, data: Any, path: str) -> "AttributeRule":
+        data = _mapping(data, path)
+        return cls(_get(data, "name", path), _spec_from_rule(data, path),
+                   bool(_get(data, "multiple", path, bool, required=False, default=False)),
+                   _get(data, "split", path, required=False))
+
+
+@dataclass
+class DerivedRule:
+    """Déclaration des éléments dérivés : marqueur et attribut de justification."""
+
+    marker: RegexSpec
+    justification_attribute: str = ""
+
+    def to_dict(self) -> dict:
+        return {"marker": self.marker.to_dict(),
+                "justification_attribute": self.justification_attribute}
+
+    @classmethod
+    def from_dict(cls, data: Any, path: str) -> "DerivedRule":
+        data = _mapping(data, path)
+        if "marker" not in data:
+            raise ProjectError(tr("project.required"), f"{path}.marker")
+        return cls(RegexSpec.from_value(data["marker"], f"{path}.marker"),
+                   _get(data, "justification_attribute", path, required=False, default=""))
+
+
+@dataclass
+class DocType:
+    """Type de document : rôle, options d'extraction et règles de capture."""
+
+    name: str
+    element: ElementRule
+    role: str = "exigence"
+    extractor: str | None = None
+    extractor_options: dict = field(default_factory=dict)
+    ignore_lines: list[RegexSpec] = field(default_factory=list)
+    scope_start: RegexSpec | None = None
+    scope_end: RegexSpec | None = None
+    references: list[ReferenceRule] = field(default_factory=list)
+    attributes: list[AttributeRule] = field(default_factory=list)
+    revision: RegexSpec | None = None
+    verdict_attribute: str | None = None
+    verdict_map: dict[str, str] = field(default_factory=dict)
+    date_attribute: str | None = None
+    derived: DerivedRule | None = None
+
+    def to_dict(self) -> dict:
+        out: dict = {"role": self.role}
+        if self.extractor:
+            out["extractor"] = self.extractor
+        if self.extractor_options:
+            out["extractor_options"] = dict(self.extractor_options)
+        if self.ignore_lines:
+            out["ignore_lines"] = [s.to_dict() for s in self.ignore_lines]
+        if self.scope_start:
+            out["scope_start"] = self.scope_start.to_dict()
+        if self.scope_end:
+            out["scope_end"] = self.scope_end.to_dict()
+        out["element"] = self.element.to_dict()
+        if self.references:
+            out["references"] = [r.to_dict() for r in self.references]
+        if self.attributes:
+            out["attributes"] = [a.to_dict() for a in self.attributes]
+        if self.revision:
+            out["revision"] = self.revision.to_dict()
+        if self.verdict_attribute:
+            out["verdict_attribute"] = self.verdict_attribute
+        if self.verdict_map:
+            out["verdict_map"] = dict(self.verdict_map)
+        if self.date_attribute:
+            out["date_attribute"] = self.date_attribute
+        if self.derived:
+            out["derived"] = self.derived.to_dict()
+        return out
+
+    @classmethod
+    def from_dict(cls, name: str, data: Any, path: str) -> "DocType":
+        data = _mapping(data, path)
+        if "element" not in data:
+            raise ProjectError(tr("project.required"), f"{path}.element")
+        refs = _get(data, "references", path, list, required=False, default=[])
+        attrs = _get(data, "attributes", path, list, required=False, default=[])
+        ignores = _get(data, "ignore_lines", path, list, required=False, default=[])
+        derived = data.get("derived")
+        return cls(
+            name=name,
+            role=_get(data, "role", path, required=False, default="exigence"),
+            extractor=_get(data, "extractor", path, required=False),
+            extractor_options=_get(data, "extractor_options", path, dict, required=False, default={}),
+            ignore_lines=[RegexSpec.from_value(v, f"{path}.ignore_lines[{i}]") for i, v in enumerate(ignores)],
+            scope_start=_opt_spec(data, "scope_start", path),
+            scope_end=_opt_spec(data, "scope_end", path),
+            element=ElementRule.from_dict(data["element"], f"{path}.element"),
+            references=[ReferenceRule.from_dict(v, f"{path}.references[{i}]") for i, v in enumerate(refs)],
+            attributes=[AttributeRule.from_dict(v, f"{path}.attributes[{i}]") for i, v in enumerate(attrs)],
+            revision=_opt_spec(data, "revision", path),
+            verdict_attribute=_get(data, "verdict_attribute", path, required=False),
+            verdict_map={str(k): str(v) for k, v in
+                         _get(data, "verdict_map", path, dict, required=False, default={}).items()},
+            date_attribute=_get(data, "date_attribute", path, required=False),
+            derived=None if derived is None else DerivedRule.from_dict(derived, f"{path}.derived"),
+        )
+
+
+# --------------------------------------------------------------------------- projet
+@dataclass
+class DocumentRef:
+    alias: str
+    path: str
+    type: str
+    description: str = ""
+
+    def to_dict(self) -> dict:
+        out = {"alias": self.alias, "path": self.path, "type": self.type}
+        if self.description:
+            out["description"] = self.description
+        return out
+
+    @classmethod
+    def from_dict(cls, data: Any, path: str) -> "DocumentRef":
+        data = _mapping(data, path)
+        return cls(str(_get(data, "alias", path, (str, int))), _get(data, "path", path),
+                   _get(data, "type", path), _get(data, "description", path, required=False, default=""))
+
+
+@dataclass
+class Link:
+    """Lien orienté du document aval vers le document amont."""
+
+    downstream: str
+    upstream: str
+    kind: str = "couvre"
+
+    @property
+    def label(self) -> str:
+        return f"{self.downstream}>{self.upstream}"
+
+    def to_dict(self) -> dict:
+        return {"downstream": self.downstream, "upstream": self.upstream, "kind": self.kind}
+
+    @classmethod
+    def from_dict(cls, data: Any, path: str) -> "Link":
+        data = _mapping(data, path)
+        return cls(_get(data, "downstream", path), _get(data, "upstream", path),
+                   _get(data, "kind", path, required=False, default="couvre"))
+
+
+@dataclass
+class CheckSpec:
+    kind: str
+    severity: str = "error"
+    documents: list[str] = field(default_factory=list)
+    params: dict = field(default_factory=dict)
+    name: str = ""
+
+    def to_dict(self) -> dict:
+        out: dict = {}
+        if self.name:
+            out["name"] = self.name
+        out.update({"kind": self.kind, "severity": self.severity,
+                    "documents": list(self.documents), "params": dict(self.params)})
+        return out
+
+    @classmethod
+    def from_dict(cls, data: Any, path: str) -> "CheckSpec":
+        data = _mapping(data, path)
+        return cls(_get(data, "kind", path),
+                   _get(data, "severity", path, required=False, default="error"),
+                   [str(d) for d in _get(data, "documents", path, list, required=False, default=[])],
+                   _get(data, "params", path, dict, required=False, default={}),
+                   _get(data, "name", path, required=False, default=""))
+
+
+DEFAULT_SETTINGS = {"propagate_status": True, "cache_dir": ".reqtrack_cache", "fail_on": "error"}
+
+
+@dataclass
+class Project:
+    name: str = "Nouveau projet"
+    version: str = ""
+    description: str = ""
+    base_dir: Path = field(default_factory=Path.cwd)
+    schema_version: int = SCHEMA_VERSION
+    settings: dict = field(default_factory=lambda: dict(DEFAULT_SETTINGS))
+    plugins: list[str] = field(default_factory=list)
+    doc_types: dict[str, DocType] = field(default_factory=dict)
+    documents: list[DocumentRef] = field(default_factory=list)
+    links: list[Link] = field(default_factory=list)
+    checks: list[CheckSpec] = field(default_factory=list)
+    reports: list[dict] = field(default_factory=list)
+
+    def document(self, alias: str) -> DocumentRef | None:
+        return next((d for d in self.documents if d.alias == alias), None)
+
+    def upstream_links(self, alias: str) -> list[Link]:
+        return [l for l in self.links if l.downstream == alias]
+
+    def downstream_links(self, alias: str) -> list[Link]:
+        return [l for l in self.links if l.upstream == alias]
+
+    def resolve_path(self, doc: DocumentRef) -> Path:
+        p = Path(doc.path)
+        return p if p.is_absolute() else (Path(self.base_dir) / p)
+
+    def setting(self, key: str):
+        return self.settings.get(key, DEFAULT_SETTINGS.get(key))
+
+
+# --------------------------------------------------------------------------- éléments
+class Derivation(str, Enum):
+    TRACED = "tracé"
+    DERIVED_JUSTIFIED = "dérivé justifié"
+    DERIVED_UNJUSTIFIED = "dérivé non justifié"
+    DERIVED_UNDECLARED = "dérivé non déclaré"
+    INCONSISTENT = "incohérent"
+
+
+@dataclass
+class Reference:
+    raw: str
+    target: str
+    rule: str
+    kind: str
+    status: str | None = None          # resolved | unknown | obsolete
+    resolved_doc: str | None = None
+    current: str | None = None
+
+    def to_dict(self) -> dict:
+        return {"raw": self.raw, "target": self.target, "rule": self.rule, "kind": self.kind}
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "Reference":
+        return cls(data["raw"], data["target"], data["rule"], data["kind"])
+
+
+@dataclass
+class Element:
+    doc: str
+    id: str
+    title: str = ""
+    text: str = ""
+    location: Location = field(default_factory=Location)
+    start: int = 0
+    end: int = 0
+    references: list[Reference] = field(default_factory=list)
+    attributes: dict[str, list[str]] = field(default_factory=dict)
+    derivation: Derivation | None = None
+    derived_marker: bool = False
+
+    @property
+    def key(self) -> tuple[str, str]:
+        return (self.doc, self.id)
+
+    def attr(self, name: str, default: str = "") -> str:
+        values = self.attributes.get(name)
+        return values[0] if values else default
+
+    def to_dict(self) -> dict:
+        """Forme sérialisable du résultat de capture (cache) ; statuts d'analyse exclus."""
+        return {"id": self.id, "title": self.title, "text": self.text,
+                "location": self.location.to_dict(), "start": self.start, "end": self.end,
+                "references": [r.to_dict() for r in self.references],
+                "attributes": {k: list(v) for k, v in self.attributes.items()},
+                "derived_marker": self.derived_marker}
+
+    @classmethod
+    def from_dict(cls, doc: str, data: dict) -> "Element":
+        return cls(doc, data["id"], data.get("title", ""), data.get("text", ""),
+                   Location.from_dict(data.get("location")), data.get("start", 0), data.get("end", 0),
+                   [Reference.from_dict(r) for r in data.get("references", [])],
+                   {k: list(v) for k, v in (data.get("attributes") or {}).items()},
+                   None, bool(data.get("derived_marker", False)))

@@ -1,0 +1,103 @@
+# REQTRACK — Expression de besoin
+
+| Référence | BU_REQTRACK |
+|---|---|
+| Version | 1.0 (indice a) |
+| Date | 2026-12-08 |
+| Statut | Projet — en relecture |
+
+## 1. Objet
+
+Ce document exprime le besoin à l'origine de l'outil **REQTRACK**, outil générique de gestion de la traçabilité des exigences entre documents d'ingénierie, équivalent fonctionnel de Reqtify, développé en Python avec une interface graphique tkinter.
+
+Chaque besoin est identifié par une étiquette `[Besoin] BU_REQTRACK_NNNN : Titre`. Ces besoins sont les sources de la spécification des exigences logicielles (SRS_REQTRACK) et sont vérifiés par le plan de tests d'acceptation (PTA_REQTRACK).
+
+## 2. Contexte
+
+Les projets soumis à un cycle en V produisent des documents de spécification, de conception, de plans de test et de rapports de test dans des formats hétérogènes (Word, PDF, Markdown, rapports d'outils de test). Les exigences y sont repérées par des conventions d'écriture propres à chaque projet. Il faut pouvoir capturer ces exigences, établir les liens entre niveaux, détecter les trous de couverture et produire des rapports de traçabilité et de vérification, sans dépendre d'un outil commercial et sans adapter le code à chaque convention.
+
+## 3. Besoins
+
+[Besoin] BU_REQTRACK_0001 : Capture dans des documents hétérogènes
+
+L'utilisateur a besoin de capturer des exigences et des éléments de test dans des documents Word (DOCX), PDF et Markdown, ainsi que dans les rapports produits par les outils de test automatisés.
+
+[Besoin] BU_REQTRACK_0002 : Formats d'exigences définis par expressions régulières
+
+L'utilisateur a besoin de décrire librement la forme des identifiants, titres, références et attributs des exigences à l'aide d'expressions régulières complètes (groupes nommés, options, assertions).
+
+[Besoin] BU_REQTRACK_0003 : Outil générique configurable sans programmation
+
+L'utilisateur a besoin d'adapter l'outil à n'importe quelle convention documentaire et à n'importe quelle organisation de projet par simple configuration, sans modifier le code source.
+
+[Besoin] BU_REQTRACK_0004 : Traçabilité multi-niveaux
+
+L'utilisateur a besoin d'établir des liens de traçabilité entre un nombre quelconque de niveaux de documents (besoin, spécification, conception, tests…), un document pouvant avoir plusieurs documents amont et aval.
+
+[Besoin] BU_REQTRACK_0005 : Analyse de couverture et détection d'anomalies
+
+L'utilisateur a besoin de connaître le taux de couverture de chaque niveau et la liste des anomalies : exigences non couvertes, références inconnues, exigences dérivées, doublons, attributs non conformes.
+
+[Besoin] BU_REQTRACK_0006 : Analyse d'impact
+
+L'utilisateur a besoin de connaître, pour une exigence donnée, l'ensemble des éléments amont dont elle découle et des éléments aval qui en dépendent.
+
+[Besoin] BU_REQTRACK_0007 : Couverture du cycle en V complet
+
+L'utilisateur a besoin de prendre en compte les plans de test et les rapports de test de chaque niveau (unitaire, intégration, validation, acceptation) afin de connaître le statut de vérification de chaque exigence.
+
+[Besoin] BU_REQTRACK_0008 : Rapports types
+
+L'utilisateur a besoin de produire sans paramétrage des rapports standard : synthèse de couverture, matrices de traçabilité et de vérification, listes d'anomalies, d'exigences non couvertes et de tests en échec.
+
+[Besoin] BU_REQTRACK_0009 : Rapports personnalisés
+
+L'utilisateur a besoin de composer ses propres rapports en choisissant les sections, les documents, les colonnes, les filtres et l'ordre de tri, et de réutiliser ces définitions.
+
+[Besoin] BU_REQTRACK_0010 : Formats de rapport HTML, DOCX et XLSX
+
+L'utilisateur a besoin d'obtenir les rapports en HTML (consultation), DOCX (intégration documentaire) et XLSX (exploitation tabulaire).
+
+[Besoin] BU_REQTRACK_0011 : Interface graphique
+
+L'utilisateur a besoin d'une interface graphique de bureau, réalisée avec tkinter, pour configurer le projet, mettre au point les expressions régulières, naviguer dans les exigences et la traçabilité, et produire les rapports.
+
+[Besoin] BU_REQTRACK_0012 : Utilisation en ligne de commande
+
+L'utilisateur a besoin d'exécuter les analyses et la génération de rapports en ligne de commande, notamment dans une chaîne d'intégration continue.
+
+[Besoin] BU_REQTRACK_0013 : Configuration et métadonnées au format YAML
+
+L'utilisateur a besoin que la configuration du projet et toutes les métadonnées produites par l'outil soient conservées dans des fichiers YAML lisibles et gérables en configuration.
+
+[Besoin] BU_REQTRACK_0014 : Portabilité
+
+L'utilisateur a besoin d'utiliser l'outil sous Windows, Linux et macOS avec Python 3.10 ou supérieur et un nombre limité de bibliothèques tierces.
+
+[Besoin] BU_REQTRACK_0015 : Performances
+
+L'utilisateur a besoin d'analyser des projets de plusieurs milliers d'exigences et de plusieurs centaines de pages en un temps compatible avec un usage interactif.
+
+[Besoin] BU_REQTRACK_0016 : Extensibilité
+
+L'utilisateur a besoin de pouvoir ajouter de nouveaux formats de documents, de nouveaux formats de rapport et de nouvelles vérifications sous forme d'extensions.
+
+[Besoin] BU_REQTRACK_0017 : Gestion des évolutions
+
+L'utilisateur a besoin de gérer les indices de révision des exigences, de détecter les références obsolètes et de comparer l'état courant à un état de référence pour identifier les éléments modifiés et leurs impacts.
+
+[Besoin] BU_REQTRACK_0018 : Qualité et maintenabilité
+
+L'utilisateur a besoin d'un outil documenté, testé automatiquement et maintenable, dont la documentation d'ingénierie est elle-même traçable par l'outil.
+
+[Besoin] BU_REQTRACK_0019 : Détection des exigences dérivées
+
+L'utilisateur a besoin d'identifier automatiquement les exigences dérivées, c'est-à-dire les exigences introduites à un niveau sans être issues d'une exigence de niveau supérieur, qu'elles soient déclarées comme telles ou non.
+
+[Besoin] BU_REQTRACK_0020 : Justification des exigences dérivées
+
+L'utilisateur a besoin que chaque exigence dérivée soit explicitement déclarée et justifiée dans le document qui la porte, et de contrôler la présence et la cohérence de ces justifications.
+
+[Besoin] BU_REQTRACK_0021 : Documents sources en lecture seule
+
+Les documents sont la base de données des exigences : ils constituent l'unique référence. L'utilisateur a besoin que l'outil ne modifie jamais les documents initiaux, sous aucune forme, et que toutes les informations produites par l'outil soient conservées dans des fichiers distincts.

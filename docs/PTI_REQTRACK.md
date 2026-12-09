@@ -1,0 +1,212 @@
+# REQTRACK — Plan de tests d'intégration (PTI)
+
+| Référence | PTI_REQTRACK |
+|---|---|
+| Version | 1.0 (indice a) |
+| Date | 2026-12-08 |
+| Document vérifié | SDS_REQTRACK |
+| Rapport associé | RTI_REQTRACK (généré depuis le rapport JUnit) |
+| Statut | Projet — en relecture |
+
+## 1. Objet et stratégie
+
+Ce plan décrit les tests d'intégration de REQTRACK, qui vérifient les exigences de conception architecturale de SDS_REQTRACK : enchaînement des composants, interfaces, flux de données et principes transverses. Les cas de méthode T sont automatisés dans `tests/integration/` avec pytest ; chaque fonction de test porte l'identifiant du cas dans son nom. Le rapport RTI_REQTRACK est produit par `reqtrack junit2md` à partir du rapport JUnit de la campagne.
+
+## 2. Environnement
+
+Python 3.10 et 3.12, dépendances de `requirements.txt`, pytest, reportlab, Xvfb pour TI_REQTRACK_0100_a.
+
+## 3. Cas de test
+
+[Test] TI_REQTRACK_0010_a : Inspection de l'architecture
+
+[Source] AL_REQTRACK_NFR_0010_a, AL_REQTRACK_NFR_0020_a, AL_REQTRACK_NFR_0030_a, AL_REQTRACK_NFR_0040_a, AL_REQTRACK_NFR_0050_a, AL_REQTRACK_NFR_0070_a
+
+[Méthode] I
+
+[Prérequis] Code source.
+
+[Procédure]
+
+1. Établir le graphe des imports entre sous-paquets (outil d'analyse statique ou `grep`).
+2. Vérifier les imports des bibliothèques tierces, l'usage de `pathlib`, la localisation des appels système, des libellés et des ouvertures de fichiers texte.
+3. Vérifier l'arborescence des tests et de la documentation.
+
+[Résultat attendu] Dépendances unidirectionnelles conformes ; aucun import tkinter hors `gui` ; bibliothèques tierces importées via la fonction utilitaire ; appels système uniquement dans `reqtrack.system` ; libellés dans `reqtrack.i18n` ; encodage explicite ; organisation conforme.
+
+[Test] TI_REQTRACK_0020_a : Chaîne de persistance du projet
+
+[Source] AL_REQTRACK_FR_0010_a, AL_REQTRACK_FR_0020_a, AL_REQTRACK_FR_0210_a
+
+[Méthode] T
+
+[Prérequis] Projet de la documentation REQTRACK.
+
+[Procédure]
+
+1. Charger `docs/reqtrack_docs.rqtk.yaml`, valider, enregistrer dans un autre répertoire, recharger.
+2. Comparer les objets du modèle et les clés de premier niveau du YAML.
+
+[Résultat attendu] Objets identiques ; clés de premier niveau conformes au format ; aucun défaut de validation.
+
+[Test] TI_REQTRACK_0030_a : Extraction et capture par le registre
+
+[Source] AL_REQTRACK_FR_0030_a, AL_REQTRACK_FR_0040_a, AL_REQTRACK_FR_0050_a
+
+[Méthode] T
+
+[Prérequis] Mêmes exigences rédigées en DOCX, PDF et Markdown ; rapport JUnit.
+
+[Procédure]
+
+1. Pour chaque document, obtenir l'extracteur par le registre, extraire puis capturer avec le même type de document.
+
+[Résultat attendu] Mêmes identifiants, titres, références et attributs pour les trois formats ; localisations propres à chaque format ; cas JUnit capturés.
+
+[Test] TI_REQTRACK_0040_a : Cache de capture dans l'analyse
+
+[Source] AL_REQTRACK_FR_0060_a
+
+[Méthode] T
+
+[Prérequis] Projet de la documentation REQTRACK ; extracteurs instrumentés pour compter leurs appels.
+
+[Procédure]
+
+1. Analyser deux fois ; modifier un document ; analyser ; modifier un type ; analyser.
+
+[Résultat attendu] Aucun appel d'extracteur à la deuxième analyse ; seul le document modifié, puis les documents du type modifié, sont réextraits ; résultats identiques avec et sans cache.
+
+[Test] TI_REQTRACK_0050_a : Analyse complète de bout en bout
+
+[Source] AL_REQTRACK_FR_0070_a, AL_REQTRACK_FR_0080_a, AL_REQTRACK_FR_0090_a, AL_REQTRACK_FR_0110_a, AL_REQTRACK_FR_0220_a
+
+[Méthode] T
+
+[Prérequis] Projet de la documentation REQTRACK `docs/reqtrack_docs.rqtk.yaml` (douze documents sur quatre niveaux) et ses invariants attendus `tests/integration/expected_docs.yaml` : couverture de 100 % de chaque lien, aucune anomalie d'erreur ni d'avertissement, unique exigence dérivée justifiée SDD_REQTRACK_NFR_0080_a, statut de chaque cas de test égal au verdict de son rapport, aucune exigence non testée.
+
+[Procédure]
+
+1. Lancer l'orchestrateur avec une fonction de progression enregistrant les appels.
+2. Comparer couverture, anomalies, dérivations et statuts V&V aux invariants attendus.
+3. Relancer en déclenchant l'annulation à 50 %.
+4. Vérifier qu'aucun composant postérieur à la capture n'accède aux fichiers sources.
+
+[Résultat attendu] Résultats égaux aux attendus ; progression croissante de 0 à 100 ; annulation effective ; résultat immuable ; aucun accès aux fichiers sources après la capture.
+
+[Test] TI_REQTRACK_0060_a : Impact et comparaison sur deux versions
+
+[Source] AL_REQTRACK_FR_0100_a
+
+[Méthode] T
+
+[Prérequis] Deux versions de la documentation REQTRACK : l'originale et une copie modifiée dans un répertoire temporaire (exigence SRS modifiée, exigence SDS supprimée, exigence SDD ajoutée).
+
+[Procédure]
+
+1. Analyser la version 1, enregistrer un instantané, analyser la version 2, comparer ; calculer l'impact d'un élément modifié.
+
+[Résultat attendu] Différences et impacts égaux aux attendus.
+
+[Test] TI_REQTRACK_0070_a : Chaîne de génération des rapports
+
+[Source] AL_REQTRACK_FR_0120_a, AL_REQTRACK_FR_0130_a
+
+[Méthode] T
+
+[Prérequis] Résultat d'analyse du projet de la documentation REQTRACK.
+
+[Procédure]
+
+1. Pour chaque rapport type et un rapport personnalisé relu depuis le YAML, construire les données puis appeler chacun des rendus.
+2. Enregistrer un rendu factice dans le registre et l'utiliser.
+
+[Résultat attendu] Mêmes sections et lignes dans les trois formats ; rendu factice appelé avec les données construites.
+
+[Test] TI_REQTRACK_0080_a : Boucle JUnit vers rapport de test
+
+[Source] AL_REQTRACK_FR_0140_a
+
+[Méthode] T
+
+[Prérequis] Rapport JUnit d'une exécution de pytest sur des tests nommés d'après des identifiants TU.
+
+[Procédure]
+
+1. Convertir le rapport en Markdown, l'ajouter au projet comme document de rôle `résultat`, analyser.
+
+[Résultat attendu] Chaque cas TU reçoit le verdict de son test pytest.
+
+[Test] TI_REQTRACK_0090_a : Ligne de commande de bout en bout
+
+[Source] AL_REQTRACK_FR_0150_a
+
+[Méthode] T
+
+[Prérequis] Interpréteur Python avec REQTRACK installé.
+
+[Procédure]
+
+1. Exécuter en sous-processus chaque sous-commande sur le projet de la documentation REQTRACK.
+
+[Résultat attendu] Fichiers attendus produits ; codes de sortie 0, 1 et 2 dans les cas prévus.
+
+[Test] TI_REQTRACK_0100_a : IHM pilotée
+
+[Source] AL_REQTRACK_FR_0160_a, AL_REQTRACK_FR_0170_a, AL_REQTRACK_FR_0180_a, AL_REQTRACK_FR_0190_a, AL_REQTRACK_FR_0200_a
+
+[Méthode] T
+
+[Prérequis] Xvfb ; projet de la documentation REQTRACK.
+
+[Procédure]
+
+1. Instancier l'application, ouvrir le projet, lancer l'analyse et traiter les événements jusqu'au message de fin.
+2. Vérifier le contenu de chaque onglet, la propagation d'une sélection, la modification du projet par les éditeurs et la génération d'un rapport depuis l'onglet Rapports.
+3. Mesurer la durée maximale de traitement d'un événement tkinter pendant l'analyse.
+
+[Résultat attendu] Onglets remplis conformément au résultat d'analyse ; sélection propagée ; projet marqué modifié ; rapport produit ; aucune durée de traitement supérieure à 200 ms.
+
+[Test] TI_REQTRACK_0110_a : Propagation des erreurs entre composants
+
+[Source] AL_REQTRACK_NFR_0060_a
+
+[Méthode] T
+
+[Prérequis] Projet comportant un document absent, un DOCX corrompu et une vérification d'extension levant une exception.
+
+[Procédure]
+
+1. Analyser par l'orchestrateur, par la CLI et par l'IHM.
+
+[Résultat attendu] Les erreurs sont converties en anomalies de sévérité erreur dans les trois cas ; l'analyse se termine ; la CLI retourne 1.
+
+[Test] TI_REQTRACK_0120_a : Classification de dérivation dans l'analyse
+
+[Source] AL_REQTRACK_FR_0230_a
+
+[Méthode] T
+
+[Prérequis] Copie de la documentation REQTRACK modifiée pour comporter des éléments des cinq classes de dérivation sur deux niveaux (SDS et SDD).
+
+[Procédure]
+
+1. Analyser par l'orchestrateur ; comparer classifications et décomptes aux attendus.
+2. Vérifier que les anomalies, les données de l'onglet Éléments et la section `derived` d'un rapport utilisent les mêmes classifications.
+
+[Résultat attendu] Classifications et décomptes égaux aux attendus et identiques dans les vérifications, l'IHM et les rapports.
+
+[Test] TI_REQTRACK_0130_a : Garde d'écriture dans tous les composants
+
+[Source] AL_REQTRACK_NFR_0080_a
+
+[Méthode] T
+
+[Prérequis] Projet de la documentation REQTRACK ; fonctions `open` et `os.replace` instrumentées pour enregistrer les ouvertures et renommages pendant le test.
+
+[Procédure]
+
+1. Exécuter une analyse complète, l'enregistrement du projet, un instantané, une comparaison, chaque rendu de rapport et une conversion JUnit.
+2. Analyser le journal des ouvertures de fichiers.
+
+[Résultat attendu] Les documents déclarés ne sont ouverts qu'en lecture ; toutes les ouvertures en écriture et tous les renommages sont précédés d'un appel à la garde d'écriture ; aucune écriture ne vise un document déclaré.

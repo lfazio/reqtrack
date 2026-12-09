@@ -1,0 +1,228 @@
+# REQTRACK — Plan de tests d'acceptation (PTA)
+
+| Référence | PTA_REQTRACK |
+|---|---|
+| Version | 1.0 (indice a) |
+| Date | 2026-12-08 |
+| Document vérifié | BU_REQTRACK — Expression de besoin |
+| Rapport associé | RTA_REQTRACK |
+| Statut | Projet — en relecture |
+
+## 1. Objet et stratégie
+
+Ce plan décrit les tests d'acceptation (recette) de REQTRACK, qui démontrent que chaque besoin de BU_REQTRACK est satisfait dans des conditions d'utilisation réelles. Les tests sont exécutés manuellement par l'utilisateur ou par un script de pilotage de l'IHM. Chaque cas suit le gabarit `[Test] TA_REQTRACK_NNNN_x : Titre`, `[Source]`, `[Méthode]` (I, A, D ou T), `[Prérequis]`, `[Procédure]` et `[Résultat attendu]`. Les résultats sont consignés dans RTA_REQTRACK.
+
+## 2. Environnement
+
+- Postes : Windows 10/11, Ubuntu 22.04 ou plus, macOS 13 ou plus ; Python 3.10 et 3.12.
+- REQTRACK installé par `pip install .` dans un environnement virtuel.
+- Jeux de données : documentation de REQTRACK (`docs/`), projet d'exemple (`examples/`), jeu volumineux généré par `examples/generate_large.py`.
+
+## 3. Cas de test
+
+[Test] TA_REQTRACK_0001_a : Traçabilité de la documentation de REQTRACK
+
+[Source] BU_REQTRACK_0001, BU_REQTRACK_0002, BU_REQTRACK_0004, BU_REQTRACK_0005, BU_REQTRACK_0011, BU_REQTRACK_0013
+
+[Méthode] D
+
+[Prérequis] REQTRACK installé ; répertoire `docs/` contenant les documents Markdown et DOCX générés.
+
+[Procédure]
+
+1. Lancer l'IHM et ouvrir `docs/reqtrack_docs.rqtk.yaml`.
+2. Lancer l'analyse (F5).
+3. Consulter les onglets Éléments, Couverture, Matrice et Anomalies.
+4. Modifier une référence `[Source]` d'une exigence SDS vers un identifiant inexistant, enregistrer le document et relancer l'analyse.
+5. Ouvrir le fichier projet dans un éditeur de texte.
+
+[Résultat attendu] Tous les documents sont analysés ; les éléments BU, SP, AL, SDD, TA, TV, TI, TU et les résultats sont capturés avec titre et localisation ; la couverture de chaque lien est affichée ; l'étape 4 fait apparaître une référence inconnue et une exigence SRS non couverte ; le projet est un fichier YAML lisible.
+
+[Test] TA_REQTRACK_0002_a : Projet utilisateur mêlant DOCX, PDF et Markdown
+
+[Source] BU_REQTRACK_0001, BU_REQTRACK_0002, BU_REQTRACK_0003
+
+[Méthode] D
+
+[Prérequis] Trois documents de l'utilisateur : une spécification DOCX contenant des exigences dans des tableaux et des paragraphes stylés, une conception PDF avec en-têtes et pieds de page, des tests Markdown, chacun avec sa propre convention d'identifiants.
+
+[Procédure]
+
+1. Créer un nouveau projet et déclarer les trois documents.
+2. Créer un type de document par convention à l'aide de l'éditeur de types et du testeur regex, sans modifier le code.
+3. Déclarer les liens et lancer l'analyse.
+
+[Résultat attendu] Les exigences des trois documents sont capturées, y compris dans les tableaux DOCX, sans pollution par les en-têtes et pieds de page PDF ; les liens sont résolus ; aucune modification du code n'a été nécessaire.
+
+[Test] TA_REQTRACK_0003_a : Cycle en V complet avec résultats de tests
+
+[Source] BU_REQTRACK_0007
+
+[Méthode] D
+
+[Prérequis] Projet de la documentation REQTRACK ; campagne pytest exécutée produisant `build/junit.xml`.
+
+[Procédure]
+
+1. Convertir `build/junit.xml` en rapport de test Markdown par la commande `junit2md`.
+2. Analyser le projet et ouvrir l'onglet Cycle en V.
+3. Consulter le statut de vérification d'une exigence SRS dans l'onglet Éléments.
+4. Générer le rapport type « Matrice de vérification ».
+
+[Résultat attendu] Le V présente BU, SRS, SDS, SDD à gauche et les plans et rapports de test à droite, avec couverture et taux de vérification ; chaque exigence affiche un statut cohérent avec les verdicts ; la matrice relie exigence, test et verdict.
+
+[Test] TA_REQTRACK_0004_a : Impact d'une évolution d'exigence
+
+[Source] BU_REQTRACK_0006, BU_REQTRACK_0017
+
+[Méthode] D
+
+[Prérequis] Projet de la documentation REQTRACK analysé.
+
+[Procédure]
+
+1. Enregistrer un instantané.
+2. Modifier le texte d'une exigence SRS et passer son indice de `a` à `b`.
+3. Relancer l'analyse, consulter l'onglet Impact pour cette exigence et comparer avec l'instantané.
+
+[Résultat attendu] Les éléments amont et aval de l'exigence sont affichés ; la comparaison liste l'exigence comme modifiée et ses éléments aval comme impactés ; les références à l'indice `a` sont signalées obsolètes.
+
+[Test] TA_REQTRACK_0005_a : Rapports types dans les trois formats
+
+[Source] BU_REQTRACK_0008, BU_REQTRACK_0010
+
+[Méthode] D
+
+[Prérequis] Projet de la documentation REQTRACK analysé ; navigateur, traitement de texte et tableur disponibles.
+
+[Procédure]
+
+1. Générer chaque rapport type en HTML, DOCX et XLSX depuis l'onglet Rapports.
+2. Ouvrir chaque fichier dans l'application associée.
+
+[Résultat attendu] Tous les rapports s'ouvrent sans erreur, présentent l'en-tête, les sections attendues et le code couleur des statuts.
+
+[Test] TA_REQTRACK_0006_a : Rapport personnalisé par l'assistant
+
+[Source] BU_REQTRACK_0009, BU_REQTRACK_0010
+
+[Méthode] D
+
+[Prérequis] Projet de la documentation REQTRACK analysé.
+
+[Procédure]
+
+1. Créer avec l'assistant un rapport listant les exigences SRS non fonctionnelles (filtre `_NFR_`) avec les colonnes identifiant, titre, justification et statut de vérification, triées par identifiant.
+2. Enregistrer le projet, le rouvrir et générer le rapport en XLSX.
+
+[Résultat attendu] Le rapport ne contient que les exigences NFR avec les colonnes demandées ; sa définition est conservée dans le projet et réutilisable.
+
+[Test] TA_REQTRACK_0007_a : Intégration continue
+
+[Source] BU_REQTRACK_0012
+
+[Méthode] D
+
+[Prérequis] Script d'intégration continue exécutant REQTRACK en ligne de commande.
+
+[Procédure]
+
+1. Exécuter `reqtrack analyse docs/reqtrack_docs.rqtk.yaml --fail-on error` puis `reqtrack report … --preset synthese_couverture -o build/couverture.html`.
+2. Introduire une référence inconnue et relancer.
+
+[Résultat attendu] La première exécution retourne 0 et produit le rapport ; la seconde retourne 1.
+
+[Test] TA_REQTRACK_0008_a : Portabilité
+
+[Source] BU_REQTRACK_0014
+
+[Méthode] D
+
+[Prérequis] Postes Windows, Linux et macOS ; Python 3.10 et 3.12.
+
+[Procédure]
+
+1. Installer REQTRACK sur chaque poste.
+2. Rejouer TA_REQTRACK_0001_a et TA_REQTRACK_0005_a.
+
+[Résultat attendu] Résultats identiques sur toutes les plates-formes ; ouverture des documents sources fonctionnelle.
+
+[Test] TA_REQTRACK_0009_a : Volumétrie
+
+[Source] BU_REQTRACK_0015
+
+[Méthode] T
+
+[Prérequis] Jeu volumineux de 5 000 exigences sur 1 000 pages (DOCX, PDF, Markdown).
+
+[Procédure]
+
+1. Analyser le projet volumineux en mesurant la durée.
+2. Relancer l'analyse sans modification.
+3. Naviguer dans la matrice et l'explorateur pendant une nouvelle analyse sans cache.
+
+[Résultat attendu] Durées respectives inférieures à 30 s et 3 s ; l'interface reste utilisable pendant l'analyse.
+
+[Test] TA_REQTRACK_0010_a : Extension par un module externe
+
+[Source] BU_REQTRACK_0016, BU_REQTRACK_0003
+
+[Méthode] D
+
+[Prérequis] Module Python externe définissant un extracteur `.csv` personnalisé et une vérification déclarative supplémentaire.
+
+[Procédure]
+
+1. Déclarer le module dans la clé `plugins` du projet.
+2. Ajouter un document CSV et une vérification du nouveau type ; analyser.
+
+[Résultat attendu] Le document CSV est analysé par l'extracteur de l'extension et la nouvelle vérification produit ses anomalies, sans modification de REQTRACK.
+
+[Test] TA_REQTRACK_0011_a : Revue de qualité
+
+[Source] BU_REQTRACK_0018
+
+[Méthode] I
+
+[Prérequis] Dépôt du code source.
+
+[Procédure]
+
+1. Relire le README et le guide des règles.
+2. Exécuter la campagne pytest avec mesure de couverture.
+3. Vérifier que la documentation d'ingénierie est analysée sans anomalie de sévérité erreur.
+
+[Résultat attendu] Documentation complète ; tests réussis ; couverture du cœur d'au moins 80 % ; documentation traçable sans erreur.
+
+[Test] TA_REQTRACK_0012_a : Exigences dérivées
+
+[Source] BU_REQTRACK_0019, BU_REQTRACK_0020
+
+[Méthode] D
+
+[Prérequis] Projet de la documentation REQTRACK analysé ; la SDD contient l'exigence dérivée justifiée SDD_REQTRACK_NFR_0080_a.
+
+[Procédure]
+
+1. Filtrer l'onglet Éléments sur la dérivation « dérivé justifié » et consulter le détail de SDD_REQTRACK_NFR_0080_a.
+2. Dans la SDS, retirer la ligne `[Source]` d'une exigence ; dans la SDD, retirer la ligne `[Dérivée]` de SDD_REQTRACK_NFR_0080_a ; dans la SRS, ajouter `[Source] Dérivée` à une exigence ayant déjà des sources ; relancer l'analyse.
+3. Générer le rapport type « Exigences dérivées » et consulter le cycle en V.
+
+[Résultat attendu] SDD_REQTRACK_NFR_0080_a est identifiée comme dérivée justifiée avec sa justification ; l'étape 2 produit respectivement une anomalie « dérivée non déclarée », une anomalie « dérivée non justifiée » et un avertissement d'incohérence ; le rapport et le cycle en V présentent les décomptes par document.
+
+[Test] TA_REQTRACK_0013_a : Documents initiaux jamais modifiés
+
+[Source] BU_REQTRACK_0021
+
+[Méthode] T
+
+[Prérequis] Projet de la documentation REQTRACK ; empreintes SHA-256, tailles et dates de modification de tous les documents déclarés relevées avant le test.
+
+[Procédure]
+
+1. Dans l'IHM : analyser, naviguer dans tous les onglets, éditer et essayer les types de documents, enregistrer le projet, créer un instantané, générer tous les rapports types.
+2. En ligne de commande : exécuter toutes les sous-commandes.
+3. Tenter de générer un rapport, un instantané et une conversion JUnit vers le chemin d'un document déclaré.
+4. Relever de nouveau empreintes, tailles et dates.
+
+[Résultat attendu] Les tentatives de l'étape 3 sont refusées avec un message explicite ; empreintes, tailles et dates de modification sont inchangées ; aucun fichier n'a été créé, renommé ou supprimé à côté des documents en dehors des sorties demandées et du cache.

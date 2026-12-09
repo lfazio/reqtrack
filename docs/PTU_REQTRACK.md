@@ -1,0 +1,511 @@
+# REQTRACK — Plan de tests unitaires (PTU)
+
+| Référence | PTU_REQTRACK |
+|---|---|
+| Version | 1.0 (indice a) |
+| Date | 2026-12-08 |
+| Document vérifié | SDD_REQTRACK |
+| Rapport associé | RTU_REQTRACK (généré depuis le rapport JUnit) |
+| Statut | Projet — en relecture |
+
+## 1. Objet et stratégie
+
+Ce plan décrit les tests unitaires de REQTRACK, qui vérifient chaque exigence de conception détaillée de SDD_REQTRACK au niveau des fonctions et des classes, isolément (dépendances remplacées par des objets factices lorsque nécessaire). Les cas de méthode T sont réalisés par des fonctions pytest de `tests/unit/` dont le nom contient l'identifiant du cas (`test_TU_REQTRACK_NNNN_x_…`) ; un cas peut être réalisé par plusieurs fonctions, son verdict étant KO si l'une échoue. Le rapport RTU_REQTRACK est produit par `reqtrack junit2md`.
+
+## 2. Environnement
+
+Python 3.10 et 3.12, pytest, pytest-cov, reportlab (génération de PDF), Xvfb pour les cas portant sur l'IHM. Les fichiers de test sont générés dans des répertoires temporaires par les fixtures de `tests/conftest.py`.
+
+## 3. Cas de test
+
+[Test] TU_REQTRACK_0010_a : Import paresseux des dépendances
+
+[Source] SDD_REQTRACK_NFR_0020_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Appeler `require` sur un module existant puis inexistant ; appeler `pdf_backend` en simulant l'absence de pdfplumber puis des deux moteurs.
+
+[Résultat attendu] Module retourné ; `MissingDependencyError` mentionnant `pip install` ; moteur `pypdf` puis erreur.
+
+[Test] TU_REQTRACK_0020_a : Ouverture de fichier et répertoire de configuration
+
+[Source] SDD_REQTRACK_NFR_0030_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Simuler chaque plate-forme (`sys.platform`, `os.startfile`, `subprocess.Popen` remplacés) et appeler `open_file` et `config_dir`.
+
+[Résultat attendu] Commande et chemin attendus pour Windows, macOS et Linux, avec et sans `XDG_CONFIG_HOME`.
+
+[Test] TU_REQTRACK_0030_a : Fonction de traduction
+
+[Source] SDD_REQTRACK_NFR_0040_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Appeler `tr` avec une clé existante et ses paramètres, puis avec une clé inconnue.
+
+[Résultat attendu] Message formaté ; clé inconnue retournée entre chevrons sans exception.
+
+[Test] TU_REQTRACK_0040_a : Lecture et écriture des textes
+
+[Source] SDD_REQTRACK_NFR_0050_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Lire des fichiers UTF-8 avec BOM, cp1252, fins de ligne CRLF ; écrire un YAML accentué.
+
+[Résultat attendu] Texte décodé, BOM retiré, fins de ligne `\n` ; YAML contenant les accents non échappés.
+
+[Test] TU_REQTRACK_0050_a : Hiérarchie d'exceptions
+
+[Source] SDD_REQTRACK_NFR_0060_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Instancier chaque exception avec ses attributs.
+
+[Résultat attendu] Toutes dérivent de `ReqtrackError` et exposent leurs attributs dans le message.
+
+[Test] TU_REQTRACK_0060_a : Inspection de l'organisation du code et des tests
+
+[Source] SDD_REQTRACK_NFR_0010_a, SDD_REQTRACK_NFR_0070_a
+
+[Méthode] I
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Comparer l'arborescence et `pyproject.toml` à la conception ; vérifier le nommage des tests et les fixtures ; exécuter `python -m reqtrack --help`.
+
+[Résultat attendu] Conformité de l'arborescence, du point d'entrée, du chargement des extensions et des conventions de test.
+
+[Test] TU_REQTRACK_0070_a : Texte source et localisation
+
+[Source] SDD_REQTRACK_FR_0010_a, SDD_REQTRACK_FR_0110_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Construire un `TextSource` par `TextBuilder` ; appeler `locate` en début, milieu et fin de segment ; enregistrer un extracteur factice et le retrouver par nom et par extension ; demander une extension inconnue et un fichier absent.
+
+[Résultat attendu] Localisations exactes ; extracteur retrouvé ; `ExtractionError` dans les deux derniers cas.
+
+[Test] TU_REQTRACK_0080_a : Règles et compilation
+
+[Source] SDD_REQTRACK_FR_0020_a, SDD_REQTRACK_FR_0160_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Sérialiser et relire chaque classe de règle et `DocType` ; compiler des types valides et invalides (syntaxe, groupes manquants).
+
+[Résultat attendu] Aller-retour identique ; drapeaux combinés ; `RuleError` portant type, règle et position.
+
+[Test] TU_REQTRACK_0090_a : Classes Projet et Élément
+
+[Source] SDD_REQTRACK_FR_0030_a, SDD_REQTRACK_FR_0040_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Construire un projet et des éléments ; appeler `document`, `upstream_links`, `downstream_links`, `resolve_path`, `key`, `attr`.
+
+[Résultat attendu] Valeurs retournées conformes.
+
+[Test] TU_REQTRACK_0100_a : Chargement, enregistrement et schéma YAML
+
+[Source] SDD_REQTRACK_FR_0050_a, SDD_REQTRACK_FR_0060_a, SDD_REQTRACK_FR_0100_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Charger un projet complet, puis des projets mal typés ; enregistrer avec des documents dans et hors du répertoire du projet ; charger un projet utilisant la forme abrégée des expressions ; simuler une erreur d'écriture.
+
+[Résultat attendu] Objets conformes ; `ProjectError` avec chemin de clé ; chemins relatifs uniquement pour les documents internes ; forme abrégée acceptée ; fichier d'origine intact en cas d'erreur.
+
+[Test] TU_REQTRACK_0110_a : Validation du projet
+
+[Source] SDD_REQTRACK_FR_0070_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Valider un projet présentant chacun des défauts contrôlés.
+
+[Résultat attendu] Un `ValidationIssue` par défaut avec chemin de clé et message.
+
+[Test] TU_REQTRACK_0120_a : Bibliothèque de types et préférences
+
+[Source] SDD_REQTRACK_FR_0080_a, SDD_REQTRACK_FR_0090_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Exporter puis importer des types avec conflit de nom ; lire des préférences absentes, invalides, puis enregistrer 12 projets récents.
+
+[Résultat attendu] Types identiques, renommage en cas de conflit ; valeurs par défaut ; 10 récents conservés.
+
+[Test] TU_REQTRACK_0130_a : Extracteur DOCX
+
+[Source] SDD_REQTRACK_FR_0120_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Extraire un DOCX généré contenant paragraphes, tableau avec cellules fusionnées, tableau imbriqué, en-tête et pied, avec chaque combinaison d'options.
+
+[Résultat attendu] Ordre, dédoublonnage des cellules fusionnées, numérotation, styles et préfixes conformes.
+
+[Test] TU_REQTRACK_0140_a : Extracteur PDF
+
+[Source] SDD_REQTRACK_FR_0130_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Extraire un PDF généré avec chaque moteur, et un PDF comportant une page vide.
+
+[Résultat attendu] Lignes et localisations (page, ligne) conformes ; avertissement pour la page vide.
+
+[Test] TU_REQTRACK_0150_a : Extracteur texte
+
+[Source] SDD_REQTRACK_FR_0140_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Extraire un fichier Markdown de lignes connues.
+
+[Résultat attendu] Texte identique ; numéros de ligne à partir de 1.
+
+[Test] TU_REQTRACK_0160_a : Extracteur JUnit
+
+[Source] SDD_REQTRACK_FR_0150_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Extraire des rapports à racine `testsuites` et `testsuite` contenant les quatre verdicts, un message et des propriétés.
+
+[Résultat attendu] Lignes normalisées conformes au format décrit.
+
+[Test] TU_REQTRACK_0170_a : Prétraitement
+
+[Source] SDD_REQTRACK_FR_0170_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Appliquer des lignes ignorées et des bornes de zone (présentes, absentes, fin avant début).
+
+[Résultat attendu] Texte filtré attendu ; `locate` exact après filtrage ; bornes absentes sans effet.
+
+[Test] TU_REQTRACK_0180_a : Découpage
+
+[Source] SDD_REQTRACK_FR_0180_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Découper un texte avec et sans règle de fin, avec un élément final, avec des groupes `title` absents.
+
+[Résultat attendu] Blocs, identifiants et titres attendus.
+
+[Test] TU_REQTRACK_0190_a : Références et attributs
+
+[Source] SDD_REQTRACK_FR_0190_a, SDD_REQTRACK_FR_0200_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Appliquer des règles `ref`, `refs` avec et sans expression d'élément, attributs simples, multiples et découpés, sur des blocs contenant doublons et valeurs vides.
+
+[Résultat attendu] Références dédoublonnées dans l'ordre avec règle et nature ; attributs conformes.
+
+[Test] TU_REQTRACK_0200_a : Cache de capture
+
+[Source] SDD_REQTRACK_FR_0210_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Écrire puis relire le cache ; modifier la date du fichier, le type ; corrompre le fichier de cache.
+
+[Résultat attendu] Relecture identique ; `None` après modification ; fichier corrompu ignoré puis réécrit.
+
+[Test] TU_REQTRACK_0210_a : Index et cycles de documents
+
+[Source] SDD_REQTRACK_FR_0220_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Construire un graphe avec doublons et avec un cycle de trois documents.
+
+[Résultat attendu] Premier élément indexé, doublons listés ; cycle retourné.
+
+[Test] TU_REQTRACK_0220_a : Résolution des références
+
+[Source] SDD_REQTRACK_FR_0230_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Résoudre des références de natures différentes, inconnues et obsolètes.
+
+[Résultat attendu] Statuts, identifiant courant et arêtes conformes ; aucune résolution hors des liens de même nature.
+
+[Test] TU_REQTRACK_0230_a : Couverture et dérivés
+
+[Source] SDD_REQTRACK_FR_0240_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Calculer la couverture d'un lien partiel, d'un lien à document amont vide, et les dérivés.
+
+[Résultat attendu] Totaux, listes et taux attendus ; taux 1.0 pour un amont vide.
+
+[Test] TU_REQTRACK_0240_a : Vérifications intégrées
+
+[Source] SDD_REQTRACK_FR_0250_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Exécuter les vérifications intégrées sur un graphe présentant chaque défaut ; enregistrer une vérification factice.
+
+[Résultat attendu] Une anomalie par défaut avec code et sévérité prévus, triées ; vérification factice exécutée.
+
+[Test] TU_REQTRACK_0250_a : Vérifications déclaratives
+
+[Source] SDD_REQTRACK_FR_0260_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Exécuter chaque type avec des éléments conformes et non conformes, `attribute_consistency` en modes `subset` et `intersect`, et une vérification levant une exception.
+
+[Résultat attendu] Anomalies uniquement pour les non conformes ; anomalie `check_failure` pour l'exception.
+
+[Test] TU_REQTRACK_0260_a : Verdicts, statut des tests et tests sans résultat
+
+[Source] SDD_REQTRACK_FR_0270_a, SDD_REQTRACK_FR_0290_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Évaluer des valeurs de verdict variées ; retenir un résultat parmi plusieurs avec et sans dates ; lister les tests sans résultat.
+
+[Résultat attendu] Verdicts conformes, NOT_RUN par défaut ; résultat le plus récent puis le dernier ; liste attendue.
+
+[Test] TU_REQTRACK_0270_a : Statut de vérification et propagation
+
+[Source] SDD_REQTRACK_FR_0280_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Calculer les statuts pour chaque combinaison de verdicts, avec et sans propagation, y compris avec un cycle.
+
+[Résultat attendu] Statuts conformes à la table de priorité ; propagation correcte ; terminaison en présence d'un cycle.
+
+[Test] TU_REQTRACK_0280_a : Parcours d'impact
+
+[Source] SDD_REQTRACK_FR_0300_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Parcourir l'aval et l'amont d'un élément avec et sans profondeur maximale, sur un graphe à chemins multiples.
+
+[Résultat attendu] Arbres et listes attendus, sans doublon.
+
+[Test] TU_REQTRACK_0290_a : Instantané et comparaison
+
+[Source] SDD_REQTRACK_FR_0310_a, SDD_REQTRACK_FR_0320_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Créer, enregistrer et relire un instantané ; comparer après ajout, suppression et modification de chaque champ ; modifier uniquement des espaces.
+
+[Résultat attendu] Instantané conforme ; différences et impacts attendus ; modification d'espaces non détectée.
+
+[Test] TU_REQTRACK_0300_a : Orchestrateur
+
+[Source] SDD_REQTRACK_FR_0330_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Analyser un petit projet avec fonction de progression ; annuler ; analyser un projet invalide.
+
+[Résultat attendu] Séquence de progression conforme ; `AnalysisCancelled` ; `ProjectError` ; `AnalysisResult` gelé.
+
+[Test] TU_REQTRACK_0310_a : Spécification, constructeurs et rapports types
+
+[Source] SDD_REQTRACK_FR_0340_a, SDD_REQTRACK_FR_0350_a, SDD_REQTRACK_FR_0360_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Sérialiser une spécification ; construire chaque type de section avec filtres et tris ; obtenir chaque rapport type paramétré.
+
+[Résultat attendu] Aller-retour identique ; lignes, colonnes et statuts attendus ; rapports types complets.
+
+[Test] TU_REQTRACK_0320_a : Rendus et génération
+
+[Source] SDD_REQTRACK_FR_0370_a, SDD_REQTRACK_FR_0380_a, SDD_REQTRACK_FR_0390_a, SDD_REQTRACK_FR_0400_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Rendre un `ReportData` contenant caractères spéciaux, statuts et section matrice dans chaque format ; relire les fichiers ; générer avec format déduit de l'extension.
+
+[Résultat attendu] HTML échappé et autonome ; DOCX avec titres, tableaux et ombrages ; XLSX avec feuilles uniques, filtres, volets figés ; format déduit correctement.
+
+[Test] TU_REQTRACK_0330_a : Conversion JUnit
+
+[Source] SDD_REQTRACK_FR_0410_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Convertir un rapport contenant des identifiants dans les noms et les propriétés, en double, avec chaque verdict, avec gabarit par défaut et personnalisé.
+
+[Résultat attendu] Contenu Markdown attendu, trié, avec règles de priorité des verdicts.
+
+[Test] TU_REQTRACK_0340_a : Analyse des arguments et codes de sortie
+
+[Source] SDD_REQTRACK_FR_0420_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Appeler `cli.main` avec chaque sous-commande et des arguments invalides.
+
+[Résultat attendu] Actions appelées avec les bons paramètres ; codes 0, 1, 2 ; messages d'erreur sur la sortie d'erreur.
+
+[Test] TU_REQTRACK_0350_a : Application et exécuteur d'analyse
+
+[Source] SDD_REQTRACK_FR_0430_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Sous Xvfb, instancier `App`, vérifier menus et barre d'état ; exécuter `AnalysisWorker` avec un analyseur factice émettant progression, fin, erreur ; annuler.
+
+[Résultat attendu] Messages reçus dans l'ordre par `_poll` ; barre de progression et état mis à jour ; annulation transmise.
+
+[Test] TU_REQTRACK_0360_a : Éditeurs
+
+[Source] SDD_REQTRACK_FR_0440_a, SDD_REQTRACK_FR_0450_a, SDD_REQTRACK_FR_0460_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Sous Xvfb, ajouter et supprimer documents, liens, types et vérifications par les méthodes des onglets ; saisir des expressions valides et invalides dans `RegexField` ; valider l'éditeur.
+
+[Résultat attendu] Modèle de projet mis à jour ; voyant et message conformes ; validation refusée si expression invalide.
+
+[Test] TU_REQTRACK_0370_a : Vues d'analyse
+
+[Source] SDD_REQTRACK_FR_0470_a, SDD_REQTRACK_FR_0480_a, SDD_REQTRACK_FR_0490_a, SDD_REQTRACK_FR_0500_a, SDD_REQTRACK_FR_0510_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Sous Xvfb, rafraîchir chaque onglet avec un `AnalysisResult` connu ; appliquer filtres et tris ; faire défiler la matrice ; calculer les niveaux du V.
+
+[Résultat attendu] Contenus des arbres, cellules dessinées limitées à la zone visible, niveaux et positions des boîtes conformes.
+
+[Test] TU_REQTRACK_0380_a : Testeur regex et assistant de rapport
+
+[Source] SDD_REQTRACK_FR_0520_a, SDD_REQTRACK_FR_0530_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Sous Xvfb, saisir une expression à groupes nommés dans le testeur ; parcourir les quatre étapes de l'assistant par programme.
+
+[Résultat attendu] Étiquettes de surlignage par groupe et liste des correspondances conformes ; `ReportSpec` attendu ajouté au projet.
+
+[Test] TU_REQTRACK_0390_a : Algorithme de classification de dérivation
+
+[Source] SDD_REQTRACK_FR_0540_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Appeler `classify_derivation` sur un graphe factice couvrant chaque combinaison (référence résolue, obsolète, inconnue ; marqueur ; justification présente, vide, absente), un document sans lien amont et un type sans option de dérivation ; lire `derivation_counts`.
+
+[Résultat attendu] Classes conformes à l'ordre des règles (une référence inconnue seule ne rend pas l'élément tracé) ; `None` pour le document sans amont ; décomptes exacts.
+
+[Test] TU_REQTRACK_0400_a : Journalisation
+
+[Source] SDD_REQTRACK_NFR_0080_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py` ; répertoire de configuration redirigé vers un répertoire temporaire.
+
+[Procédure] Configurer le journal avec et sans mode verbeux ; analyser un petit projet comportant un document absent ; lire le fichier journal.
+
+[Résultat attendu] Niveau conforme ; fichier `reqtrack.log` créé avec rotation configurée ; étapes, documents (durée, nombre d'éléments, cache) et trace de l'exception journalisés.
+
+[Test] TU_REQTRACK_0410_a : Garde d'écriture
+
+[Source] SDD_REQTRACK_NFR_0090_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py`.
+
+[Procédure] Protéger des chemins (absolus, relatifs, via lien symbolique) ; appeler `is_protected`, `check_writable` et `open_output` sur des chemins protégés, existants et nouveaux, avec et sans écrasement ; appeler `protect_project` sur un projet ; appeler `compat.write_text` sur un chemin protégé.
+
+[Résultat attendu] `ProtectedPathError` pour tout chemin protégé, quelle que soit sa forme, et pour un fichier existant sans écrasement ; écriture réalisée sinon ; ensemble protégé égal aux chemins des documents du projet.

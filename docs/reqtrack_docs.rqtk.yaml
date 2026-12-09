@@ -1,0 +1,216 @@
+# Projet REQTRACK décrivant la documentation de REQTRACK elle-même (cycle en V complet).
+# Toutes les expressions sont des expressions régulières Python (module re), option MULTILINE par défaut.
+schema_version: 1
+
+project:
+  name: REQTRACK — documentation d'ingénierie
+  version: 1.0.0
+  description: Besoin, SRS, SDS, SDD, plans et rapports de tests de l'outil REQTRACK.
+
+settings:
+  propagate_status: true
+  cache_dir: .reqtrack_cache
+  fail_on: error
+
+plugins: []
+
+doc_types:
+
+  BESOIN:
+    role: exigence
+    element:
+      start: '^\[Besoin\]\s+(?P<id>BU_REQTRACK_\d{4})\s*:\s*(?P<title>.+?)\s*$'
+      end: '^(?=#{1,6}\s)'
+
+  SRS:
+    role: exigence
+    element:
+      start: '^\[Exigence\]\s+(?P<id>SP_REQTRACK_(?:FR|NFR)_\d{4}_[a-z])\s*:\s*(?P<title>.+?)\s*$'
+      end: '^(?=#{1,6}\s)'
+    references:
+      - name: source
+        pattern: '^\[Source\]\s*(?P<refs>.+)$'
+        item_pattern: 'BU_REQTRACK_\d{4}'
+        kind: couvre
+    attributes:
+      - name: justification
+        pattern: '^\[Justification\]\s*(?P<value>.+?)\s*$'
+      - name: derivee
+        pattern: '^\[Dérivée\]\s*(?P<value>.+?)\s*$'
+    revision: '^(?P<base>.+)_(?P<rev>[a-z])$'
+    derived:
+      marker: '^\[Source\]\s*Dérivée\s*$'
+      justification_attribute: derivee
+
+  SDS:
+    role: exigence
+    element:
+      start: '^\[Exigence\]\s+(?P<id>AL_REQTRACK_(?:FR|NFR)_\d{4}_[a-z])\s*:\s*(?P<title>.+?)\s*$'
+      end: '^(?=#{1,6}\s)'
+    references:
+      - name: source
+        pattern: '^\[Source\]\s*(?P<refs>.+)$'
+        item_pattern: 'SP_REQTRACK_(?:FR|NFR)_\d{4}_[a-z]'
+        kind: couvre
+    attributes:
+      - name: derivee
+        pattern: '^\[Dérivée\]\s*(?P<value>.+?)\s*$'
+    revision: '^(?P<base>.+)_(?P<rev>[a-z])$'
+    derived:
+      marker: '^\[Source\]\s*Dérivée\s*$'
+      justification_attribute: derivee
+
+  SDD:
+    role: exigence
+    element:
+      start: '^\[Exigence\]\s+(?P<id>SDD_REQTRACK_(?:FR|NFR)_\d{4}_[a-z])\s*:\s*(?P<title>.+?)\s*$'
+      end: '^(?=#{1,6}\s)'
+    references:
+      - name: source
+        pattern: '^\[Source\]\s*(?P<refs>.+)$'
+        item_pattern: 'AL_REQTRACK_(?:FR|NFR)_\d{4}_[a-z]'
+        kind: couvre
+    attributes:
+      - name: derivee
+        pattern: '^\[Dérivée\]\s*(?P<value>.+?)\s*$'
+    revision: '^(?P<base>.+)_(?P<rev>[a-z])$'
+    derived:
+      marker: '^\[Source\]\s*Dérivée\s*$'
+      justification_attribute: derivee
+
+  PLAN_TEST:
+    role: test
+    element:
+      start: '^\[Test\]\s+(?P<id>T[AVIU]_REQTRACK_\d{4}_[a-z])\s*:\s*(?P<title>.+?)\s*$'
+      end: '^(?=#{1,6}\s)'
+    references:
+      - name: source
+        pattern: '^\[Source\]\s*(?P<refs>.+)$'
+        item_pattern: '(?:BU|SP|AL|SDD)_REQTRACK_(?:(?:FR|NFR)_)?\d{4}(?:_[a-z])?'
+        kind: vérifie
+    attributes:
+      - name: methode
+        pattern: '^\[Méthode\]\s*(?P<value>.+?)\s*$'
+        split: '[,\s]+'
+    revision: '^(?P<base>.+)_(?P<rev>[a-z])$'
+
+  RAPPORT_TEST:
+    role: résultat
+    element:
+      start: '^\[Résultat\]\s+(?P<id>T[AVIU]_REQTRACK_\d{4}_[a-z])\s*:\s*(?P<title>\S+)'
+      end: '^(?=#{1,6}\s)'
+    references:
+      - name: cas
+        pattern: '^\[Résultat\]\s+(?P<ref>\S+)'
+        kind: résultat
+    attributes:
+      - name: verdict
+        pattern: '^\[Résultat\]\s+\S+\s*:\s*(?P<value>\S+)'
+      - name: version
+        pattern: '^\[Version\]\s*(?P<value>.+?)\s*$'
+      - name: date
+        pattern: '^\[Date\]\s*(?P<value>\S+)'
+      - name: commentaire
+        pattern: '^\[Commentaire\]\s*(?P<value>.+?)\s*$'
+      - name: anomalie
+        pattern: '^\[Anomalie\]\s*(?P<value>.+?)\s*$'
+    verdict_attribute: verdict
+    verdict_map:
+      'OK': PASSED
+      'KO': FAILED
+      'NE': NOT_RUN
+      'NA': NOT_APPLICABLE
+    date_attribute: date
+
+documents:
+  - {alias: BU,  path: BU_REQTRACK.md,  type: BESOIN,       description: Expression de besoin}
+  - {alias: SRS, path: SRS_REQTRACK.md, type: SRS,          description: Spécification des exigences logicielles}
+  - {alias: SDS, path: SDS_REQTRACK.md, type: SDS,          description: Conception architecturale}
+  - {alias: SDD, path: SDD_REQTRACK.md, type: SDD,          description: Conception détaillée}
+  - {alias: PTA, path: PTA_REQTRACK.md, type: PLAN_TEST,    description: Plan de tests d'acceptation}
+  - {alias: PTV, path: PTV_REQTRACK.md, type: PLAN_TEST,    description: Plan de tests de validation}
+  - {alias: PTI, path: PTI_REQTRACK.md, type: PLAN_TEST,    description: Plan de tests d'intégration}
+  - {alias: PTU, path: PTU_REQTRACK.md, type: PLAN_TEST,    description: Plan de tests unitaires}
+  - {alias: RTA, path: RTA_REQTRACK.md, type: RAPPORT_TEST, description: Rapport de tests d'acceptation}
+  - {alias: RTV, path: RTV_REQTRACK.md, type: RAPPORT_TEST, description: Rapport de tests de validation}
+  - {alias: RTI, path: RTI_REQTRACK.md, type: RAPPORT_TEST, description: Rapport de tests d'intégration}
+  - {alias: RTU, path: RTU_REQTRACK.md, type: RAPPORT_TEST, description: Rapport de tests unitaires}
+
+links:
+  # Branche descendante
+  - {downstream: SRS, upstream: BU,  kind: couvre}
+  - {downstream: SDS, upstream: SRS, kind: couvre}
+  - {downstream: SDD, upstream: SDS, kind: couvre}
+  # Branche montante : plans de test
+  - {downstream: PTA, upstream: BU,  kind: vérifie}
+  - {downstream: PTV, upstream: SRS, kind: vérifie}
+  - {downstream: PTI, upstream: SDS, kind: vérifie}
+  - {downstream: PTU, upstream: SDD, kind: vérifie}
+  # Branche montante : rapports de test
+  - {downstream: RTA, upstream: PTA, kind: résultat}
+  - {downstream: RTV, upstream: PTV, kind: résultat}
+  - {downstream: RTI, upstream: PTI, kind: résultat}
+  - {downstream: RTU, upstream: PTU, kind: résultat}
+
+checks:
+  - name: Justification présente
+    kind: attribute_required
+    severity: error
+    documents: [SRS]
+    params: {attribute: justification}
+
+  - name: Justification de la forme [IADT](, [IADT])
+    kind: attribute_pattern
+    severity: error
+    documents: [SRS]
+    params: {attribute: justification, pattern: '[IADT](?:\s*,\s*[IADT])*'}
+
+  - name: Source obligatoire (sauf dérivée justifiée)
+    kind: reference_required
+    severity: error
+    documents: [SRS, SDS, SDD, PTA, PTV, PTI, PTU]
+    params: {allow_derived: true}
+
+  - name: Exigences dérivées déclarées et justifiées
+    kind: derived_justified
+    severity: warning
+    documents: [SRS, SDS, SDD]
+    params: {}
+
+  - name: Exigence dérivée sans source amont
+    kind: derived_consistency
+    severity: warning
+    documents: [SRS, SDS, SDD]
+    params: {}
+
+  - name: Méthode de test valide
+    kind: attribute_values
+    severity: error
+    documents: [PTA, PTV, PTI, PTU]
+    params: {attribute: methode, values: [I, A, D, T]}
+
+  - name: Méthode de validation incluse dans la justification
+    kind: attribute_consistency
+    severity: error
+    documents: [PTV]
+    params: {attribute: methode, upstream_attribute: justification, split: '[,\s]+', mode: subset}
+
+  - name: Verdict valide
+    kind: attribute_values
+    severity: error
+    documents: [RTA, RTV, RTI, RTU]
+    params: {attribute: verdict, values: [OK, KO, NE, NA]}
+
+reports:
+  - name: exigences_nfr
+    title: Exigences non fonctionnelles de la SRS
+    author: Équipe REQTRACK
+    format: xlsx
+    output: ../build/exigences_nfr.xlsx   # hors du répertoire des documents
+    sections:
+      - kind: elements
+        title: Exigences NFR
+        documents: [SRS]
+        columns: [id, title, 'attr:justification', covered_by, vstatus]
+        filters: {id_regex: '_NFR_'}
+        sort: [id]

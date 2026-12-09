@@ -1,0 +1,9 @@
+# Données dérivées (régénérables) — les documents restent la seule référence
+.reqtrack_cache/
+__pycache__/
+*.pyc
+.coverage
+.pytest_cache/
+build/
+*.egg-info/
+.venv/

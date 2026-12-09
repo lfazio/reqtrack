@@ -1,0 +1,173 @@
+"""Génère la version DOCX de chaque document Markdown de la documentation REQTRACK.
+
+Usage : python docs/build_docx.py [fichier.md ...]   (par défaut : tous les *_REQTRACK.md)
+
+Conversion volontairement simple, adaptée au sous-ensemble Markdown utilisé dans la
+documentation : titres, paragraphes, listes, tableaux, blocs de code, `code` et **gras**.
+Chaque ligne d'étiquette ([Exigence], [Source], ...) devient un paragraphe distinct, ce qui
+permet d'analyser indifféremment la version Markdown ou la version DOCX avec les mêmes règles.
+"""
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+from docx import Document
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Pt, RGBColor
+
+DOCS = Path(__file__).resolve().parent
+INLINE = re.compile(r"(\*\*[^*]+\*\*|`[^`]+`)")
+TAG = re.compile(r"^(\[[^\]]+\])(\s.*)?$")
+TAG_COLOR = RGBColor(0x1F, 0x4E, 0x79)
+
+
+def add_inline(par, text: str, bold: bool = False) -> None:
+    """Ajoute du texte comportant **gras** et `code` à un paragraphe."""
+    for part in INLINE.split(text):
+        if not part:
+            continue
+        if part.startswith("**") and part.endswith("**"):
+            run = par.add_run(part[2:-2])
+            run.bold = True
+        elif part.startswith("`") and part.endswith("`"):
+            run = par.add_run(part[1:-1])
+            run.font.name = "Consolas"
+            run.bold = bold
+        else:
+            run = par.add_run(part)
+            run.bold = bold
+
+
+def shade(cell, color: str) -> None:
+    tc_pr = cell._tc.get_or_add_tcPr()
+    shd = OxmlElement("w:shd")
+    shd.set(qn("w:val"), "clear")
+    shd.set(qn("w:color"), "auto")
+    shd.set(qn("w:fill"), color)
+    tc_pr.append(shd)
+
+
+def add_table(doc, rows: list[list[str]]) -> None:
+    ncols = max(len(r) for r in rows)
+    table = doc.add_table(rows=len(rows), cols=ncols)
+    table.style = "Table Grid"
+    for i, row in enumerate(rows):
+        for j in range(ncols):
+            cell = table.cell(i, j)
+            cell.text = ""
+            add_inline(cell.paragraphs[0], row[j] if j < len(row) else "", bold=(i == 0))
+            if i == 0:
+                shade(cell, "D9E2F3")
+    doc.add_paragraph()
+
+
+def split_row(line: str) -> list[str]:
+    line = line.strip().strip("|")
+    cells = re.split(r"(?<!\\)\|", line)
+    return [c.strip().replace("\\|", "|") for c in cells]
+
+
+def convert(md_path: Path) -> Path:
+    lines = md_path.read_text(encoding="utf-8").splitlines()
+    doc = Document()
+    normal = doc.styles["Normal"]
+    normal.font.name = "Calibri"
+    normal.font.size = Pt(10.5)
+
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        stripped = line.strip()
+        if not stripped:
+            i += 1
+            continue
+        # Bloc de code
+        if stripped.startswith("```"):
+            i += 1
+            code = []
+            while i < len(lines) and not lines[i].strip().startswith("```"):
+                code.append(lines[i])
+                i += 1
+            i += 1
+            for c in code:
+                p = doc.add_paragraph()
+                p.paragraph_format.space_after = Pt(0)
+                run = p.add_run(c if c else " ")
+                run.font.name = "Consolas"
+                run.font.size = Pt(8.5)
+            doc.add_paragraph()
+            continue
+        # Tableau
+        if stripped.startswith("|"):
+            rows = []
+            while i < len(lines) and lines[i].strip().startswith("|"):
+                if not re.fullmatch(r"\|?[\s:|-]+\|?", lines[i].strip()):
+                    rows.append(split_row(lines[i]))
+                i += 1
+            add_table(doc, rows)
+            continue
+        # Titres
+        m = re.match(r"^(#{1,6})\s+(.*)$", stripped)
+        if m:
+            level = len(m.group(1))
+            if level == 1:
+                p = doc.add_heading(m.group(2), level=0)
+                p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            else:
+                doc.add_heading(m.group(2), level=min(level - 1, 9))
+            i += 1
+            continue
+        # Listes
+        m = re.match(r"^(\d+)\.\s+(.*)$", stripped)
+        if m:
+            add_inline(doc.add_paragraph(style="List Number"), m.group(2))
+            i += 1
+            continue
+        m = re.match(r"^[-*]\s+(.*)$", stripped)
+        if m:
+            add_inline(doc.add_paragraph(style="List Bullet"), m.group(1))
+            i += 1
+            continue
+        # Ligne d'étiquette : [Exigence] ID : Titre, [Source] ..., etc.
+        m = TAG.match(stripped)
+        if m:
+            p = doc.add_paragraph()
+            run = p.add_run(m.group(1))
+            run.bold = True
+            run.font.color.rgb = TAG_COLOR
+            rest = m.group(2) or ""
+            is_header = m.group(1) in ("[Exigence]", "[Besoin]", "[Test]", "[Résultat]")
+            add_inline(p, rest, bold=is_header)
+            if is_header:
+                p.paragraph_format.space_before = Pt(10)
+                p.paragraph_format.keep_with_next = True
+            i += 1
+            continue
+        # Paragraphe (lignes consécutives fusionnées)
+        para = [stripped]
+        i += 1
+        while i < len(lines) and lines[i].strip() and not re.match(
+            r"^(#{1,6}\s|```|\||\d+\.\s|[-*]\s|\[)", lines[i].strip()
+        ):
+            para.append(lines[i].strip())
+            i += 1
+        add_inline(doc.add_paragraph(), " ".join(para))
+
+    out = md_path.with_suffix(".docx")
+    doc.save(out)
+    return out
+
+
+def main(argv: list[str]) -> int:
+    paths = [Path(a) for a in argv] or sorted(DOCS.glob("*_REQTRACK.md"))
+    for p in paths:
+        print(f"{p.name} -> {convert(p).name}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

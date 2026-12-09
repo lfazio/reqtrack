@@ -1,0 +1,350 @@
+# REQTRACK
+
+REQTRACK est un outil générique de traçabilité des exigences, dans l'esprit de Reqtify. Il
+capture des éléments (besoins, exigences, cas de test, résultats) dans des documents **DOCX,
+PDF, Markdown/texte et JUnit XML** à l'aide d'**expressions régulières Python** entièrement
+configurables. Il relie ensuite ces éléments sur autant de niveaux que nécessaire et produit :
+
+- les taux de couverture ;
+- les anomalies ;
+- les statuts de vérification (V&V) et les analyses d'impact ;
+- des rapports types ou personnalisés en **HTML, DOCX et XLSX**.
+
+Une interface graphique **tkinter** et une ligne de commande donnent accès aux mêmes fonctions.
+
+> **Les documents sont la base de données : REQTRACK ne les modifie jamais.**
+> REQTRACK n'écrit que le fichier projet (YAML), son cache, les instantanés, les rapports et
+> les fichiers que vous lui demandez explicitement de produire. Toute écriture passe par une
+> garde qui refuse tout chemin désignant un document déclaré, et ce refus s'applique même avec
+> `--force`. « Ouvrir le document » confie le fichier à l'application associée du système.
+
+Aucun format d'exigence n'est codé en dur. Les types de documents, les règles de capture, les
+liens, les vérifications, les rapports personnalisés et les préférences sont décrits en YAML.
+
+---
+
+## Sommaire
+
+1. [Installation](#installation)
+2. [Démarrage rapide](#démarrage-rapide)
+3. [Concepts](#concepts)
+4. [Guide des expressions régulières](#guide-des-expressions-régulières)
+5. [Interface graphique](#interface-graphique)
+6. [Ligne de commande](#ligne-de-commande)
+7. [Rapports](#rapports)
+8. [Boucle de tests JUnit](#boucle-de-tests-junit)
+9. [Exemple : la documentation de REQTRACK](#exemple--la-documentation-de-reqtrack)
+10. [Développement et tests](#développement-et-tests)
+
+---
+
+## Installation
+
+Prérequis :
+
+- Python **3.10 ou plus récent** ;
+- tkinter, pour l'interface graphique seulement. Sous Debian ou Ubuntu, installez le paquet
+  `python3-tk`. Sous Windows et macOS, tkinter est fourni avec l'installeur python.org.
+
+```bash
+python3 -m venv .venv
+```
+
+```bash
+source .venv/bin/activate
+```
+
+```bash
+pip install -e .
+```
+
+Sous Windows, l'environnement s'active avec `.venv\Scripts\activate`.
+
+L'installation fournit deux commandes : `reqtrack` (ligne de commande) et `reqtrack-gui`
+(interface graphique). Les dépendances sont python-docx, pdfplumber (avec pypdf en repli),
+openpyxl et PyYAML. Une bibliothèque absente ne désactive que le format concerné, avec un
+message explicite.
+
+## Démarrage rapide
+
+```bash
+reqtrack init mon_projet.rqtk.yaml
+```
+
+Cette commande écrit un modèle de projet commenté, sans jamais écraser un fichier existant.
+Adaptez ensuite les types de documents et les chemins, puis :
+
+```bash
+reqtrack analyse mon_projet.rqtk.yaml
+```
+
+```bash
+reqtrack report mon_projet.rqtk.yaml --preset synthese_couverture -o rapports/synthese.html
+```
+
+```bash
+reqtrack-gui mon_projet.rqtk.yaml
+```
+
+## Concepts
+
+| Notion | Description |
+|---|---|
+| **Projet** | Fichier YAML (`*.rqtk.yaml`). Il contient les informations générales, les réglages, les types de documents, les documents, les liens, les vérifications et les rapports personnalisés. Les chemins des documents sont relatifs au fichier projet. |
+| **Type de document** | Rôle (`exigence`, `test` ou `résultat`), extracteur (`docx`, `pdf`, `text` ou `junit` ; déduit de l'extension par défaut) et ses options, règles de capture. |
+| **Règles de capture** | `element.start` (début d'élément, groupe `id` obligatoire, `title` facultatif), `element.end` (fin), `references` (références vers l'amont), `attributes` (valeurs nommées), `ignore_lines`, `scope_start`/`scope_end` (zone analysée), `revision` (indice de révision), `derived` (marqueur d'exigence dérivée). |
+| **Lien** | `downstream` (aval) cite `upstream` (amont) avec une nature : `couvre` (exigence → exigence), `vérifie` (test → exigence) ou `résultat` (résultat → test). Le nombre de niveaux n'est pas limité ; un élément peut citer plusieurs sources. |
+| **Couverture** | Pour chaque lien, part des éléments amont cités par au moins un élément aval. |
+| **Dérivée** | Élément sans source amont. Il est classé tracé, dérivé justifié, dérivé non justifié, dérivé non déclaré ou incohérent, selon le marqueur et l'attribut de justification du type. |
+| **V&V** | Verdict d'un résultat (Réussi, Échoué, Non exécuté, Non applicable) via `verdict_attribute` et `verdict_map`. Statut d'une exigence (Vérifiée, Échec, Non exécutée, Non testée, Non applicable), propagé vers l'amont si `propagate_status` est vrai. |
+| **Vérifications** | Règles déclaratives : `id_pattern`, `attribute_required`, `attribute_pattern`, `attribute_values`, `reference_required`, `derived_justified`, `derived_consistency`, `attribute_consistency` (par exemple, cohérence de la méthode de test avec la justification de l'exigence). Chacune a une sévérité `error`, `warning` ou `info`. |
+| **Anomalies** | Références inconnues ou obsolètes, doublons, éléments non couverts, tests sans résultat, documents illisibles, résultats des vérifications. |
+| **Impact** | Éléments amont et aval d'un élément ; comparaison avec un instantané (éléments ajoutés, supprimés, modifiés et impactés). |
+
+Réglages (`settings`) :
+
+- `propagate_status` (défaut `true`) ;
+- `cache_dir` (défaut `.reqtrack_cache`, régénérable) ;
+- `fail_on` (`error`, `warning`, `info` ou `never`) : seuil du code de sortie 1 de `reqtrack analyse`.
+
+Extensions : la liste `plugins` du projet nomme des modules Python qui enregistrent des
+extracteurs, des vérifications, des types de section ou des formats de rapport supplémentaires.
+
+## Guide des expressions régulières
+
+Les expressions sont celles du module `re` de Python. Chaque expression peut s'écrire sous
+deux formes :
+
+- une simple chaîne ;
+- `{pattern: …, flags: [...]}`, avec les options `IGNORECASE`, `MULTILINE`, `DOTALL`, `VERBOSE`
+  et `ASCII`.
+
+**`MULTILINE` est appliquée par défaut** : `^` et `$` désignent alors le début et la fin de
+chaque ligne. En YAML, écrivez les expressions entre apostrophes (`'…'`) pour que les
+barres obliques inverses restent intactes.
+
+| Règle | Groupes nommés | Rôle |
+|---|---|---|
+| `element.start` | `id` (obligatoire), `title` | Début d'un élément. Le corps de l'élément va jusqu'à sa fin, jusqu'au début suivant ou jusqu'à la fin du texte. |
+| `element.end` | — | Fin d'un élément, **incluse** dans le corps. Pour une **fin exclusive**, utilisez une anticipation : `'^(?=#{1,6}\s)'` s'arrête avant le titre suivant. |
+| `references[].pattern` | `ref` (une référence) ou `refs` (une liste) | `refs` est découpé par `item_pattern` s'il est fourni (`'BU_\d{4}'`), sinon par virgules, points-virgules et espaces. |
+| `attributes[].pattern` | `value` | Valeur d'un attribut. Avec `multiple: true`, toutes les occurrences sont retenues. `split` découpe chaque valeur (par exemple `'[,\s]+'`). |
+| `ignore_lines[]` | — | Une ligne est ignorée si l'expression la reconnaît **entièrement** (`fullmatch`, espaces de bord retirés). |
+| `scope_start` / `scope_end` | — | L'analyse commence après `scope_start` et s'arrête avant `scope_end`. |
+| `revision` | `base`, `rev` | Découpe l'identifiant (`SP_0010_b` → base `SP_0010`, indice `b`) pour signaler les références obsolètes. |
+| `derived.marker` | — | Ligne déclarant une exigence dérivée ; la justification est lue dans l'attribut nommé par `justification_attribute`. |
+
+Exemple d'exigence Markdown et de règles correspondantes :
+
+```text
+[Exigence] SP_REQTRACK_FR_0010_a : Capture des exigences par expression régulière
+L'outil doit capturer…
+[Source] BU_REQTRACK_0002, BU_REQTRACK_0003
+[Justification] T, D
+```
+
+```yaml
+element:
+  start: '^\[Exigence\]\s+(?P<id>SP_REQTRACK_(?:FR|NFR)_\d{4}_[a-z])\s*:\s*(?P<title>.+?)\s*$'
+  end: '^(?=#{1,6}\s)'
+references:
+  - {name: source, pattern: '^\[Source\]\s*(?P<refs>.+)$', item_pattern: 'BU_REQTRACK_\d{4}', kind: couvre}
+attributes:
+  - {name: justification, pattern: '^\[Justification\]\s*(?P<value>.+?)\s*$'}
+revision: '^(?P<base>.+)_(?P<rev>[a-z])$'
+```
+
+Particularités des formats :
+
+- **DOCX** — paragraphes et tableaux dans l'ordre du document, une cellule par ligne.
+  L'option `{style_prefix: true}` préfixe chaque paragraphe par son style
+  (`[[Exigence]] BESOIN_0001 : Titre`), ce qui permet de filtrer sur le style Word.
+  L'option `{headers_footers: true}` ajoute les en-têtes et pieds de page.
+- **PDF** — texte page par page. L'option `{engine: auto | pdfplumber | pypdf}` choisit le
+  moteur ; la localisation indique la page et la ligne.
+- **JUnit XML** — chaque cas est restitué sous forme de lignes `[testcase] classe::nom`,
+  `[verdict] passed|failed|error|skipped`, `[message] …` et `[property] nom = valeur`, que
+  les règles capturent comme un texte ordinaire.
+
+Le **testeur regex** de l'interface (onglet « Testeur regex ») surligne les correspondances et
+chaque groupe nommé dans sa couleur, sur un texte saisi ou sur un document chargé en lecture
+seule. Il peut ensuite copier l'expression dans une règle d'un type de document.
+
+## Interface graphique
+
+```bash
+reqtrack-gui [PROJET]
+```
+
+`reqtrack gui [PROJET]` est équivalent.
+
+| Onglet | Contenu |
+|---|---|
+| Projet | Informations, documents (état de la dernière analyse, ouverture par le système), liens, types de documents (éditeur avec validation des expressions à la frappe et essai sur un document), import et export de types. |
+| Vérifications | Liste des vérifications et formulaire construit d'après les paramètres du type choisi. |
+| Éléments | Arbre document → éléments avec filtre regex et filtre de dérivation ; détail en lecture seule (texte, attributs, amont avec statut, aval). |
+| Couverture | Lien (taux) → élément amont (vert : couvert, rouge : non couvert) → éléments aval ; éléments dérivés en violet. |
+| Matrice | Matrice amont × aval virtualisée, avec en-têtes figés et infobulle. |
+| Cycle en V | Exigences à gauche par niveau, plans de test à droite, rapports de résultats à côté ; taux de couverture et de vérification ; dérivées en violet. Un clic ouvre les éléments du document. |
+| Anomalies | Liste triable et filtrable ; un double-clic sélectionne l'élément. |
+| Impact | Amont et aval d'un élément, avec profondeur ; comparaison avec un instantané. |
+| Testeur regex | Mise au point des expressions (voir ci-dessus). |
+| Rapports | Rapports types et personnalisés ; génération en arrière-plan ; assistant en quatre étapes (en-tête, sections, configuration, récapitulatif YAML et aperçu HTML). |
+
+L'analyse et la génération de rapports s'exécutent dans des fils séparés, sur une copie du
+projet : l'interface reste réactive et le projet reste modifiable pendant ce temps. Les
+modifications faites dans l'interface ne concernent que le fichier projet YAML, enregistré
+avec « Enregistrer ». Les préférences (projets récents, géométrie) sont stockées dans le
+répertoire de configuration de l'utilisateur.
+
+## Ligne de commande
+
+| Commande | Rôle |
+|---|---|
+| `reqtrack analyse PROJET [--no-cache] [--fail-on error\|warning\|info\|never] [--quiet]` | Couverture par lien et anomalies. |
+| `reqtrack report PROJET (--preset NOM \| --spec FICHIER [--name NOM] \| --name NOM) [--format html\|docx\|xlsx] [-o SORTIE] [--param clé=valeur]…` | Génère un rapport type, un rapport du projet ou un rapport défini dans un fichier séparé. Sans `-o`, la sortie est l'`output` de la spécification. |
+| `reqtrack presets` | Liste des rapports types. |
+| `reqtrack init FICHIER` | Modèle de projet commenté. |
+| `reqtrack junit2md XML -o SORTIE --id-pattern REGEX [--title T] [--version V] [--date D] [--force] [--project PROJET]` | Convertit un rapport JUnit en rapport de tests Markdown. |
+| `reqtrack snapshot PROJET -o FICHIER` | Instantané des éléments (titre, empreinte du texte, attributs, références). |
+| `reqtrack diff PROJET INSTANTANÉ` | Éléments ajoutés, supprimés, modifiés et impactés depuis l'instantané. |
+| `reqtrack gui [PROJET]` | Interface graphique. |
+
+L'option globale `-v`/`--verbose` active le journal détaillé.
+
+Codes de sortie :
+
+- **0** : succès ;
+- **1** : au moins une anomalie atteint le seuil `--fail-on` (par défaut, `settings.fail_on`) ;
+- **2** : erreur de projet ou d'utilisation, avec un message sur la sortie d'erreur.
+
+Ces codes permettent d'intégrer `reqtrack analyse` dans une chaîne d'intégration continue.
+
+## Rapports
+
+Rapports types (`reqtrack presets`) :
+
+| Nom | Titre | Paramètre |
+|---|---|---|
+| `synthese_couverture` | Synthèse de couverture | — |
+| `matrice_tracabilite` | Matrice de traçabilité | — |
+| `non_couverts` | Éléments non couverts | — |
+| `anomalies` | Anomalies | — |
+| `liste_elements` | Liste des éléments | — |
+| `matrice_verification` | Matrice de vérification | — |
+| `synthese_vv` | Synthèse V&V par niveau | — |
+| `tests_ko` | Tests en échec ou non exécutés | — |
+| `derivees` | Exigences dérivées | — |
+| `impact` | Analyse d'impact | `--param element=DOC:ID` |
+| `comparaison` | Comparaison avec un instantané | `--param snapshot=FICHIER` |
+
+Un rapport personnalisé est une liste de sections décrite dans la clé `reports` du projet, ou
+dans un fichier séparé. Les douze types de section sont : `summary`, `coverage`, `matrix`,
+`uncovered`, `elements`, `issues`, `verification_matrix`, `vv_summary`, `failed_tests`,
+`impact`, `diff` et `derived`. Chaque section peut préciser :
+
+- ses documents et ses liens ;
+- ses colonnes, y compris `attr:<nom>` ;
+- ses filtres : regex sur l'identifiant, le titre, le texte et les attributs ; couverture ;
+  statut V&V ; dérivation ;
+- son tri (préfixe `-` pour un ordre décroissant) et ses options.
+
+L'assistant de l'interface produit exactement ce YAML :
+
+```yaml
+reports:
+  - name: exigences_nfr
+    title: Exigences non fonctionnelles de la SRS
+    format: xlsx
+    output: ../build/exigences_nfr.xlsx
+    sections:
+      - kind: elements
+        documents: [SRS]
+        columns: [id, title, 'attr:justification', covered_by, vstatus]
+        filters: {id_regex: '_NFR_'}
+        sort: [id]
+```
+
+Caractéristiques des formats de sortie :
+
+- **HTML** autonome : styles intégrés, sommaire, logo intégré.
+- **DOCX** : tableaux ombrés selon le statut, sections en paysage pour les matrices.
+- **XLSX** : une feuille par tableau, filtres automatiques, volets figés. Une cellule
+  commençant par `=` reste du texte, jamais une formule.
+
+## Boucle de tests JUnit
+
+```bash
+pytest --junitxml=build/junit.xml
+```
+
+```bash
+reqtrack junit2md build/junit.xml -o build/RTU.md --id-pattern 'TU_\w+_\d{4}_[a-z]' --project projet.rqtk.yaml
+```
+
+Les identifiants de cas sont cherchés dans `classe::nom` et dans les propriétés des cas :
+
+- `passed` donne OK ;
+- `failed` et `error` donnent KO ;
+- `skipped` donne NE.
+
+Lorsqu'un même identifiant apparaît dans plusieurs cas, KO l'emporte sur NE, qui l'emporte sur
+OK. Avec `--project`, la conversion refuse d'écrire sur un document déclaré du projet. Le
+fichier produit se déclare ensuite comme document de rôle `résultat`.
+
+## Exemple : la documentation de REQTRACK
+
+Le répertoire `docs/` contient la documentation d'ingénierie de l'outil, écrite au format
+qu'il analyse : besoin (BU), SRS, SDS, SDD, plans de test (PTA, PTV, PTI, PTU) et rapports de
+test (RTA, RTV, RTI, RTU), soit 12 documents et 419 éléments. Le projet
+`docs/reqtrack_docs.rqtk.yaml` les décrit. REQTRACK s'analyse donc lui-même :
+
+```bash
+reqtrack analyse docs/reqtrack_docs.rqtk.yaml
+```
+
+```bash
+reqtrack report docs/reqtrack_docs.rqtk.yaml --preset synthese_vv -o build/synthese_vv.html
+```
+
+```bash
+reqtrack-gui docs/reqtrack_docs.rqtk.yaml
+```
+
+Les fichiers `docs/*.docx` sont générés à partir des sources Markdown par
+`python3 docs/build_docx.py`.
+
+## Développement et tests
+
+```bash
+pip install -e ".[test]"
+```
+
+```bash
+python -m pytest -q --cov=reqtrack
+```
+
+Les essais de l'interface graphique demandent tkinter et un affichage ; sans affichage, ils sont
+ignorés. Sous Linux sans écran, lancez-les avec Xvfb :
+
+```bash
+xvfb-run -a python -m pytest -q
+```
+
+Le nom de chaque essai porte l'identifiant du cas de test (`test_TU_REQTRACK_0350_a_…`), ce
+qui permet de produire les rapports RTU et RTI avec `reqtrack junit2md`. Les essais ne modifient
+jamais `docs/` : ceux qui écrivent travaillent sur une copie dans un répertoire temporaire.
+
+Organisation du code :
+
+```text
+reqtrack/
+  core/        modèle, projet YAML, capture, graphe, V&V, vérifications, impact, orchestrateur, JUnit
+  extractors/  registre et extracteurs DOCX, PDF, texte, JUnit XML
+  reports/     spécifications, sections, rapports types, rendus HTML, DOCX, XLSX
+  gui/         application tkinter et onglets
+  cli.py       ligne de commande
+  guard.py     garde d'écriture (documents protégés, écritures atomiques)
+docs/          documentation d'ingénierie (cycle en V) et projet REQTRACK correspondant
+tests/         essais unitaires (TU) et d'intégration (TI)
+```

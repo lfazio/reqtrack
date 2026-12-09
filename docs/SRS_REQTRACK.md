@@ -1,0 +1,821 @@
+# REQTRACK — Spécification des exigences logicielles (SRS)
+
+| Référence | SRS_REQTRACK |
+|---|---|
+| Version | 1.0 (indice a) |
+| Date | 2026-12-08 |
+| Document amont | BU_REQTRACK — Expression de besoin |
+| Documents aval | SDS_REQTRACK, PTV_REQTRACK |
+| Statut | Projet — en relecture |
+
+## 1. Introduction
+
+### 1.1 Objet
+
+Ce document spécifie les exigences fonctionnelles (FR) et non fonctionnelles (NFR) du logiciel **REQTRACK**, outil générique de gestion de la traçabilité des exigences.
+
+### 1.2 Conventions
+
+Chaque exigence suit le gabarit :
+
+```text
+[Exigence] SP_REQTRACK_(FR|NFR)_NNNN_x : Titre de l'exigence
+Description.
+[Source] identifiants des besoins sources
+[Justification] méthode(s) de vérification
+```
+
+Une exigence dérivée (sans besoin source) remplace la liste des sources par `[Source] Dérivée` et ajoute une ligne `[Dérivée]` exposant la raison de son introduction :
+
+```text
+[Source] Dérivée
+[Dérivée] justification de l'exigence dérivée
+```
+
+- `NNNN` : numéro sur quatre chiffres ; `x` : indice de révision (`a` à la création, puis `b`, `c`…).
+- `[Justification]` : liste séparée par des virgules parmi **I** (Inspection), **A** (Analyse), **D** (Démonstration), **T** (Test).
+- Les exigences sont vérifiées par le plan de tests de validation PTV_REQTRACK ; la méthode `[Méthode]` d'un cas de test doit appartenir à la justification de l'exigence qu'il vérifie.
+
+### 1.3 Glossaire
+
+| Terme | Définition |
+|---|---|
+| Projet | Ensemble des documents, types de documents, liens, vérifications et rapports, décrit dans un fichier YAML. |
+| Document | Fichier analysé (DOCX, PDF, Markdown, texte, JUnit XML…), désigné dans le projet par un alias unique. |
+| Type de document | Ensemble nommé de règles de capture et d'options applicable à un ou plusieurs documents. |
+| Rôle | Nature des éléments d'un type de document : `exigence`, `test` ou `résultat`. |
+| Élément | Objet capturé dans un document : exigence, cas de test ou résultat de test. |
+| Règle de capture | Expression régulière associée à une fonction : début d'élément, fin d'élément, référence, attribut. |
+| Lien | Relation orientée entre un document aval et un document amont, de nature `couvre`, `vérifie` ou `résultat`. |
+| Couverture | Proportion des éléments amont référencés par au moins un élément aval à travers un lien. |
+| Élément dérivé | Élément d'un document ayant au moins un document amont, qui n'est issu d'aucun élément amont. Il est déclaré par un marqueur (ex. `[Source] Dérivée`) et justifié par un attribut (ex. `[Dérivée] justification`). |
+| Dérivation | Classification d'un élément : tracé, dérivé justifié, dérivé non justifié, dérivé non déclaré, incohérent. |
+| Indice de révision | Partie d'un identifiant désignant sa version (ex. suffixe `_a`). |
+| Instantané | Copie YAML de l'état des éléments capturés, servant de référence de comparaison. |
+| Verdict | Résultat d'exécution d'un cas de test : réussi, échoué, non exécuté, non applicable. |
+
+## 2. Description générale
+
+REQTRACK lit des documents, sans jamais les modifier, en extrait du texte, y capture des éléments à l'aide de règles d'expressions régulières définies par l'utilisateur, relie ces éléments à travers les liens déclarés entre documents, calcule couverture, anomalies, statuts de vérification et impacts, puis restitue ces informations dans une interface graphique tkinter, en ligne de commande et sous forme de rapports HTML, DOCX et XLSX. Aucun format d'exigence n'est codé en dur.
+
+## 3. Exigences fonctionnelles
+
+### 3.1 Gestion de projet
+
+[Exigence] SP_REQTRACK_FR_0101_a : Cycle de vie d'un projet
+
+L'outil doit permettre de créer un projet, de l'ouvrir et de l'enregistrer dans un fichier YAML unique contenant les documents, les types de documents, les liens, les vérifications, les définitions de rapports et les réglages du projet.
+
+[Source] BU_REQTRACK_0003, BU_REQTRACK_0013
+
+[Justification] T, D
+
+[Exigence] SP_REQTRACK_FR_0102_a : Chemins relatifs
+
+L'outil doit enregistrer les chemins des documents relativement au répertoire du fichier projet lorsqu'ils sont situés sous ce répertoire, et doit résoudre les chemins relatifs par rapport à ce même répertoire au chargement.
+
+[Source] BU_REQTRACK_0014
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0103_a : Déclaration des documents
+
+L'outil doit permettre de déclarer un nombre quelconque de documents, chacun défini par un alias unique, un chemin de fichier, un type de document et une description optionnelle.
+
+[Source] BU_REQTRACK_0001, BU_REQTRACK_0004
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0104_a : Préférences utilisateur
+
+L'outil doit conserver dans un fichier YAML propre à l'utilisateur la liste des projets récents, la géométrie de la fenêtre et le dernier répertoire utilisé.
+
+[Source] BU_REQTRACK_0011, BU_REQTRACK_0013
+
+[Justification] D
+
+[Exigence] SP_REQTRACK_FR_0105_a : Validation du projet
+
+Au chargement et avant chaque analyse, l'outil doit valider le projet (alias uniques, types référencés existants, liens entre alias existants, expressions régulières compilables, groupes nommés requis présents) et doit signaler chaque défaut avec sa position dans le fichier YAML.
+
+[Source] BU_REQTRACK_0003
+
+[Justification] T
+
+### 3.2 Types de documents et règles de capture
+
+[Exigence] SP_REQTRACK_FR_0201_a : Type de document
+
+L'outil doit permettre de définir des types de documents nommés, comportant un rôle (`exigence`, `test` ou `résultat`), des options d'extraction et un ensemble de règles de capture, et de les affecter à un ou plusieurs documents.
+
+[Source] BU_REQTRACK_0003, BU_REQTRACK_0007
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0202_a : Règle de début d'élément
+
+Chaque type de document doit comporter une règle de début d'élément, expression régulière contenant obligatoirement le groupe nommé `id` et optionnellement le groupe nommé `title`.
+
+[Source] BU_REQTRACK_0002
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0203_a : Règle de fin d'élément
+
+Un type de document peut comporter une règle de fin d'élément ; en son absence, un élément se termine au début de l'élément suivant ou à la fin de la zone analysée.
+
+[Source] BU_REQTRACK_0002
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0204_a : Règles de référence
+
+Un type de document doit pouvoir comporter plusieurs règles de référence, chacune nommée et associée à une nature de lien. Une règle capture soit un identifiant unique par le groupe nommé `ref`, soit une liste par le groupe nommé `refs`, découpée en identifiants par une expression régulière d'élément de liste configurable.
+
+[Source] BU_REQTRACK_0002, BU_REQTRACK_0004
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0205_a : Règles d'attribut
+
+Un type de document doit pouvoir comporter plusieurs règles d'attribut nommées, capturant une valeur par le groupe nommé `value`, avec possibilité de valeurs multiples et de découpage par une expression régulière de séparation.
+
+[Source] BU_REQTRACK_0002
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0206_a : Options des expressions régulières
+
+L'outil doit permettre d'associer à chaque règle les options IGNORECASE, MULTILINE, DOTALL, VERBOSE et ASCII du module `re` de Python ; l'option MULTILINE doit être active par défaut.
+
+[Source] BU_REQTRACK_0002
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0207_a : Lignes ignorées
+
+Un type de document doit pouvoir déclarer des expressions régulières de lignes à ignorer (en-têtes, pieds de page, numéros de page), retirées du texte avant la capture.
+
+[Source] BU_REQTRACK_0001, BU_REQTRACK_0002
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0208_a : Zone d'analyse
+
+Un type de document doit pouvoir déclarer une expression régulière de début et une expression régulière de fin de zone d'analyse ; seule la partie du texte comprise entre ces deux bornes est analysée.
+
+[Source] BU_REQTRACK_0002
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0209_a : Validation des règles
+
+L'outil doit vérifier chaque règle à sa saisie et au chargement : compilation de l'expression, présence des groupes nommés requis par la fonction de la règle ; un défaut doit être signalé avec le nom de la règle et la position de l'erreur dans l'expression.
+
+[Source] BU_REQTRACK_0002, BU_REQTRACK_0011
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0210_a : Motif de révision
+
+Un type de document doit pouvoir déclarer une expression régulière de révision, appliquée aux identifiants, contenant les groupes nommés `base` (identifiant sans indice) et `rev` (indice de révision).
+
+[Source] BU_REQTRACK_0017
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0211_a : Bibliothèque de types
+
+L'outil doit permettre d'exporter des types de documents dans un fichier YAML et de les importer dans un autre projet.
+
+[Source] BU_REQTRACK_0003, BU_REQTRACK_0013
+
+[Justification] D
+
+### 3.3 Extraction du texte
+
+[Exigence] SP_REQTRACK_FR_0301_a : Extraction DOCX
+
+L'outil doit extraire le texte des documents DOCX en respectant l'ordre du document, paragraphes et tableaux compris, chaque cellule de tableau étant restituée sur sa propre ligne ; l'extraction des en-têtes et pieds de page doit être optionnelle.
+
+[Source] BU_REQTRACK_0001
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0302_a : Styles Word
+
+Sur option du type de document, l'outil doit préfixer chaque paragraphe DOCX extrait par le nom de son style sous la forme `[[Nom du style]]`, afin de permettre des règles fondées sur les styles.
+
+[Source] BU_REQTRACK_0001, BU_REQTRACK_0002
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0303_a : Extraction PDF
+
+L'outil doit extraire le texte des documents PDF page par page, avec une bibliothèque principale et une bibliothèque de repli.
+
+[Source] BU_REQTRACK_0001
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0304_a : Extraction Markdown et texte
+
+L'outil doit extraire le texte des documents Markdown et texte brut sans transformation, ligne par ligne.
+
+[Source] BU_REQTRACK_0001
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0305_a : Extraction JUnit XML
+
+L'outil doit convertir les rapports JUnit XML en texte normalisé, un bloc par cas de test, comportant le nom de la suite, le nom qualifié du cas, son verdict, sa durée, son message d'échec et ses propriétés, afin de permettre leur capture par des règles d'expressions régulières.
+
+[Source] BU_REQTRACK_0007
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0306_a : Localisation des éléments
+
+L'outil doit associer à chaque élément capturé sa localisation dans le document source : page (PDF), numéro de paragraphe et style (DOCX), numéro de ligne (texte, Markdown, JUnit).
+
+[Source] BU_REQTRACK_0001
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0307_a : Extracteurs extensibles
+
+L'outil doit sélectionner l'extracteur d'un document d'après son extension ou une option du type de document, à partir d'un registre auquel une extension peut ajouter un extracteur sans modifier le cœur de l'outil.
+
+[Source] BU_REQTRACK_0016
+
+[Justification] T, I
+
+[Exigence] SP_REQTRACK_FR_0308_a : Erreurs d'extraction
+
+Un document absent, illisible ou corrompu doit produire une anomalie de sévérité erreur pour ce document sans interrompre l'analyse des autres documents.
+
+[Source] BU_REQTRACK_0001
+
+[Justification] T
+
+### 3.4 Capture des éléments
+
+[Exigence] SP_REQTRACK_FR_0401_a : Découpage en éléments
+
+L'outil doit découper le texte analysé en éléments : chaque correspondance de la règle de début ouvre un élément qui s'étend jusqu'à la première correspondance de la règle de fin, ou à défaut jusqu'au début de l'élément suivant ou jusqu'à la fin de la zone analysée.
+
+[Source] BU_REQTRACK_0002
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0402_a : Portée des règles de référence et d'attribut
+
+Les règles de référence et d'attribut doivent être appliquées à la totalité du bloc de l'élément, ligne de début comprise.
+
+[Source] BU_REQTRACK_0002
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0403_a : Contenu d'un élément
+
+Chaque élément capturé doit comporter : alias du document, identifiant, titre, texte complet du bloc, localisation, références (texte brut, identifiant, règle, nature de lien) et attributs.
+
+[Source] BU_REQTRACK_0001
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0404_a : Identifiants dupliqués
+
+L'outil doit signaler comme anomalie tout identifiant présent plusieurs fois dans un même document.
+
+[Source] BU_REQTRACK_0005
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0405_a : Cache de capture
+
+L'outil doit conserver dans un cache YAML les éléments capturés de chaque document et les réutiliser tant que ni le fichier (taille, date de modification) ni son type de document n'ont changé.
+
+[Source] BU_REQTRACK_0015, BU_REQTRACK_0013
+
+[Justification] T
+
+### 3.5 Traçabilité
+
+[Exigence] SP_REQTRACK_FR_0501_a : Liens entre documents
+
+L'outil doit permettre de déclarer des liens orientés d'un document aval vers un document amont, de nature `couvre` (exigence vers exigence), `vérifie` (test vers exigence) ou `résultat` (résultat vers test).
+
+[Source] BU_REQTRACK_0004, BU_REQTRACK_0007
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0502_a : Traçabilité multi-niveaux
+
+L'outil doit accepter un nombre quelconque de niveaux de documents, chaque document pouvant avoir plusieurs documents amont et plusieurs documents aval.
+
+[Source] BU_REQTRACK_0004
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0503_a : Résolution des références
+
+Chaque référence d'un élément doit être recherchée parmi les identifiants des documents amont de son document pour les liens dont la nature correspond à celle de la règle de référence ; une référence trouvée établit un lien entre les deux éléments.
+
+[Source] BU_REQTRACK_0004
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0504_a : Cycles de documents
+
+L'outil doit détecter et signaler les cycles dans le graphe des liens entre documents.
+
+[Source] BU_REQTRACK_0004
+
+[Justification] T
+
+### 3.6 Analyses
+
+[Exigence] SP_REQTRACK_FR_0601_a : Taux de couverture
+
+Pour chaque lien entre documents et pour chaque document amont, l'outil doit calculer le nombre d'éléments amont, le nombre d'éléments couverts et le taux de couverture en pourcentage.
+
+[Source] BU_REQTRACK_0005
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0602_a : Éléments non couverts
+
+L'outil doit lister les éléments amont qui ne sont référencés par aucun élément aval à travers un lien donné.
+
+[Source] BU_REQTRACK_0005
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0603_a : Références inconnues
+
+L'outil doit signaler toute référence qui ne correspond à aucun identifiant des documents amont concernés.
+
+[Source] BU_REQTRACK_0005
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0604_a : Éléments dérivés
+
+L'outil doit lister les éléments d'un document ayant au moins un document amont qui ne référencent aucun élément amont, en distinguant ceux qui sont déclarés dérivés de ceux qui ne le sont pas.
+
+[Source] BU_REQTRACK_0005, BU_REQTRACK_0019
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0605_a : Références obsolètes
+
+Lorsqu'un motif de révision est défini, une référence dont l'identifiant de base existe en amont avec un indice de révision différent doit être signalée comme obsolète en indiquant l'indice courant.
+
+[Source] BU_REQTRACK_0017
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0606_a : Vérifications déclaratives
+
+L'outil doit permettre de déclarer dans le projet des vérifications paramétrables, chacune avec une sévérité (erreur, avertissement, information) et un périmètre de documents, au moins des types : forme de l'identifiant, attribut obligatoire, forme d'un attribut, valeurs autorisées d'un attribut, référence obligatoire, cohérence d'un attribut aval avec un attribut amont.
+
+[Source] BU_REQTRACK_0005, BU_REQTRACK_0003
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0607_a : Synthèse des anomalies
+
+L'outil doit produire une liste unique des anomalies comportant la sévérité, le code, le document, l'élément, la localisation et un message explicite.
+
+[Source] BU_REQTRACK_0005
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0608_a : Déclaration d'une exigence dérivée
+
+Un type de document doit pouvoir déclarer un marqueur de dérivation (expression régulière appliquée au bloc de l'élément) et le nom de l'attribut portant la justification de dérivation. L'outil doit classer chaque élément d'un document ayant au moins un document amont en : tracé (au moins une référence vers l'amont), dérivé justifié (marqueur présent, justification non vide, aucune référence), dérivé non justifié (marqueur présent, justification absente ou vide), dérivé non déclaré (ni référence ni marqueur), incohérent (marqueur et références présents).
+
+[Source] BU_REQTRACK_0019, BU_REQTRACK_0020
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0609_a : Contrôle de la justification des exigences dérivées
+
+L'outil doit fournir une vérification déclarative produisant une anomalie, de sévérité configurable, pour chaque élément dérivé non déclaré ou dérivé non justifié. La vérification « référence obligatoire » doit pouvoir exempter les éléments dérivés justifiés.
+
+[Source] BU_REQTRACK_0020
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0610_a : Incohérence de dérivation
+
+L'outil doit fournir une vérification déclarative produisant un avertissement pour chaque élément incohérent, c'est-à-dire déclaré dérivé tout en référençant des éléments amont.
+
+[Source] BU_REQTRACK_0019, BU_REQTRACK_0020
+
+[Justification] T
+
+### 3.7 Vérification et validation (cycle en V)
+
+[Exigence] SP_REQTRACK_FR_0701_a : Verdict d'un cas de test
+
+L'outil doit déterminer le verdict de chaque résultat de test à partir d'un attribut désigné dans le type de document de rôle `résultat` et d'une table de correspondance configurable vers les verdicts réussi, échoué, non exécuté et non applicable.
+
+[Source] BU_REQTRACK_0007
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0702_a : Résultats multiples
+
+Lorsqu'un cas de test possède plusieurs résultats, l'outil doit retenir le plus récent d'après un attribut de date désigné, ou à défaut le dernier dans l'ordre des documents déclarés.
+
+[Source] BU_REQTRACK_0007
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0703_a : Statut de vérification d'une exigence
+
+L'outil doit calculer pour chaque exigence un statut de vérification : Échec si un test la vérifiant a échoué, Non exécutée si un test n'a pas de verdict ou n'a pas été exécuté, Vérifiée si au moins un test a réussi et tous les autres sont réussis ou non applicables, Non testée si aucun test ne la vérifie.
+
+[Source] BU_REQTRACK_0007
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0704_a : Propagation des statuts
+
+Sur option du projet, le statut d'une exigence doit tenir compte des statuts des exigences aval qui la couvrent, selon les mêmes règles de priorité.
+
+[Source] BU_REQTRACK_0007
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0705_a : Cohérence méthode et justification
+
+L'outil doit permettre de vérifier que les valeurs d'un attribut d'un cas de test (méthode) appartiennent aux valeurs d'un attribut de l'exigence vérifiée (justification), au moyen d'une vérification déclarative de cohérence.
+
+[Source] BU_REQTRACK_0007
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0706_a : Tests sans résultat
+
+L'outil doit lister les cas de test qui ne possèdent aucun résultat.
+
+[Source] BU_REQTRACK_0007
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0707_a : Conversion JUnit en rapport de test
+
+L'outil doit convertir un rapport JUnit XML en rapport de test Markdown dont le gabarit de ligne est configurable, en identifiant les cas de test à l'aide d'une expression régulière appliquée au nom qualifié et aux propriétés du cas JUnit.
+
+[Source] BU_REQTRACK_0007, BU_REQTRACK_0012
+
+[Justification] T
+
+### 3.8 Impact et évolutions
+
+[Exigence] SP_REQTRACK_FR_0801_a : Impact aval
+
+L'outil doit calculer récursivement l'ensemble des éléments aval d'un élément donné, avec une profondeur maximale optionnelle.
+
+[Source] BU_REQTRACK_0006
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0802_a : Remontée amont
+
+L'outil doit calculer récursivement l'ensemble des éléments amont d'un élément donné, avec une profondeur maximale optionnelle.
+
+[Source] BU_REQTRACK_0006
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0803_a : Instantané
+
+L'outil doit enregistrer un instantané YAML de l'analyse comprenant, pour chaque élément, son titre, une empreinte de son texte, ses attributs et ses références.
+
+[Source] BU_REQTRACK_0017, BU_REQTRACK_0013
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0804_a : Comparaison avec un instantané
+
+L'outil doit comparer l'analyse courante à un instantané et lister les éléments ajoutés, supprimés et modifiés (avec les champs modifiés), ainsi que les éléments aval impactés par les modifications et suppressions.
+
+[Source] BU_REQTRACK_0017, BU_REQTRACK_0006
+
+[Justification] T
+
+### 3.9 Interface graphique
+
+[Exigence] SP_REQTRACK_FR_0901_a : Fenêtre principale
+
+L'interface graphique doit être réalisée avec tkinter et comporter une barre de menus, une barre d'outils, des onglets de travail et une barre d'état indiquant le projet ouvert, la date de la dernière analyse et le nombre d'anomalies.
+
+[Source] BU_REQTRACK_0011
+
+[Justification] D
+
+[Exigence] SP_REQTRACK_FR_0902_a : Édition du projet
+
+L'interface doit permettre d'ajouter, modifier et supprimer documents et liens, et de modifier les réglages du projet.
+
+[Source] BU_REQTRACK_0011, BU_REQTRACK_0003
+
+[Justification] D
+
+[Exigence] SP_REQTRACK_FR_0903_a : Édition des types de documents
+
+L'interface doit permettre d'éditer toutes les règles et options d'un type de document, avec validation immédiate de chaque expression régulière et essai du type sur un document choisi.
+
+[Source] BU_REQTRACK_0011, BU_REQTRACK_0002
+
+[Justification] D
+
+[Exigence] SP_REQTRACK_FR_0904_a : Édition des vérifications
+
+L'interface doit permettre d'ajouter, modifier et supprimer les vérifications déclaratives du projet.
+
+[Source] BU_REQTRACK_0011
+
+[Justification] D
+
+[Exigence] SP_REQTRACK_FR_0905_a : Explorateur d'éléments
+
+L'interface doit présenter les éléments par document, avec un filtre par expression régulière sur l'identifiant, le titre ou le texte, et un panneau de détail affichant texte, attributs, références, localisation et statut de vérification.
+
+[Source] BU_REQTRACK_0011
+
+[Justification] D
+
+[Exigence] SP_REQTRACK_FR_0906_a : Vue de couverture
+
+L'interface doit présenter, par lien, l'arbre des éléments amont et des éléments aval qui les couvrent, avec le taux de couverture et une couleur distinguant éléments couverts et non couverts.
+
+[Source] BU_REQTRACK_0011, BU_REQTRACK_0005
+
+[Justification] D
+
+[Exigence] SP_REQTRACK_FR_0907_a : Matrice de traçabilité
+
+L'interface doit présenter pour un lien choisi la matrice éléments amont × éléments aval, défilante, utilisable avec plusieurs milliers d'éléments.
+
+[Source] BU_REQTRACK_0011
+
+[Justification] D
+
+[Exigence] SP_REQTRACK_FR_0908_a : Vue cycle en V
+
+L'interface doit représenter graphiquement les documents du projet disposés en V (documents d'exigences à gauche par niveau, plans et rapports de test à droite), les liens entre eux, les taux de couverture et les taux de vérification.
+
+[Source] BU_REQTRACK_0011, BU_REQTRACK_0007
+
+[Justification] D
+
+[Exigence] SP_REQTRACK_FR_0909_a : Vue des anomalies
+
+L'interface doit présenter les anomalies dans une liste triable et filtrable par sévérité et par document, avec navigation vers l'élément concerné.
+
+[Source] BU_REQTRACK_0011, BU_REQTRACK_0005
+
+[Justification] D
+
+[Exigence] SP_REQTRACK_FR_0910_a : Vue impact et comparaison
+
+L'interface doit présenter l'arbre amont et l'arbre aval d'un élément sélectionné, et le résultat de la comparaison avec un instantané choisi.
+
+[Source] BU_REQTRACK_0011, BU_REQTRACK_0006
+
+[Justification] D
+
+[Exigence] SP_REQTRACK_FR_0911_a : Testeur d'expressions régulières
+
+L'interface doit offrir un testeur d'expressions régulières appliqué à un texte saisi ou extrait d'un document, surlignant les correspondances et chaque groupe nommé, et listant les correspondances avec la valeur de leurs groupes.
+
+[Source] BU_REQTRACK_0011, BU_REQTRACK_0002
+
+[Justification] D, T
+
+[Exigence] SP_REQTRACK_FR_0912_a : Ouverture du document source
+
+L'interface doit permettre d'ouvrir le document source d'un élément avec l'application associée du système.
+
+[Source] BU_REQTRACK_0011
+
+[Justification] D
+
+[Exigence] SP_REQTRACK_FR_0913_a : Analyse non bloquante
+
+L'analyse doit s'exécuter en tâche de fond sans bloquer l'interface, avec indication de progression et possibilité d'annulation.
+
+[Source] BU_REQTRACK_0011, BU_REQTRACK_0015
+
+[Justification] D
+
+[Exigence] SP_REQTRACK_FR_0914_a : Exigences dérivées dans l'interface
+
+L'explorateur d'éléments doit afficher la dérivation de chaque élément et permettre de filtrer par dérivation ; le panneau de détail doit afficher la justification de dérivation ; les vues de couverture et du cycle en V doivent distinguer par une couleur dédiée les éléments dérivés et indiquer, par document, le nombre d'éléments dérivés justifiés et non justifiés.
+
+[Source] BU_REQTRACK_0011, BU_REQTRACK_0019, BU_REQTRACK_0020
+
+[Justification] D
+
+### 3.10 Rapports
+
+[Exigence] SP_REQTRACK_FR_1001_a : Rapports types
+
+L'outil doit fournir au minimum les rapports types suivants : synthèse de couverture, matrice de traçabilité, éléments non couverts, anomalies, liste des éléments, matrice de vérification, synthèse V&V par niveau, tests en échec ou non exécutés, impact d'un élément, comparaison avec un instantané.
+
+[Source] BU_REQTRACK_0008
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_1002_a : Assistant de rapport personnalisé
+
+L'interface doit offrir un assistant permettant de composer un rapport en choisissant ses sections et leur ordre, les documents et liens concernés, les colonnes, les filtres (expression régulière sur identifiant, titre, texte ou attribut ; statut de couverture ; statut de vérification), l'ordre de tri et le format de sortie.
+
+[Source] BU_REQTRACK_0009
+
+[Justification] D, T
+
+[Exigence] SP_REQTRACK_FR_1003_a : Définitions de rapport en YAML
+
+Les définitions de rapports personnalisés doivent être enregistrées en YAML dans le projet ou dans un fichier séparé, et réutilisables dans l'interface comme en ligne de commande.
+
+[Source] BU_REQTRACK_0009, BU_REQTRACK_0013
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_1004_a : Format HTML
+
+L'outil doit produire les rapports au format HTML autonome (feuille de style intégrée, sans ressource externe), avec sommaire et code couleur des statuts.
+
+[Source] BU_REQTRACK_0010
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_1005_a : Format DOCX
+
+L'outil doit produire les rapports au format DOCX, avec titres hiérarchisés et tableaux mis en forme.
+
+[Source] BU_REQTRACK_0010
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_1006_a : Format XLSX
+
+L'outil doit produire les rapports au format XLSX, avec une feuille par section, des filtres automatiques, la ligne d'en-tête figée et un code couleur des statuts.
+
+[Source] BU_REQTRACK_0010
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_1007_a : En-tête de rapport
+
+Chaque rapport doit comporter un titre, un auteur, la date de génération, le nom et la version du projet et, en option, un logo.
+
+[Source] BU_REQTRACK_0008, BU_REQTRACK_0009
+
+[Justification] I, T
+
+[Exigence] SP_REQTRACK_FR_1008_a : Rapport des exigences dérivées
+
+L'outil doit fournir un rapport type « Exigences dérivées » listant, par document, les éléments dérivés avec leur identifiant, leur titre, leur dérivation, leur justification et leur localisation, précédé d'un tableau donnant par document le nombre d'éléments tracés, dérivés justifiés, dérivés non justifiés, dérivés non déclarés et incohérents. Ces nombres doivent également figurer dans le rapport type de synthèse de couverture.
+
+[Source] BU_REQTRACK_0008, BU_REQTRACK_0019, BU_REQTRACK_0020
+
+[Justification] T
+
+### 3.11 Ligne de commande
+
+[Exigence] SP_REQTRACK_FR_1101_a : Analyse en ligne de commande
+
+L'outil doit fournir une commande d'analyse d'un projet affichant une synthèse et retournant un code de sortie non nul lorsque des anomalies d'une sévérité supérieure ou égale à un seuil choisi sont présentes.
+
+[Source] BU_REQTRACK_0012
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_1102_a : Rapports en ligne de commande
+
+L'outil doit fournir une commande de génération d'un rapport type ou personnalisé, dans un format et vers un fichier choisis.
+
+[Source] BU_REQTRACK_0012
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_1103_a : Initialisation d'un projet
+
+L'outil doit fournir une commande créant un projet YAML modèle, commenté, contenant des exemples de types de documents, de liens et de vérifications.
+
+[Source] BU_REQTRACK_0012, BU_REQTRACK_0003
+
+[Justification] T
+
+## 4. Exigences non fonctionnelles
+
+[Exigence] SP_REQTRACK_NFR_0010_a : Environnement d'exécution
+
+L'outil doit fonctionner avec Python 3.10 ou supérieur et ne dépendre, en plus de la bibliothèque standard, que de python-docx, pdfplumber, pypdf, openpyxl et PyYAML.
+
+[Source] BU_REQTRACK_0014
+
+[Justification] I
+
+[Exigence] SP_REQTRACK_NFR_0020_a : Portabilité
+
+L'outil doit fonctionner sous Windows, Linux et macOS ; tout traitement dépendant du système doit être isolé dans un module dédié.
+
+[Source] BU_REQTRACK_0014
+
+[Justification] I, A
+
+[Exigence] SP_REQTRACK_NFR_0030_a : Performances d'analyse
+
+L'analyse d'un projet de 5 000 éléments répartis dans des documents totalisant 1 000 pages doit s'exécuter en moins de 30 secondes sur un poste de travail standard ; une nouvelle analyse sans modification des documents doit s'exécuter en moins de 3 secondes.
+
+[Source] BU_REQTRACK_0015
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_NFR_0040_a : Réactivité de l'interface
+
+Aucun traitement de plus de 200 ms ne doit être exécuté dans le fil d'exécution de l'interface graphique.
+
+[Source] BU_REQTRACK_0011, BU_REQTRACK_0015
+
+[Justification] D, A
+
+[Exigence] SP_REQTRACK_NFR_0050_a : Indépendance du cœur
+
+Le cœur de l'outil (modèle, extraction, capture, analyse, rapports) ne doit pas dépendre de tkinter et doit être utilisable comme bibliothèque Python.
+
+[Source] BU_REQTRACK_0012, BU_REQTRACK_0016
+
+[Justification] I
+
+[Exigence] SP_REQTRACK_NFR_0060_a : Points d'extension
+
+Les extracteurs, les formats de rapport, les sections de rapport et les vérifications doivent être enregistrés dans des registres permettant l'ajout d'extensions sans modification du code existant.
+
+[Source] BU_REQTRACK_0016
+
+[Justification] I, T
+
+[Exigence] SP_REQTRACK_NFR_0070_a : Fichiers YAML
+
+Tous les fichiers de configuration et de métadonnées doivent être au format YAML, lus exclusivement par chargement sûr, porter un numéro de version de schéma et rester lisibles par les versions ultérieures de l'outil.
+
+[Source] BU_REQTRACK_0013
+
+[Justification] I, T
+
+[Exigence] SP_REQTRACK_NFR_0080_a : Robustesse
+
+Une erreur dans une règle, un document ou une vérification doit être isolée, signalée par un message explicite et ne pas interrompre le reste de l'analyse.
+
+[Source] BU_REQTRACK_0001, BU_REQTRACK_0005
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_NFR_0090_a : Encodage
+
+L'outil doit traiter correctement les textes Unicode, notamment les caractères accentués, dans les documents, les expressions régulières, les fichiers YAML et les rapports.
+
+[Source] BU_REQTRACK_0001
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_NFR_0100_a : Tests automatisés
+
+Le code doit être accompagné de tests automatisés pytest dont les noms portent l'identifiant du cas de test vérifié ; le taux de couverture de code du cœur doit être d'au moins 80 %.
+
+[Source] BU_REQTRACK_0018
+
+[Justification] I, T
+
+[Exigence] SP_REQTRACK_NFR_0110_a : Langue
+
+L'interface et les rapports doivent être en français ; les libellés doivent être centralisés dans un module unique.
+
+[Source] BU_REQTRACK_0011
+
+[Justification] I
+
+[Exigence] SP_REQTRACK_NFR_0120_a : Documentation utilisateur
+
+L'outil doit être livré avec une documentation utilisateur décrivant l'installation, la configuration d'un projet, la syntaxe des règles avec exemples, l'interface graphique et la ligne de commande.
+
+[Source] BU_REQTRACK_0018
+
+[Justification] I
+
+[Exigence] SP_REQTRACK_NFR_0130_a : Intégrité des documents sources
+
+Les documents déclarés dans le projet sont la seule référence des éléments capturés. L'outil ne doit jamais ouvrir un document déclaré autrement qu'en lecture, ni le modifier, le renommer, le déplacer ou le supprimer. Les données produites par l'outil (projet, cache, instantanés, rapports, conversions, journaux) doivent être écrites dans des fichiers distincts ; toute écriture dont la destination est un document déclaré doit être refusée avec un message explicite. Une conversion (JUnit vers Markdown) ne doit pas écraser un fichier existant sans demande explicite de l'utilisateur.
+
+[Source] BU_REQTRACK_0021
+
+[Justification] T, I

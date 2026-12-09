@@ -1,0 +1,114 @@
+"""Onglet Couverture (SDD_REQTRACK_FR_0480_a).
+
+Lien (avec taux) → élément amont (vert couvert / rouge non couvert) → éléments aval qui le
+couvrent ; les éléments aval dérivés sont listés en violet sous un nœud « Dérivés » du lien.
+"""
+from __future__ import annotations
+
+import tkinter as tk
+from tkinter import ttk
+
+from ..core.model import Element
+from ..i18n import tr
+from .base import Tab
+from .widgets import PAD, ScrolledTree
+
+COLORS = {"covered": "#2e7d32", "uncovered": "#c62828", "derived": "#7b1fa2"}
+
+
+def coverage_rows(result, label: str, only_uncovered: bool = False) -> list[tuple[Element, list[Element]]]:
+    """(élément amont, éléments aval couvrants) d'un lien, dans l'ordre du document amont."""
+    link = result.coverage[label].link
+    rows = []
+    for up in result.graph.elements(link.upstream):
+        downs = [e.down for e in result.graph.down_edges.get(up.key, [])
+                 if e.down.doc == link.downstream and e.kind == link.kind]
+        if not (only_uncovered and downs):
+            rows.append((up, downs))
+    return rows
+
+
+def link_label(cov) -> str:
+    return f"{cov.link.label} ({cov.link.kind}) — {cov.percent:.1f} % ({cov.covered}/{cov.total})"
+
+
+class CoverageTab(Tab):
+    key = "coverage"
+    title_key = "gui.tab.coverage"
+
+    def __init__(self, master, app) -> None:
+        super().__init__(master, app)
+        bar = ttk.Frame(self)
+        bar.pack(fill="x", pady=(0, PAD))
+        self.only_uncovered = tk.BooleanVar(self, False)
+        ttk.Checkbutton(bar, text=tr("gui.coverage.only_uncovered"), variable=self.only_uncovered,
+                        command=lambda: self.refresh(self.result)).pack(side="left")
+        legend = ttk.Frame(bar)
+        legend.pack(side="right")
+        for tag in ("covered", "uncovered", "derived"):
+            tk.Label(legend, text="■ " + tr(f"gui.coverage.{tag}"), fg=COLORS[tag]).pack(side="left", padx=PAD)
+        self.view = ScrolledTree(self, [("title", tr("report.col.title"), 420), ("status", tr("report.col.status"), 160)],
+                                 show="tree headings", height=25)
+        self.view.tree.heading("#0", text=tr("gui.coverage.tree"))
+        self.view.tree.column("#0", width=420)
+        self.view.pack(fill="both", expand=True)
+        for tag, color in COLORS.items():
+            self.view.tree.tag_configure(tag, foreground=color)
+        self.view.tree.tag_configure("link", font="TkHeadingFont")
+        self.view.tree.bind("<<TreeviewOpen>>", self._on_open)
+        self.view.tree.bind("<Double-1>", self._on_double)
+        self.link_iid: dict[str, str] = {}
+        self.key_of: dict[str, tuple] = {}
+        self.populated: set[str] = set()
+
+    def refresh(self, result) -> None:
+        super().refresh(result)
+        self.view.clear()
+        self.link_iid, self.key_of, self.populated = {}, {}, set()
+        if result is None:
+            return
+        for label, cov in result.coverage.items():
+            iid = self.view.tree.insert("", "end", text=link_label(cov), tags=("link",))
+            self.link_iid[label] = iid
+            self.view.tree.insert(iid, "end", text="…")
+
+    def _on_open(self, _event=None) -> None:
+        iid = self.view.tree.focus()
+        label = next((l for l, i in self.link_iid.items() if i == iid), None)
+        if label is not None:
+            self.populate(label)
+
+    def populate(self, label: str) -> None:
+        if label in self.populated:
+            return
+        tree = self.view.tree
+        parent = self.link_iid[label]
+        tree.delete(*tree.get_children(parent))
+        for up, downs in coverage_rows(self.result, label, self.only_uncovered.get()):
+            tag = "covered" if downs else "uncovered"
+            iid = tree.insert(parent, "end", text=up.id, values=(up.title, tr(f"gui.coverage.{tag}")), tags=(tag,))
+            self.key_of[iid] = up.key
+            for down in downs:
+                child = tree.insert(iid, "end", text=f"{down.doc}:{down.id}", values=(down.title, ""))
+                self.key_of[child] = down.key
+        link = self.result.coverage[label].link
+        derived = self.result.graph.derived(link.downstream)
+        if derived:
+            node = tree.insert(parent, "end", text=tr("gui.coverage.derived_node", count=len(derived),
+                                                      doc=link.downstream), tags=("derived",))
+            for e in derived:
+                iid = tree.insert(node, "end", text=f"{e.doc}:{e.id}", values=(e.title, e.derivation.value),
+                                  tags=("derived",))
+                self.key_of[iid] = e.key
+        self.populated.add(label)
+
+    def children_of(self, label: str) -> list[tuple[str, tuple]]:
+        """(texte, étiquettes) des nœuds sous un lien (remplit le nœud si nécessaire)."""
+        self.populate(label)
+        tree = self.view.tree
+        return [(tree.item(i, "text"), tuple(tree.item(i, "tags"))) for i in tree.get_children(self.link_iid[label])]
+
+    def _on_double(self, event) -> None:
+        iid = self.view.tree.identify_row(event.y)
+        if iid in self.key_of:
+            self.app.select_element(self.key_of[iid])

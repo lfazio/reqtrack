@@ -1,0 +1,523 @@
+"""Fenêtre principale (SDD_REQTRACK_FR_0430_a).
+
+Menus, barre d'outils, carnet d'onglets, barre d'état ; l'analyse s'exécute dans un
+``AnalysisWorker`` dont la file est vidée toutes les 100 ms par ``_poll``. Le projet (YAML)
+est le seul fichier modifié par les éditeurs ; les documents ne sont jamais écrits.
+"""
+from __future__ import annotations
+
+import sys
+import tkinter as tk
+from pathlib import Path
+from tkinter import ttk
+from typing import Callable
+
+from .. import __version__, guard, system
+from ..core.analysis import analyse
+from ..core.model import Project
+from ..core.project_io import (export_doc_types, import_doc_types, load_preferences, load_project,
+                               merge_doc_types, save_preferences, save_project)
+from ..errors import AnalysisCancelled, ReqtrackError
+from ..i18n import tr
+from ..log import LOG_FILE, logger, setup_logging
+from .checks_tab import ChecksTab
+from .coverage_tab import CoverageTab
+from .elements_tab import ElementsTab
+from .impact_tab import ImpactTab
+from .issues_tab import IssuesTab
+from .matrix_tab import MatrixTab
+from .project_tab import ProjectTab
+from .regex_tab import RegexTab
+from .reports_tab import ReportsTab
+from .vcycle_tab import VCycleTab
+from .widgets import PAD, Dialogs, FormDialog
+from .worker import AnalysisWorker, TaskWorker
+
+TAB_CLASSES = (ProjectTab, ChecksTab, ElementsTab, CoverageTab, MatrixTab, VCycleTab, IssuesTab, ImpactTab,
+               RegexTab, ReportsTab)
+PROJECT_TYPES = (("REQTRACK", "*.rqtk.yaml *.yaml *.yml"), ("*", "*"))
+YAML_TYPES = (("YAML", "*.yaml *.yml"), ("*", "*"))
+
+
+class App(tk.Tk):
+    POLL_MS = 100
+
+    def __init__(self, project_path: str | Path | None = None, prefs_dir: Path | None = None,
+                 analyse_func: Callable = analyse, dialogs: Dialogs | None = None,
+                 auto_analyse: bool = True) -> None:
+        super().__init__(className="Reqtrack")
+        self.prefs_dir = prefs_dir
+        self.prefs = load_preferences(prefs_dir)
+        self.dialogs = dialogs or Dialogs()
+        self.analyse_func = analyse_func
+        self.auto_analyse = auto_analyse
+        self.project = Project(base_dir=Path.cwd())
+        self.project_path: Path | None = None
+        self.result = None
+        self.modified = False
+        self.worker: AnalysisWorker | None = None
+        self.tasks: list[tuple[TaskWorker, Callable | None, Callable | None]] = []
+        self.no_cache = tk.BooleanVar(self, False)
+        self.status_var = tk.StringVar(self, tr("gui.status.ready"))
+        self.summary_var = tk.StringVar(self, "")
+        self.progress_var = tk.DoubleVar(self, 0.0)
+        self._stale: set[str] = set()
+        self.option_add("*tearOff", False)
+        self._build_menus()
+        self._build_toolbar()
+        self._build_notebook()
+        self._build_statusbar()
+        self.geometry(self.prefs.geometry or "1280x800")
+        self.minsize(900, 600)
+        self.protocol("WM_DELETE_WINDOW", self.quit_app)
+        for seq, func in (("<F5>", self.run_analysis), ("<Control-o>", self.open_project),
+                          ("<Control-s>", self.save_project), ("<Control-n>", self.new_project)):
+            self.bind_all(seq, lambda _e, f=func: f())
+        self._update_title()
+        self.set_project(self.project)
+        self._poll_job = self.after(self.POLL_MS, self._poll)
+        if project_path:
+            self.open_project(project_path)
+
+    # ================================================================== construction
+    def _build_menus(self) -> None:
+        bar = tk.Menu(self)
+        self.menus: dict[str, tk.Menu] = {}
+
+        def menu(key: str) -> tk.Menu:
+            m = tk.Menu(bar)
+            bar.add_cascade(label=tr(f"gui.menu.{key}"), menu=m)
+            self.menus[key] = m
+            return m
+
+        m = menu("file")
+        m.add_command(label=tr("gui.cmd.new"), accelerator="Ctrl+N", command=self.new_project)
+        m.add_command(label=tr("gui.cmd.open"), accelerator="Ctrl+O", command=self.open_project)
+        self.recent_menu = tk.Menu(m)
+        m.add_cascade(label=tr("gui.cmd.recent"), menu=self.recent_menu)
+        m.add_separator()
+        m.add_command(label=tr("gui.cmd.save"), accelerator="Ctrl+S", command=self.save_project)
+        m.add_command(label=tr("gui.cmd.save_as"), command=self.save_project_as)
+        m.add_separator()
+        m.add_command(label=tr("gui.cmd.quit"), command=self.quit_app)
+        self._update_recent_menu()
+
+        m = menu("analysis")
+        m.add_command(label=tr("gui.cmd.run"), accelerator="F5", command=self.run_analysis)
+        m.add_command(label=tr("gui.cmd.cancel"), command=self.cancel_analysis)
+        m.add_checkbutton(label=tr("gui.cmd.no_cache"), variable=self.no_cache)
+
+        m = menu("reports")
+        m.add_command(label=tr("gui.cmd.reports_tab"), command=lambda: self.select_tab("reports"))
+        m.add_command(label=tr("gui.cmd.wizard"), command=lambda: self.tab("reports").new_report())
+        presets = tk.Menu(m)
+        m.add_cascade(label=tr("gui.cmd.presets"), menu=presets)
+        from ..reports import PRESETS
+        from ..reports.builders import report_title
+        for name, spec in PRESETS.items():
+            presets.add_command(label=report_title(spec),
+                                command=lambda n=name: self.tab("reports").generate(n))
+
+        m = menu("tools")
+        m.add_command(label=tr("gui.cmd.snapshot"), command=self.take_snapshot)
+        m.add_command(label=tr("gui.cmd.compare"), command=self.compare_snapshot)
+        m.add_separator()
+        m.add_command(label=tr("gui.cmd.import_types"), command=self.import_types)
+        m.add_command(label=tr("gui.cmd.export_types"), command=self.export_types)
+        m.add_separator()
+        m.add_command(label=tr("gui.cmd.junit"), command=self.junit_dialog)
+
+        m = menu("help")
+        m.add_command(label=tr("gui.cmd.about"), command=self.about)
+        m.add_command(label=tr("gui.cmd.log"), command=self.open_log)
+        self.configure(menu=bar)
+        self.menubar = bar
+
+    def _build_toolbar(self) -> None:
+        bar = ttk.Frame(self, padding=(PAD, PAD, PAD, 0))
+        bar.pack(side="top", fill="x")
+        for key, func in (("new", self.new_project), ("open", self.open_project), ("save", self.save_project)):
+            ttk.Button(bar, text=tr(f"gui.cmd.{key}"), command=func).pack(side="left")
+        ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=6)
+        self.run_button = ttk.Button(bar, text=tr("gui.cmd.run") + " (F5)", command=self.run_analysis)
+        self.run_button.pack(side="left")
+        self.cancel_button = ttk.Button(bar, text=tr("gui.cmd.cancel"), command=self.cancel_analysis,
+                                        state="disabled")
+        self.cancel_button.pack(side="left", padx=PAD)
+        ttk.Checkbutton(bar, text=tr("gui.cmd.no_cache"), variable=self.no_cache).pack(side="left")
+        ttk.Label(bar, text=tr("gui.readonly_notice"), foreground="#555").pack(side="right")
+
+    def _build_notebook(self) -> None:
+        self.notebook = ttk.Notebook(self)
+        self.notebook.pack(fill="both", expand=True, padx=PAD, pady=PAD)
+        self.tabs: dict[str, object] = {}
+        for cls in TAB_CLASSES:
+            tab = cls(self.notebook, self)
+            self.notebook.add(tab, text=tr(cls.title_key))
+            self.tabs[cls.key] = tab
+        self.notebook.bind("<<NotebookTabChanged>>", self._on_tab_changed)
+
+    def _build_statusbar(self) -> None:
+        bar = ttk.Frame(self, padding=(PAD, 0, PAD, PAD))
+        bar.pack(side="bottom", fill="x", before=self.notebook)
+        ttk.Label(bar, textvariable=self.status_var, anchor="w").pack(side="left", fill="x", expand=True)
+        ttk.Label(bar, textvariable=self.summary_var, anchor="e").pack(side="left", padx=PAD)
+        self.progress = ttk.Progressbar(bar, variable=self.progress_var, maximum=100, length=200)
+        self.progress.pack(side="right")
+
+    # ================================================================== onglets
+    def tab(self, key: str):
+        return self.tabs[key]
+
+    def current_tab(self) -> str:
+        widget = self.nametowidget(self.notebook.select())
+        return next(k for k, t in self.tabs.items() if t is widget)
+
+    def select_tab(self, key: str) -> None:
+        self.notebook.select(self.tabs[key])
+        self._refresh_if_stale(key)
+
+    def _on_tab_changed(self, _event=None) -> None:
+        self._refresh_if_stale(self.current_tab())
+
+    def _refresh_if_stale(self, key: str) -> None:
+        if key in self._stale:
+            self._stale.discard(key)
+            self.tabs[key].refresh(self.result)
+
+    def refresh_views(self) -> None:
+        """Marque tous les onglets « à rafraîchir » et rafraîchit le seul onglet visible."""
+        self._stale = set(self.tabs)
+        self._refresh_if_stale(self.current_tab())
+
+    # ================================================================== navigation
+    def select_element(self, key: tuple[str, str]) -> None:
+        self.select_tab("elements")
+        self.tab("elements").select(key)
+
+    def show_document(self, alias: str) -> None:
+        self.select_tab("elements")
+        self.tab("elements").select_document(alias)
+
+    def show_impact(self, key: tuple[str, str]) -> None:
+        self.select_tab("impact")
+        self.tab("impact").show(key)
+
+    # ================================================================== projet
+    def set_project(self, project: Project) -> None:
+        self.project = project
+        for tab in self.tabs.values():
+            tab.set_project(project)
+        self.refresh_views()
+        self._update_title()
+
+    def mark_modified(self, modified: bool = True) -> None:
+        self.modified = modified
+        self._update_title()
+
+    def _update_title(self) -> None:
+        name = self.project_path.name if self.project_path else tr("gui.untitled")
+        self.title(f"{'*' if self.modified else ''}{name} — REQTRACK {__version__}")
+
+    def confirm_discard(self) -> bool:
+        """Vrai si le projet courant peut être abandonné (enregistré ou modifications ignorées)."""
+        if not self.modified:
+            return True
+        answer = self.dialogs.ask_yes_no_cancel(self, tr("gui.confirm.title"), tr("gui.confirm.save"))
+        if answer is None:
+            return False
+        return self.save_project() if answer else True
+
+    def new_project(self) -> None:
+        if not self.confirm_discard():
+            return
+        self.project_path = None
+        self.result = None
+        self.modified = False
+        self.set_project(Project(base_dir=Path(self.prefs.last_dir or Path.cwd())))
+        self.summary_var.set("")
+        self.set_status(tr("gui.status.new"))
+
+    def open_project(self, path: str | Path | None = None) -> bool:
+        if not self.confirm_discard():
+            return False
+        if path is None:
+            path = self.dialogs.ask_open_file(self, tr("gui.cmd.open"), PROJECT_TYPES, self.prefs.last_dir)
+            if not path:
+                return False
+        path = Path(path)
+        try:
+            project = load_project(path)
+        except (ReqtrackError, OSError) as exc:
+            self.error(tr("gui.error.open", path=path, error=exc))
+            return False
+        self.project_path = path.resolve()
+        self.result = None
+        self.modified = False
+        self.summary_var.set("")
+        self.set_project(project)
+        self.prefs.add_recent(path)
+        self.prefs.last_dir = str(self.project_path.parent)
+        self._save_prefs()
+        self._update_recent_menu()
+        self.set_status(tr("gui.status.opened", path=path))
+        if self.auto_analyse:
+            self.run_analysis()
+        return True
+
+    def save_project(self) -> bool:
+        if self.project_path is None:
+            return self.save_project_as()
+        return self._save_to(self.project_path)
+
+    def save_project_as(self, path: str | Path | None = None) -> bool:
+        if path is None:
+            path = self.dialogs.ask_save_file(self, tr("gui.cmd.save_as"), PROJECT_TYPES, self.prefs.last_dir,
+                                              "projet.rqtk.yaml", ".yaml")
+            if not path:
+                return False
+        return self._save_to(Path(path))
+
+    def _save_to(self, path: Path) -> bool:
+        try:
+            save_project(self.project, path)
+        except (ReqtrackError, OSError) as exc:
+            self.error(tr("gui.error.save", path=path, error=exc))
+            return False
+        self.project_path = path.resolve()
+        self.mark_modified(False)
+        self.prefs.add_recent(path)
+        self._save_prefs()
+        self._update_recent_menu()
+        self.set_status(tr("gui.status.saved", path=path))
+        self.tab("project").set_project(self.project)       # chemins des documents recalculés
+        return True
+
+    def _update_recent_menu(self) -> None:
+        self.recent_menu.delete(0, "end")
+        for item in self.prefs.recent_projects:
+            self.recent_menu.add_command(label=item, command=lambda p=item: self.open_project(p))
+        if not self.prefs.recent_projects:
+            self.recent_menu.add_command(label=tr("gui.recent.none"), state="disabled")
+
+    def _save_prefs(self) -> None:
+        try:
+            save_preferences(self.prefs, self.prefs_dir)
+        except (ReqtrackError, OSError) as exc:
+            logger.warning("préférences non enregistrées : %s", exc)
+
+    def quit_app(self) -> None:
+        if not self.confirm_discard():
+            return
+        self.prefs.geometry = self.geometry()
+        self._save_prefs()
+        if self.worker is not None:
+            self.worker.cancel()
+        try:
+            self.after_cancel(self._poll_job)
+        except tk.TclError:
+            pass
+        self.destroy()
+
+    # ================================================================== analyse
+    @property
+    def analysing(self) -> bool:
+        return self.worker is not None and not self.worker.finished
+
+    def run_analysis(self) -> bool:
+        if self.analysing:
+            return False
+        self.worker = AnalysisWorker(self.project, not self.no_cache.get(), self.analyse_func).start()
+        self.progress_var.set(0)
+        self.run_button.configure(state="disabled")
+        self.cancel_button.configure(state="normal")
+        self.set_status(tr("gui.status.analysing"))
+        return True
+
+    def cancel_analysis(self) -> None:
+        if self.analysing:
+            self.worker.cancel()
+            self.set_status(tr("gui.status.cancelling"))
+
+    def _poll(self) -> None:
+        try:
+            self.process_messages()
+        finally:
+            self._poll_job = self.after(self.POLL_MS, self._poll)
+
+    def process_messages(self) -> None:
+        """Vide les files de l'analyse et des tâches (appelé par ``_poll``)."""
+        if self.worker is not None and not self.worker.finished:
+            for message in self.worker.poll():
+                if message[0] == "progress":
+                    self.progress_var.set(message[1])
+                    self.status_var.set(message[2])
+                elif message[0] == "done":
+                    self._analysis_finished()
+                    self.on_result(message[1])
+                else:
+                    self._analysis_finished()
+                    self.on_analysis_error(message[1])
+        for entry in list(self.tasks):
+            worker, on_done, on_error = entry
+            for message in worker.poll():
+                if message[0] == "done":
+                    self.tasks.remove(entry)
+                    if on_done:
+                        on_done(message[1])
+                elif message[0] == "error":
+                    self.tasks.remove(entry)
+                    if on_error:
+                        on_error(message[1])
+                    else:
+                        self.error(str(message[1]))
+
+    def _analysis_finished(self) -> None:
+        self.run_button.configure(state="normal")
+        self.cancel_button.configure(state="disabled")
+
+    def on_result(self, result) -> None:
+        self.result = result
+        self.progress_var.set(100)
+        n = sum(len(result.graph.elements(a)) for a in result.graph.doc_order)
+        self.summary_var.set(tr("gui.summary", elements=n, error=result.count("error"),
+                                warning=result.count("warning"), info=result.count("info")))
+        self.set_status(tr("gui.status.done", duration=result.duration))
+        self.refresh_views()
+
+    def on_analysis_error(self, exc: Exception) -> None:
+        self.progress_var.set(0)
+        if isinstance(exc, AnalysisCancelled):
+            self.set_status(tr("gui.status.cancelled"))
+            return
+        self.set_status(tr("gui.status.failed"))
+        self.error(tr("gui.error.analysis", error=exc))
+
+    def run_task(self, func: Callable, *args, on_done: Callable | None = None,
+                 on_error: Callable | None = None, **kwargs) -> TaskWorker:
+        worker = TaskWorker(func, *args, **kwargs).start()
+        self.tasks.append((worker, on_done, on_error))
+        return worker
+
+    def require_result(self) -> bool:
+        if self.result is None:
+            self.dialogs.show_info(self, "REQTRACK", tr("gui.need_analysis"))
+            return False
+        return True
+
+    # ================================================================== outils
+    def take_snapshot(self, path: str | Path | None = None) -> Path | None:
+        if not self.require_result():
+            return None
+        from ..core.impact import save_snapshot
+        if path is None:
+            path = self.dialogs.ask_save_file(self, tr("gui.cmd.snapshot"), YAML_TYPES, self.prefs.last_dir,
+                                              "instantane.yaml", ".yaml")
+            if not path:
+                return None
+        try:
+            guard.protect_project(self.result.project)
+            produced = save_snapshot(self.result, path)
+        except (ReqtrackError, OSError) as exc:
+            self.error(str(exc))
+            return None
+        self.set_status(tr("gui.status.snapshot", path=produced))
+        return produced
+
+    def compare_snapshot(self, path: str | Path | None = None) -> None:
+        if not self.require_result():
+            return
+        if path is None:
+            path = self.dialogs.ask_open_file(self, tr("gui.cmd.compare"), YAML_TYPES, self.prefs.last_dir)
+            if not path:
+                return
+        self.select_tab("impact")
+        self.tab("impact").compare(path)
+
+    def import_types(self, path: str | Path | None = None) -> dict | None:
+        if path is None:
+            path = self.dialogs.ask_open_file(self, tr("gui.cmd.import_types"), YAML_TYPES, self.prefs.last_dir)
+            if not path:
+                return None
+        try:
+            names = merge_doc_types(self.project, import_doc_types(path))
+        except (ReqtrackError, OSError) as exc:
+            self.error(str(exc))
+            return None
+        self.mark_modified()
+        self.tab("project").set_project(self.project)
+        renamed = {k: v for k, v in names.items() if k != v}
+        self.set_status(tr("gui.status.imported", count=len(names), renamed=len(renamed)))
+        return names
+
+    def export_types(self, path: str | Path | None = None) -> Path | None:
+        if path is None:
+            path = self.dialogs.ask_save_file(self, tr("gui.cmd.export_types"), YAML_TYPES, self.prefs.last_dir,
+                                              "types.yaml", ".yaml")
+            if not path:
+                return None
+        try:
+            guard.protect_project(self.project)
+            produced = export_doc_types(self.project.doc_types, path)
+        except (ReqtrackError, OSError) as exc:
+            self.error(str(exc))
+            return None
+        self.set_status(tr("gui.status.exported", path=produced))
+        return produced
+
+    def junit_dialog(self, modal: bool = True) -> FormDialog:
+        """Conversion JUnit → Markdown ; les documents du projet restent protégés."""
+        fields = (("xml", tr("gui.junit.xml"), "file"), ("output", tr("gui.junit.output"), "savefile"),
+                  ("id_pattern", tr("gui.junit.id_pattern"), "regex"), ("title", tr("gui.junit.title"), "entry"),
+                  ("version", tr("gui.junit.version"), "entry"), ("date", tr("gui.junit.date"), "entry"),
+                  ("force", tr("gui.junit.force"), "check"))
+
+        def check(values: dict) -> None:
+            if not values["xml"] or not values["output"]:
+                raise ValueError(tr("gui.junit.missing"))
+
+        dialog = FormDialog(self, tr("gui.cmd.junit"), fields, {"id_pattern": r"T[UIVA]_\w+_\d{4}_[a-z]"},
+                            self.dialogs, check, modal=modal)
+        dialog.bind("<Destroy>", lambda e: self._junit_run(dialog) if e.widget is dialog else None, add="+")
+        if modal:
+            dialog.show()
+        return dialog
+
+    def _junit_run(self, dialog: FormDialog) -> None:
+        values = dialog.result
+        if not values:
+            return
+        from ..core.junit import junit_to_markdown
+        guard.protect_project(self.project)
+        self.run_task(junit_to_markdown, values["xml"], values["output"], values["id_pattern"],
+                      title=values["title"] or None, version=values["version"], date=values["date"] or None,
+                      force=bool(values["force"]),
+                      on_done=lambda p: self.set_status(tr("cli.junit_done", path=p)))
+
+    def about(self) -> None:
+        self.dialogs.show_info(self, tr("gui.cmd.about"), tr("gui.about", version=__version__))
+
+    def open_log(self) -> None:
+        system.open_file(system.config_dir() / LOG_FILE)
+
+    # ================================================================== messages
+    def set_status(self, text: str) -> None:
+        self.status_var.set(text)
+
+    def error(self, message: str) -> None:
+        logger.warning("IHM : %s", message)
+        self.set_status(message.splitlines()[0] if message else "")
+        self.dialogs.show_error(self, tr("gui.error"), message)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Lance l'IHM ; ``argv`` peut contenir le chemin d'un projet à ouvrir."""
+    argv = list(sys.argv[1:] if argv is None else argv)
+    prefs = load_preferences()
+    try:
+        setup_logging(prefs.verbose)
+    except (OSError, ReqtrackError):
+        pass
+    app = App(argv[0] if argv else None)
+    app.mainloop()
+    return 0

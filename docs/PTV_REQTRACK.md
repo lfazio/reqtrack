@@ -1,0 +1,617 @@
+# REQTRACK — Plan de tests de validation (PTV)
+
+| Référence | PTV_REQTRACK |
+|---|---|
+| Version | 1.0 (indice a) |
+| Date | 2026-12-08 |
+| Document vérifié | SRS_REQTRACK |
+| Rapport associé | RTV_REQTRACK |
+| Statut | Projet — en relecture |
+
+## 1. Objet et stratégie
+
+Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exigence de SRS_REQTRACK sur le logiciel intégré, par l'interface en ligne de commande, par l'API Python publique ou par l'IHM. La méthode `[Méthode]` de chaque cas appartient à la justification `[Justification]` des exigences vérifiées. Les cas de méthode T sont automatisés dans `tests/validation/` (nom de fonction contenant l'identifiant du cas) ; les cas D sont des démonstrations pilotées depuis l'IHM ; les cas I sont des inspections.
+
+## 2. Environnement
+
+- Python 3.10 et 3.12, dépendances de `requirements.txt`, pytest, reportlab (génération de PDF de test).
+- Jeux d'essai : `tests/data/` (DOCX, PDF, Markdown, JUnit générés par les fixtures), documentation `docs/`.
+- IHM sous Xvfb pour les démonstrations automatisées par captures d'écran.
+
+## 3. Cas de test
+
+### 3.1 Projet et règles
+
+[Test] TV_REQTRACK_0010_a : Cycle de vie et validation d'un projet
+
+[Source] SP_REQTRACK_FR_0101_a, SP_REQTRACK_FR_0102_a, SP_REQTRACK_FR_0103_a, SP_REQTRACK_FR_0105_a
+
+[Méthode] T
+
+[Prérequis] Répertoire temporaire contenant trois documents.
+
+[Procédure]
+
+1. Créer par l'API un projet déclarant trois documents, deux types, deux liens, une vérification et un rapport ; l'enregistrer.
+2. Relire le fichier YAML produit et le recharger.
+3. Déplacer le répertoire complet et recharger le projet.
+4. Charger des projets erronés : alias dupliqué, type inconnu, lien vers alias inexistant, expression invalide, groupe `id` absent.
+
+[Résultat attendu] Le YAML contient toutes les sections et des chemins relatifs ; le rechargement restitue un projet identique, y compris après déplacement ; chaque projet erroné produit un défaut indiquant le chemin de clé YAML.
+
+[Test] TV_REQTRACK_0020_a : Préférences utilisateur
+
+[Source] SP_REQTRACK_FR_0104_a
+
+[Méthode] D
+
+[Prérequis] IHM lancée avec un répertoire de préférences vierge.
+
+[Procédure]
+
+1. Ouvrir successivement deux projets, redimensionner la fenêtre, quitter.
+2. Relancer l'IHM et ouvrir le menu Fichier > Récents.
+
+[Résultat attendu] Les deux projets figurent dans les récents ; la fenêtre retrouve sa géométrie ; le fichier `settings.yaml` est présent dans le répertoire de configuration.
+
+[Test] TV_REQTRACK_0030_a : Type de document, début et fin d'élément
+
+[Source] SP_REQTRACK_FR_0201_a, SP_REQTRACK_FR_0202_a, SP_REQTRACK_FR_0203_a
+
+[Méthode] T
+
+[Prérequis] Document Markdown de trois exigences séparées par un paragraphe libre.
+
+[Procédure]
+
+1. Analyser avec un type de rôle `exigence` dont la règle de début capture `id` et `title`, sans règle de fin.
+2. Ajouter une règle de fin correspondant au paragraphe libre et relancer.
+3. Retirer le groupe `title` de la règle de début et relancer.
+
+[Résultat attendu] Trois éléments avec identifiants et titres ; sans règle de fin le paragraphe libre appartient à l'élément qui le précède, avec règle de fin il en est exclu ; sans groupe `title` les titres sont vides.
+
+[Test] TV_REQTRACK_0040_a : Règles de référence
+
+[Source] SP_REQTRACK_FR_0204_a, SP_REQTRACK_FR_0402_a
+
+[Méthode] T
+
+[Prérequis] Document dont les éléments référencent leurs sources par une ligne `[Source] A, B; C`, par une mention unique en ligne de début et par deux règles de natures différentes.
+
+[Procédure]
+
+1. Analyser avec une règle `refs` et une expression d'élément de liste, puis sans expression d'élément de liste.
+2. Analyser avec une règle `ref` appliquée à la ligne de début.
+
+[Résultat attendu] Les listes sont découpées en identifiants sans doublon, dans l'ordre ; la référence en ligne de début est capturée ; chaque référence porte le nom de sa règle et sa nature.
+
+[Test] TV_REQTRACK_0050_a : Attributs et options des expressions
+
+[Source] SP_REQTRACK_FR_0205_a, SP_REQTRACK_FR_0206_a
+
+[Méthode] T
+
+[Prérequis] Document dont les éléments ont des attributs simples, répétés et en liste, en casses variées et sur plusieurs lignes.
+
+[Procédure]
+
+1. Analyser avec des attributs simple, multiple et découpé.
+2. Analyser avec les options IGNORECASE, DOTALL, VERBOSE puis ASCII, et sans aucune option.
+
+[Résultat attendu] Les valeurs capturées correspondent au comportement documenté de chaque option ; MULTILINE est actif par défaut.
+
+[Test] TV_REQTRACK_0060_a : Lignes ignorées et zone d'analyse
+
+[Source] SP_REQTRACK_FR_0207_a, SP_REQTRACK_FR_0208_a
+
+[Méthode] T
+
+[Prérequis] PDF de trois pages avec en-tête et numéro de page, dont une exigence chevauche deux pages ; document avec sommaire et annexe contenant des identifiants.
+
+[Procédure]
+
+1. Analyser le PDF avec et sans lignes ignorées.
+2. Analyser le second document avec et sans bornes de zone.
+
+[Résultat attendu] Avec lignes ignorées, le texte de l'exigence à cheval ne contient ni en-tête ni numéro de page ; avec bornes, les identifiants du sommaire et de l'annexe ne sont pas capturés.
+
+[Test] TV_REQTRACK_0070_a : Validation des règles
+
+[Source] SP_REQTRACK_FR_0209_a
+
+[Méthode] T
+
+[Prérequis] Aucun.
+
+[Procédure]
+
+1. Valider des règles contenant : une parenthèse non fermée, un groupe `id` absent, une règle de référence sans `ref` ni `refs`, un attribut sans `value`, une révision sans `rev`.
+
+[Résultat attendu] Chaque défaut est signalé avec le nom de la règle et, pour les erreurs de syntaxe, la position.
+
+[Test] TV_REQTRACK_0080_a : Révisions et références obsolètes
+
+[Source] SP_REQTRACK_FR_0210_a, SP_REQTRACK_FR_0605_a
+
+[Méthode] T
+
+[Prérequis] Document amont contenant `X_0001_b` ; document aval référençant `X_0001_a` et `X_0001_b`.
+
+[Procédure]
+
+1. Analyser avec un motif de révision `^(?P<base>.+)_(?P<rev>[a-z])$` sur le type amont, puis sans motif.
+
+[Résultat attendu] Avec motif : la référence à `X_0001_a` est obsolète avec indice courant `X_0001_b`, l'exigence amont est couverte ; sans motif : la référence est inconnue.
+
+[Test] TV_REQTRACK_0090_a : Bibliothèque de types
+
+[Source] SP_REQTRACK_FR_0211_a
+
+[Méthode] D
+
+[Prérequis] IHM ouverte sur la documentation REQTRACK.
+
+[Procédure]
+
+1. Exporter les types par Outils > Exporter les types.
+2. Créer un projet vierge et importer le fichier.
+
+[Résultat attendu] Les types importés sont identiques, utilisables immédiatement ; un conflit de nom produit un renommage.
+
+### 3.2 Extraction
+
+[Test] TV_REQTRACK_0100_a : Extraction DOCX
+
+[Source] SP_REQTRACK_FR_0301_a, SP_REQTRACK_FR_0302_a, SP_REQTRACK_FR_0306_a
+
+[Méthode] T
+
+[Prérequis] DOCX contenant des paragraphes de styles variés, un tableau d'exigences, un tableau imbriqué, un en-tête et un pied de page.
+
+[Procédure]
+
+1. Extraire avec et sans option d'en-têtes et pieds de page.
+2. Extraire avec l'option de préfixe de style et capturer par une règle fondée sur `[[Heading 2]]`.
+
+[Résultat attendu] Ordre du document respecté ; chaque cellule sur sa ligne ; en-tête et pied présents uniquement avec l'option ; capture par style fonctionnelle ; localisation paragraphe et style correcte.
+
+[Test] TV_REQTRACK_0110_a : Extraction PDF
+
+[Source] SP_REQTRACK_FR_0303_a, SP_REQTRACK_FR_0306_a
+
+[Méthode] T
+
+[Prérequis] PDF de trois pages.
+
+[Procédure]
+
+1. Extraire avec pdfplumber puis avec pypdf forcé.
+
+[Résultat attendu] Texte de chaque page restitué dans l'ordre avec les deux moteurs ; numéros de page et de ligne corrects.
+
+[Test] TV_REQTRACK_0120_a : Extraction Markdown, texte et Unicode
+
+[Source] SP_REQTRACK_FR_0304_a, SP_REQTRACK_NFR_0090_a
+
+[Méthode] T
+
+[Prérequis] Fichiers Markdown UTF-8 avec BOM, texte cp1252, contenus accentués ; expressions et attributs accentués (`[Méthode]`, `[Résultat]`).
+
+[Procédure]
+
+1. Analyser les fichiers, générer un rapport HTML, DOCX et XLSX et enregistrer le projet.
+
+[Résultat attendu] Texte identique à l'original, numéros de ligne exacts, accents préservés dans les éléments, le YAML et les rapports.
+
+[Test] TV_REQTRACK_0130_a : Extraction JUnit XML
+
+[Source] SP_REQTRACK_FR_0305_a
+
+[Méthode] T
+
+[Prérequis] Rapports JUnit à racine `testsuites` et `testsuite`, avec cas réussis, échoués, en erreur, ignorés et propriétés.
+
+[Procédure]
+
+1. Extraire les rapports et capturer les cas par des règles sur `[testcase]` et `[verdict]`.
+
+[Résultat attendu] Un bloc normalisé par cas ; verdict, durée, message et propriétés restitués.
+
+[Test] TV_REQTRACK_0140_a : Extracteurs et points d'extension
+
+[Source] SP_REQTRACK_FR_0307_a, SP_REQTRACK_NFR_0060_a
+
+[Méthode] T
+
+[Prérequis] Module d'extension de test enregistrant un extracteur `.foo`, un format de rapport, une section de rapport et une vérification.
+
+[Procédure]
+
+1. Déclarer le module dans `plugins`, analyser un document `.foo`, générer un rapport utilisant le nouveau format et la nouvelle section.
+2. Forcer l'extracteur `text` sur un fichier d'extension inconnue par l'option du type.
+
+[Résultat attendu] Les quatre extensions sont utilisées sans modification du code de REQTRACK ; l'option d'extracteur prévaut sur l'extension.
+
+[Test] TV_REQTRACK_0150_a : Robustesse
+
+[Source] SP_REQTRACK_FR_0308_a, SP_REQTRACK_NFR_0080_a
+
+[Méthode] T
+
+[Prérequis] Projet de quatre documents : un valide, un absent, un DOCX corrompu, un document dont le type comporte une vérification levant une exception.
+
+[Procédure]
+
+1. Analyser le projet.
+
+[Résultat attendu] Le document valide est analysé ; une anomalie de sévérité erreur au message explicite est produite pour chacun des trois autres ; l'analyse se termine.
+
+### 3.3 Capture et traçabilité
+
+[Test] TV_REQTRACK_0160_a : Découpage et contenu des éléments
+
+[Source] SP_REQTRACK_FR_0401_a, SP_REQTRACK_FR_0403_a
+
+[Méthode] T
+
+[Prérequis] Document Markdown connu.
+
+[Procédure]
+
+1. Analyser et comparer chaque élément à la valeur attendue (alias, identifiant, titre, texte, localisation, références, attributs).
+
+[Résultat attendu] Égalité stricte avec les valeurs attendues.
+
+[Test] TV_REQTRACK_0170_a : Identifiants dupliqués
+
+[Source] SP_REQTRACK_FR_0404_a
+
+[Méthode] T
+
+[Prérequis] Document contenant deux fois le même identifiant.
+
+[Procédure]
+
+1. Analyser.
+
+[Résultat attendu] Une anomalie `duplicate_id` de sévérité erreur est produite.
+
+[Test] TV_REQTRACK_0180_a : Cache et performances
+
+[Source] SP_REQTRACK_FR_0405_a, SP_REQTRACK_NFR_0030_a
+
+[Méthode] T
+
+[Prérequis] Jeu généré de 5 000 éléments sur 1 000 pages réparties en DOCX, PDF et Markdown.
+
+[Procédure]
+
+1. Analyser sans cache en mesurant la durée.
+2. Réanalyser sans modification, puis après modification d'un document, puis après modification d'un type.
+
+[Résultat attendu] Première analyse en moins de 30 s ; réanalyse sans modification en moins de 3 s sans relecture des documents ; seul le document ou les documents du type modifié sont relus ; le cache est en YAML.
+
+[Test] TV_REQTRACK_0190_a : Liens, niveaux multiples et cycles
+
+[Source] SP_REQTRACK_FR_0501_a, SP_REQTRACK_FR_0502_a, SP_REQTRACK_FR_0503_a, SP_REQTRACK_FR_0504_a
+
+[Méthode] T
+
+[Prérequis] Projet de six documents sur quatre niveaux, dont un document à deux amont, et des liens des trois natures ; variante comportant un cycle.
+
+[Procédure]
+
+1. Analyser le projet puis la variante.
+
+[Résultat attendu] Les références sont résolues uniquement dans les documents amont de la nature correspondante ; le document à deux amont référence les deux ; le cycle est signalé.
+
+[Test] TV_REQTRACK_0200_a : Couverture et anomalies de traçabilité
+
+[Source] SP_REQTRACK_FR_0601_a, SP_REQTRACK_FR_0602_a, SP_REQTRACK_FR_0603_a, SP_REQTRACK_FR_0604_a
+
+[Méthode] T
+
+[Prérequis] Projet à deux documents : 10 exigences amont dont 7 référencées ; aval avec une référence inconnue et un élément sans référence.
+
+[Procédure]
+
+1. Analyser.
+
+[Résultat attendu] Couverture 7/10 soit 70 % ; trois éléments non couverts listés ; une référence inconnue ; un élément dérivé.
+
+[Test] TV_REQTRACK_0210_a : Vérifications déclaratives
+
+[Source] SP_REQTRACK_FR_0606_a, SP_REQTRACK_FR_0607_a
+
+[Méthode] T
+
+[Prérequis] Projet déclarant une vérification de chaque type avec des sévérités différentes et des éléments conformes et non conformes.
+
+[Procédure]
+
+1. Analyser.
+
+[Résultat attendu] Seuls les éléments non conformes produisent une anomalie, avec la sévérité déclarée ; la liste des anomalies comporte sévérité, code, document, élément, localisation et message.
+
+[Test] TV_REQTRACK_0360_a : Déclaration, classification et contrôle des exigences dérivées
+
+[Source] SP_REQTRACK_FR_0608_a, SP_REQTRACK_FR_0609_a, SP_REQTRACK_FR_0610_a
+
+[Méthode] T
+
+[Prérequis] Document amont de deux exigences ; document aval de six exigences : tracée, dérivée justifiée, dérivée sans justification, dérivée avec justification vide, sans référence ni marqueur, marquée dérivée avec une référence ; type aval déclarant le marqueur `^\[Source\]\s*Dérivée\s*$` et l'attribut de justification `derivee`.
+
+[Procédure]
+
+1. Analyser avec les vérifications `derived_justified` (sévérité erreur), `derived_consistency` et `reference_required` avec `allow_derived` vrai puis faux.
+2. Analyser une seconde fois avec `derived_justified` en sévérité avertissement, puis avec un type aval sans option de dérivation.
+
+[Résultat attendu] Classifications respectives : tracé, dérivé justifié, dérivé non justifié, dérivé non justifié, dérivé non déclaré, incohérent ; `derived_justified` signale les trois éléments attendus avec la sévérité configurée ; `derived_consistency` produit un avertissement pour l'élément incohérent ; `reference_required` exempte la dérivée justifiée uniquement si `allow_derived` est vrai ; sans option de dérivation, les deux éléments ayant une référence sont classés tracés et les quatre autres dérivés non déclarés.
+
+### 3.4 Vérification et validation
+
+[Test] TV_REQTRACK_0220_a : Statuts de vérification
+
+[Source] SP_REQTRACK_FR_0701_a, SP_REQTRACK_FR_0702_a, SP_REQTRACK_FR_0703_a, SP_REQTRACK_FR_0704_a, SP_REQTRACK_FR_0706_a
+
+[Méthode] T
+
+[Prérequis] Projet SRS, SDS, plan de tests de validation et d'intégration, deux rapports de test datés dont l'un réexécute un test en échec qui réussit.
+
+[Procédure]
+
+1. Analyser sans propagation puis avec propagation.
+
+[Résultat attendu] Verdicts conformes à la table de correspondance ; le résultat le plus récent est retenu ; statuts Vérifiée, Échec, Non exécutée et Non testée attribués selon les règles ; avec propagation, l'échec d'un test d'intégration remonte à l'exigence SRS ; les tests sans résultat sont listés.
+
+[Test] TV_REQTRACK_0230_a : Cohérence méthode et justification
+
+[Source] SP_REQTRACK_FR_0705_a
+
+[Méthode] T
+
+[Prérequis] Exigences de justification `T, D` et `I` ; tests de méthode `T` et `D` les vérifiant.
+
+[Procédure]
+
+1. Déclarer une vérification de cohérence `[Méthode]` ⊆ `[Justification]` et analyser.
+
+[Résultat attendu] Seul le test de méthode incompatible avec l'exigence `I` produit une anomalie.
+
+[Test] TV_REQTRACK_0240_a : Conversion JUnit en rapport de test
+
+[Source] SP_REQTRACK_FR_0707_a
+
+[Méthode] T
+
+[Prérequis] Rapport JUnit dont les noms de tests contiennent des identifiants TU, dont un identifiant porté par deux cas (réussi et échoué) et un autre porté par une propriété.
+
+[Procédure]
+
+1. Exécuter `reqtrack junit2md` avec le gabarit par défaut puis un gabarit personnalisé.
+2. Analyser le rapport produit avec le type de rôle `résultat`.
+
+[Résultat attendu] Une entrée par identifiant ; l'identifiant à deux cas est KO ; l'identifiant en propriété est trouvé ; le gabarit personnalisé est respecté ; les résultats sont capturés.
+
+### 3.5 Impact et évolutions
+
+[Test] TV_REQTRACK_0250_a : Impact amont et aval
+
+[Source] SP_REQTRACK_FR_0801_a, SP_REQTRACK_FR_0802_a
+
+[Méthode] T
+
+[Prérequis] Projet à quatre niveaux.
+
+[Procédure]
+
+1. Calculer l'impact aval d'une exigence de premier niveau sans limite puis avec profondeur 1.
+2. Calculer la remontée amont d'un test unitaire.
+
+[Résultat attendu] Ensembles d'éléments égaux aux ensembles attendus, limités par la profondeur.
+
+[Test] TV_REQTRACK_0260_a : Instantané et comparaison
+
+[Source] SP_REQTRACK_FR_0803_a, SP_REQTRACK_FR_0804_a
+
+[Méthode] T
+
+[Prérequis] Projet analysé.
+
+[Procédure]
+
+1. Enregistrer un instantané par `reqtrack snapshot`.
+2. Ajouter, supprimer et modifier une exigence ; exécuter `reqtrack diff`.
+
+[Résultat attendu] Instantané YAML conforme ; comparaison listant l'ajout, la suppression, la modification avec ses champs et les éléments aval impactés.
+
+### 3.6 Interface graphique
+
+[Test] TV_REQTRACK_0270_a : Fenêtre principale et analyse non bloquante
+
+[Source] SP_REQTRACK_FR_0901_a, SP_REQTRACK_FR_0913_a, SP_REQTRACK_NFR_0040_a
+
+[Méthode] D
+
+[Prérequis] IHM lancée ; jeu volumineux de TV_REQTRACK_0180_a.
+
+[Procédure]
+
+1. Ouvrir le projet, lancer l'analyse sans cache, faire défiler un onglet et redimensionner la fenêtre pendant l'analyse.
+2. Relancer puis annuler l'analyse.
+
+[Résultat attendu] Menus, barre d'outils, onglets et barre d'état présents ; progression affichée ; interface réactive ; l'annulation rend la main sans modifier les résultats précédents.
+
+[Test] TV_REQTRACK_0280_a : Éditeurs de projet, de types et de vérifications
+
+[Source] SP_REQTRACK_FR_0902_a, SP_REQTRACK_FR_0903_a, SP_REQTRACK_FR_0904_a
+
+[Méthode] D
+
+[Prérequis] IHM lancée sur un projet vide.
+
+[Procédure]
+
+1. Ajouter deux documents, un type par document, un lien et une vérification par l'IHM.
+2. Saisir une expression invalide dans l'éditeur de type puis la corriger ; essayer le type sur un document.
+3. Enregistrer et relire le YAML.
+
+[Résultat attendu] Toutes les opérations sont réalisables sans éditer le YAML ; l'expression invalide est signalée immédiatement et bloque la validation ; l'essai affiche les éléments capturés.
+
+[Test] TV_REQTRACK_0290_a : Vues d'analyse
+
+[Source] SP_REQTRACK_FR_0905_a, SP_REQTRACK_FR_0906_a, SP_REQTRACK_FR_0907_a, SP_REQTRACK_FR_0908_a, SP_REQTRACK_FR_0909_a, SP_REQTRACK_FR_0910_a, SP_REQTRACK_FR_0912_a
+
+[Méthode] D
+
+[Prérequis] IHM ouverte sur la documentation REQTRACK analysée.
+
+[Procédure]
+
+1. Filtrer les éléments par `_NFR_` et consulter un détail.
+2. Consulter la couverture, la matrice SRS ← SDS, le cycle en V, les anomalies (double-clic), l'impact d'une exigence et une comparaison d'instantané.
+3. Ouvrir le document source d'un élément.
+
+[Résultat attendu] Chaque vue présente les informations décrites par l'exigence correspondante ; la navigation entre vues et l'ouverture du document fonctionnent.
+
+[Test] TV_REQTRACK_0300_a : Testeur d'expressions régulières
+
+[Source] SP_REQTRACK_FR_0911_a
+
+[Méthode] D
+
+[Prérequis] IHM lancée.
+
+[Procédure]
+
+1. Charger `SRS_REQTRACK.docx` dans le testeur et saisir l'expression de début d'exigence de la SRS.
+
+[Résultat attendu] Les correspondances et les groupes `id` et `title` sont surlignés de couleurs différentes ; la liste présente 92 correspondances avec leurs groupes.
+
+[Test] TV_REQTRACK_0380_a : Exigences dérivées dans l'interface
+
+[Source] SP_REQTRACK_FR_0914_a
+
+[Méthode] D
+
+[Prérequis] IHM ouverte sur le projet de TV_REQTRACK_0360_a analysé.
+
+[Procédure]
+
+1. Afficher la colonne de dérivation de l'onglet Éléments, filtrer sur chaque classe, consulter le détail de la dérivée justifiée.
+2. Consulter les onglets Couverture et Cycle en V.
+
+[Résultat attendu] Classes affichées et filtrage conforme ; justification visible dans le détail ; éléments dérivés en violet dans la couverture ; décomptes de dérivés justifiés et non justifiés affichés sur la boîte du document aval.
+
+### 3.7 Rapports et ligne de commande
+
+[Test] TV_REQTRACK_0310_a : Rapports types et formats
+
+[Source] SP_REQTRACK_FR_1001_a, SP_REQTRACK_FR_1004_a, SP_REQTRACK_FR_1005_a, SP_REQTRACK_FR_1006_a, SP_REQTRACK_FR_1007_a
+
+[Méthode] T
+
+[Prérequis] Projet de la documentation analysé ; logo PNG.
+
+[Procédure]
+
+1. Générer chaque rapport type dans chaque format avec logo.
+2. Relire le HTML (absence de ressource externe, sommaire, classes de statut), le DOCX (titres, tableaux) et le XLSX (feuilles, filtres, volets figés, remplissages) par programme.
+
+[Résultat attendu] Trente fichiers produits, conformes aux caractéristiques attendues, avec titre, auteur, date, projet, version et logo.
+
+[Test] TV_REQTRACK_0370_a : Rapport des exigences dérivées
+
+[Source] SP_REQTRACK_FR_1008_a
+
+[Méthode] T
+
+[Prérequis] Projet de TV_REQTRACK_0360_a analysé.
+
+[Procédure]
+
+1. Générer les rapports types « Exigences dérivées » et « Synthèse de couverture » dans les trois formats et les relire par programme.
+
+[Résultat attendu] Tableau des décomptes conforme (1 tracé, 1 dérivé justifié, 2 dérivés non justifiés, 1 dérivé non déclaré, 1 incohérent) dans les deux rapports ; liste des cinq éléments dérivés ou incohérents avec dérivation, justification et localisation.
+
+[Test] TV_REQTRACK_0320_a : Assistant de rapport personnalisé
+
+[Source] SP_REQTRACK_FR_1002_a
+
+[Méthode] D
+
+[Prérequis] IHM ouverte sur la documentation analysée.
+
+[Procédure]
+
+1. Composer avec l'assistant un rapport de deux sections (éléments filtrés par attribut et statut ; anomalies filtrées par document), réordonner les sections, choisir colonnes et tri, prévisualiser puis générer en DOCX.
+
+[Résultat attendu] Le rapport respecte sections, ordre, colonnes, filtres et tri choisis.
+
+[Test] TV_REQTRACK_0330_a : Définitions de rapport en YAML
+
+[Source] SP_REQTRACK_FR_1003_a
+
+[Méthode] T
+
+[Prérequis] Définition de rapport personnalisée enregistrée dans le projet et copie dans un fichier séparé.
+
+[Procédure]
+
+1. Recharger le projet et générer le rapport par son nom, puis par `--spec` à partir du fichier séparé.
+
+[Résultat attendu] Les deux rapports sont identiques au rapport généré depuis l'IHM.
+
+[Test] TV_REQTRACK_0340_a : Ligne de commande
+
+[Source] SP_REQTRACK_FR_1101_a, SP_REQTRACK_FR_1102_a, SP_REQTRACK_FR_1103_a
+
+[Méthode] T
+
+[Prérequis] Aucun.
+
+[Procédure]
+
+1. Exécuter `reqtrack init`, analyser le projet modèle, générer un rapport.
+2. Analyser un projet comportant des avertissements avec `--fail-on error` puis `--fail-on warning`.
+3. Analyser un projet invalide.
+
+[Résultat attendu] Projet modèle commenté et analysable ; codes de sortie 0, 0, 1 puis 2 ; synthèse affichée.
+
+[Test] TV_REQTRACK_0390_a : Intégrité des documents sources
+
+[Source] SP_REQTRACK_NFR_0130_a
+
+[Méthode] T
+
+[Prérequis] Projet d'essai comportant un document de chaque format (DOCX, PDF, Markdown, JUnit) et un fichier existant non déclaré.
+
+[Procédure]
+
+1. Relever l'empreinte SHA-256, la taille et la date de modification de chaque document déclaré.
+2. Analyser avec et sans cache, enregistrer le projet, créer un instantané, comparer, générer chaque rapport type dans chaque format, convertir un JUnit.
+3. Demander comme destination de rapport, d'instantané, d'enregistrement du projet et de conversion le chemin d'un document déclaré.
+4. Demander une conversion JUnit vers le fichier existant non déclaré, sans puis avec l'option `--force`.
+
+[Résultat attendu] Empreintes, tailles et dates inchangées ; chaque écriture de l'étape 3 est refusée (`ProtectedPathError`, code de sortie 2 en ligne de commande) ; à l'étape 4 la conversion est refusée sans `--force` et réalisée avec.
+
+### 3.8 Exigences non fonctionnelles inspectées
+
+[Test] TV_REQTRACK_0350_a : Inspection de l'environnement, du code et de la documentation
+
+[Source] SP_REQTRACK_NFR_0010_a, SP_REQTRACK_NFR_0020_a, SP_REQTRACK_NFR_0050_a, SP_REQTRACK_NFR_0070_a, SP_REQTRACK_NFR_0100_a, SP_REQTRACK_NFR_0110_a, SP_REQTRACK_NFR_0120_a
+
+[Méthode] I
+
+[Prérequis] Code source et documentation.
+
+[Procédure]
+
+1. Inspecter `pyproject.toml` et les imports (version Python, dépendances).
+2. Rechercher les traitements dépendant du système hors de `reqtrack/system.py` et les imports tkinter hors de `reqtrack/gui`.
+3. Vérifier l'usage exclusif de `yaml.safe_load` et la présence de `schema_version` dans chaque fichier YAML produit.
+4. Vérifier la présence des tests, la convention de nommage et le taux de couverture du cœur.
+5. Vérifier la centralisation des libellés dans `reqtrack/i18n.py` et la langue française.
+6. Relire le README et le guide des règles.
+
+[Résultat attendu] Aucun écart.

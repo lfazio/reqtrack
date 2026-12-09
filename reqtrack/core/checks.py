@@ -1,0 +1,259 @@
+"""Anomalies et vérifications (SDD_REQTRACK_FR_0250_a, SDD_REQTRACK_FR_0260_a).
+
+Les vérifications intégrées s'exécutent toujours ; les vérifications déclaratives sont
+décrites dans le projet (``checks``) et enregistrées dans le registre ``CHECKS`` avec le
+descripteur de leurs paramètres (utilisé par l'IHM pour construire le formulaire).
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import Callable, Iterable
+
+from ..i18n import tr
+from ..log import logger
+from .graph import OBSOLETE, UNKNOWN, TraceGraph
+from .model import CheckSpec, Derivation, Element, Location
+
+SEVERITY_ORDER = {"error": 0, "warning": 1, "info": 2}
+
+
+@dataclass(frozen=True)
+class Issue:
+    severity: str
+    code: str
+    doc: str
+    element: str
+    message: str
+    location: Location | None = None
+    check: str = ""
+
+    def sort_key(self, doc_order: list[str]) -> tuple:
+        pos = doc_order.index(self.doc) if self.doc in doc_order else len(doc_order)
+        loc = self.location or Location()
+        return (SEVERITY_ORDER.get(self.severity, 9), pos, loc.page or 0, loc.paragraph or 0,
+                loc.line or 0, self.element, self.code)
+
+
+def issue_for(element: Element, severity: str, code: str, message: str, check: str = "") -> Issue:
+    return Issue(severity, code, element.doc, element.id, message, element.location, check)
+
+
+# --------------------------------------------------------------------------- registre
+@dataclass
+class ParamSpec:
+    name: str
+    kind: str = "str"           # str | regex | list | bool | choice
+    required: bool = True
+    default: object = None
+    choices: tuple = ()
+    label: str = ""
+
+
+@dataclass
+class CheckType:
+    kind: str
+    func: Callable[["CheckContext", CheckSpec], Iterable[Issue]]
+    params: list[ParamSpec] = field(default_factory=list)
+    description: str = ""
+
+
+CHECKS: dict[str, CheckType] = {}
+
+
+def register_check(kind: str, func, params: Iterable[ParamSpec] = (), description: str = "") -> None:
+    CHECKS[kind] = CheckType(kind, func, list(params), description)
+
+
+@dataclass
+class CheckContext:
+    graph: TraceGraph
+    vv: object = None
+
+    @property
+    def project(self):
+        return self.graph.project
+
+    def scope(self, spec: CheckSpec) -> list[Element]:
+        """Éléments uniques des documents visés (tous si la liste est vide)."""
+        docs = spec.documents or self.graph.doc_order
+        return [e for alias in docs for e in self.graph.elements(alias)]
+
+
+# --------------------------------------------------------------------------- intégrées
+def builtin_issues(ctx: CheckContext) -> list[Issue]:
+    g = ctx.graph
+    issues: list[Issue] = []
+    for alias, ids in g.duplicates.items():
+        for ident in ids:
+            for e in g.elements_by_doc[alias]:
+                if e.id == ident:
+                    issues.append(issue_for(e, "error", "duplicate_id", tr("issue.duplicate_id", id=ident)))
+    for cycle in g.cycles:
+        issues.append(Issue("error", "document_cycle", cycle[0], "",
+                            tr("issue.document_cycle", cycle=" → ".join(cycle))))
+    for e in g.elements():
+        for ref in e.references:
+            if ref.status == UNKNOWN:
+                issues.append(issue_for(e, "error", "unknown_reference",
+                                        tr("issue.unknown_reference", ref=ref.target, kind=ref.kind)))
+            elif ref.status == OBSOLETE:
+                issues.append(issue_for(e, "warning", "obsolete_reference",
+                                        tr("issue.obsolete_reference", ref=ref.target, current=ref.current)))
+    for link in ctx.project.links:
+        if link.kind == "résultat" and g.role(link.upstream) == "test":
+            continue  # signalé par test_without_result
+        cov = g.coverage(link)
+        for e in cov.uncovered:
+            issues.append(issue_for(e, "warning", "uncovered",
+                                    tr("issue.uncovered", downstream=link.downstream, kind=link.kind)))
+    scoped_derived = {a for c in ctx.project.checks if c.kind == "derived_justified"
+                      for a in (c.documents or g.doc_order)}
+    for alias in g.derivation_counts:
+        for e in g.derived(alias):
+            if e.derivation == Derivation.DERIVED_JUSTIFIED:
+                issues.append(issue_for(e, "info", "derived", tr("issue.derived_justified")))
+            elif e.derivation != Derivation.INCONSISTENT and alias not in scoped_derived:
+                issues.append(issue_for(e, "info", "derived", tr("issue.derived_other", derivation=e.derivation.value)))
+    for alias in g.doc_order:
+        if g.role(alias) != "test" or not any(l.kind == "résultat" for l in g.downstreams.get(alias, [])):
+            continue
+        for e in g.elements(alias):
+            if not g.children(e.key, "résultat"):
+                issues.append(issue_for(e, "warning", "test_without_result", tr("issue.test_without_result")))
+    return issues
+
+
+# --------------------------------------------------------------------------- déclaratives
+def _split(values: list[str], pattern: str) -> set[str]:
+    return {v.strip() for value in values for v in re.split(pattern, value) if v.strip()}
+
+
+def check_id_pattern(ctx, spec):
+    pat = re.compile(spec.params["pattern"])
+    for e in ctx.scope(spec):
+        if not pat.fullmatch(e.id):
+            yield issue_for(e, spec.severity, "id_pattern", tr("issue.id_pattern", pattern=pat.pattern), spec.name)
+
+
+def check_attribute_required(ctx, spec):
+    attr = spec.params["attribute"]
+    for e in ctx.scope(spec):
+        if not e.attr(attr).strip():
+            yield issue_for(e, spec.severity, "attribute_required", tr("issue.attribute_required", attribute=attr), spec.name)
+
+
+def check_attribute_pattern(ctx, spec):
+    attr, pat = spec.params["attribute"], re.compile(spec.params["pattern"])
+    for e in ctx.scope(spec):
+        for value in e.attributes.get(attr, []):
+            if not pat.fullmatch(value):
+                yield issue_for(e, spec.severity, "attribute_pattern",
+                                tr("issue.attribute_pattern", attribute=attr, value=value, pattern=pat.pattern), spec.name)
+
+
+def check_attribute_values(ctx, spec):
+    attr = spec.params["attribute"]
+    allowed = [str(v) for v in spec.params["values"]]
+    split = spec.params.get("split")
+    for e in ctx.scope(spec):
+        values = e.attributes.get(attr, [])
+        values = sorted(_split(values, split)) if split else values
+        for value in values:
+            if value not in allowed:
+                yield issue_for(e, spec.severity, "attribute_values",
+                                tr("issue.attribute_values", attribute=attr, value=value, allowed=", ".join(allowed)), spec.name)
+
+
+def check_reference_required(ctx, spec):
+    kind = spec.params.get("kind")
+    allow_derived = bool(spec.params.get("allow_derived", False))
+    for e in ctx.scope(spec):
+        if any(kind is None or r.kind == kind for r in e.references):
+            continue
+        if allow_derived and e.derivation == Derivation.DERIVED_JUSTIFIED:
+            continue
+        yield issue_for(e, spec.severity, "reference_required", tr("issue.reference_required"), spec.name)
+
+
+def check_derived_justified(ctx, spec):
+    for e in ctx.scope(spec):
+        if e.derivation == Derivation.DERIVED_UNDECLARED:
+            yield issue_for(e, spec.severity, "derived_undeclared", tr("issue.derived_undeclared"), spec.name)
+        elif e.derivation == Derivation.DERIVED_UNJUSTIFIED:
+            yield issue_for(e, spec.severity, "derived_unjustified", tr("issue.derived_unjustified"), spec.name)
+
+
+def check_derived_consistency(ctx, spec):
+    for e in ctx.scope(spec):
+        if e.derivation == Derivation.INCONSISTENT:
+            yield issue_for(e, spec.severity, "derived_inconsistent", tr("issue.derived_inconsistent"), spec.name)
+
+
+def check_attribute_consistency(ctx, spec):
+    p = spec.params
+    attr, up_attr = p["attribute"], p["upstream_attribute"]
+    split = p.get("split") or r"[,;\s]+"
+    mode = p.get("mode", "subset")
+    kind = p.get("kind")
+    for e in ctx.scope(spec):
+        values = _split(e.attributes.get(attr, []), split)
+        if not values:
+            continue
+        for parent in ctx.graph.parents(e.key, kind):
+            allowed = _split(parent.attributes.get(up_attr, []), split)
+            if not allowed:
+                continue
+            ok = values <= allowed if mode == "subset" else bool(values & allowed)
+            if not ok:
+                yield issue_for(e, spec.severity, "attribute_consistency",
+                                tr("issue.attribute_consistency", attribute=attr, values=", ".join(sorted(values)),
+                                   parent=parent.id, upstream_attribute=up_attr,
+                                   allowed=", ".join(sorted(allowed))), spec.name)
+
+
+register_check("id_pattern", check_id_pattern, [ParamSpec("pattern", "regex")],
+               "L'identifiant doit correspondre entièrement à l'expression.")
+register_check("attribute_required", check_attribute_required, [ParamSpec("attribute")],
+               "L'attribut doit être présent et non vide.")
+register_check("attribute_pattern", check_attribute_pattern,
+               [ParamSpec("attribute"), ParamSpec("pattern", "regex")],
+               "Chaque valeur de l'attribut doit correspondre entièrement à l'expression.")
+register_check("attribute_values", check_attribute_values,
+               [ParamSpec("attribute"), ParamSpec("values", "list"), ParamSpec("split", "regex", False)],
+               "Chaque valeur de l'attribut doit appartenir à la liste.")
+register_check("reference_required", check_reference_required,
+               [ParamSpec("kind", "choice", False, None, ("couvre", "vérifie", "résultat")),
+                ParamSpec("allow_derived", "bool", False, False)],
+               "L'élément doit référencer au moins un élément amont.")
+register_check("derived_justified", check_derived_justified, [],
+               "Tout élément sans référence doit être déclaré dérivé et justifié.")
+register_check("derived_consistency", check_derived_consistency, [],
+               "Un élément déclaré dérivé ne doit pas référencer d'élément amont.")
+register_check("attribute_consistency", check_attribute_consistency,
+               [ParamSpec("attribute"), ParamSpec("upstream_attribute"),
+                ParamSpec("split", "regex", False, r"[,;\s]+"),
+                ParamSpec("mode", "choice", False, "subset", ("subset", "intersect")),
+                ParamSpec("kind", "choice", False, None, ("couvre", "vérifie", "résultat"))],
+               "Les valeurs de l'attribut doivent être cohérentes avec celles de l'élément amont.")
+
+
+# --------------------------------------------------------------------------- exécution
+def run_checks(ctx: CheckContext) -> list[Issue]:
+    """Vérifications intégrées puis déclaratives ; une vérification en échec devient une anomalie."""
+    issues = builtin_issues(ctx)
+    for i, spec in enumerate(ctx.project.checks):
+        label = spec.name or spec.kind
+        check = CHECKS.get(spec.kind)
+        if check is None:
+            issues.append(Issue("error", "check_failure", "", "", tr("issue.check_unknown", check=label)))
+            continue
+        try:
+            issues.extend(check.func(ctx, spec))
+        except Exception as exc:
+            logger.exception("vérification « %s » en échec", label)
+            issues.append(Issue("error", "check_failure", "", "",
+                                tr("issue.check_failure", check=label, error=f"{type(exc).__name__}: {exc}"),
+                                check=label))
+    order = ctx.graph.doc_order
+    return sorted(issues, key=lambda x: x.sort_key(order))

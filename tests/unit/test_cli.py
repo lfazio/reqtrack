@@ -1,0 +1,287 @@
+"""TU_REQTRACK_0340_a — ligne de commande : sous-commandes, codes de sortie, messages."""
+from __future__ import annotations
+
+import hashlib
+import logging
+import runpy
+import sys
+
+import pytest
+
+from reqtrack import cli
+from reqtrack.core.checks import CHECKS
+from reqtrack.core.project_io import load_project, save_project, validate_project
+from reqtrack.log import logger
+
+UP = """
+# Haut
+[R] UP_1 : Premier
+[R] UP_2 : Second
+"""
+DOWN = """
+# Bas
+[R] DOWN_1 : Bas
+[S] UP_1
+"""
+DOWN_UNKNOWN = """
+# Bas
+[R] DOWN_1 : Bas
+[S] UP_1, UP_9
+"""
+
+
+@pytest.fixture
+def project_file(make_project):
+    """Mini-projet enregistré : UP_2 non couvert (avertissement), aucune erreur."""
+    def _make(down: str = DOWN, reports=()):
+        project = make_project({"UP": ("REQ", UP), "DOWN": ("REQ", down)}, links=[("DOWN", "UP", "couvre")])
+        project.reports = list(reports)
+        return save_project(project, project.base_dir / "mini.rqtk.yaml")
+    return _make
+
+
+def run(capsys, *argv):
+    code = cli.main([str(a) for a in argv])
+    out, err = capsys.readouterr()
+    return code, out, err
+
+
+def digest(path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+# --------------------------------------------------------------------------- analyse
+def test_TU_REQTRACK_0340_a_analyse_and_thresholds(capsys, project_file):
+    path = project_file()
+    code, out, err = run(capsys, "analyse", path)
+    assert code == 0 and err == ""
+    assert "Projet : Mini 1 — 2 documents, 3 éléments" in out
+    assert "Couverture :" in out
+    line = next(l for l in out.splitlines() if "DOWN>UP" in l)
+    assert "couvre" in line and "1/2" in line and "50.0 %" in line
+    assert "Anomalies : 0 erreur(s), 1 avertissement(s), 0 information(s)" in out
+    assert "[warning] UP:UP_2 uncovered" in out and "(l. 3)" in out
+
+    code, out, _ = run(capsys, "analyse", path, "--fail-on", "warning")
+    assert code == 1 and "Seuil « warning » atteint" in out
+    assert run(capsys, "analyse", path, "--fail-on", "info")[0] == 1
+    assert run(capsys, "analyse", path, "--fail-on", "never")[0] == 0
+
+    code, out, _ = run(capsys, "analyse", path, "--quiet", "--no-cache")
+    assert code == 0 and "Couverture" not in out and "[warning]" not in out
+    assert out.count("\n") == 2
+
+
+def test_TU_REQTRACK_0340_a_analyse_default_threshold_from_project(capsys, project_file):
+    path = project_file(DOWN_UNKNOWN)
+    code, out, _ = run(capsys, "analyse", path)
+    assert code == 1 and "[error] DOWN:DOWN_1 unknown_reference" in out
+    text = path.read_text(encoding="utf-8").replace("fail_on: error", "fail_on: never")
+    path.write_text(text, encoding="utf-8")
+    assert run(capsys, "analyse", path)[0] == 0
+
+
+# --------------------------------------------------------------------------- erreurs d'usage
+@pytest.mark.parametrize("argv", [[], ["inconnue"], ["analyse"], ["analyse", "p", "--fail-on", "fatal"],
+                                  ["junit2md", "x.xml"], ["snapshot", "p"]])
+def test_TU_REQTRACK_0340_a_usage_errors(capsys, argv):
+    code, out, err = run(capsys, *argv)
+    assert code == 2 and "usage: reqtrack" in err
+
+
+def test_TU_REQTRACK_0340_a_help_and_version(capsys):
+    code, out, _ = run(capsys, "--help")
+    assert code == 0 and "analyse" in out and "junit2md" in out and "gui" in out
+    code, out, _ = run(capsys, "--version")
+    assert code == 0 and out.startswith("reqtrack ")
+
+
+def test_TU_REQTRACK_0340_a_project_and_io_errors(capsys, tmp_path, project_file):
+    code, out, err = run(capsys, "analyse", tmp_path / "absent.rqtk.yaml")
+    assert code == 2 and out == "" and err.startswith("erreur : ")
+    bad = tmp_path / "bad.rqtk.yaml"
+    bad.write_text("documents: 12\n", encoding="utf-8")
+    code, _, err = run(capsys, "analyse", bad)
+    assert code == 2 and "documents" in err
+    blocker = tmp_path / "fichier"
+    blocker.write_text("x", encoding="utf-8")
+    code, _, err = run(capsys, "init", blocker / "sous" / "p.yaml")
+    assert code == 2 and err.startswith("erreur : ")
+
+
+# --------------------------------------------------------------------------- report
+def test_TU_REQTRACK_0340_a_report(capsys, tmp_path, project_file):
+    path = project_file()
+    out_html = tmp_path / "out" / "synthese.html"
+    code, out, err = run(capsys, "report", path, "--preset", "synthese_couverture", "-o", out_html)
+    assert code == 0 and err == "" and out_html.is_file()
+    assert f"Rapport produit : {out_html}" in out
+    code, out, _ = run(capsys, "report", path, "--preset", "anomalies", "--format", "xlsx", "-o", tmp_path / "ano")
+    assert code == 0 and (tmp_path / "ano.xlsx").is_file()
+
+    target = tmp_path / "impact.html"
+    code, _, _ = run(capsys, "report", path, "--preset", "impact", "--param", "element=UP:UP_1",
+                     "--param", "direction=down", "-o", target)
+    assert code == 0 and "DOWN_1" in target.read_text(encoding="utf-8")
+
+    code, _, err = run(capsys, "report", path, "--preset", "impact", "-o", tmp_path / "i2.html")
+    assert code == 2 and "« element » obligatoire" in err
+    code, _, err = run(capsys, "report", path, "--preset", "anomalies", "--param", "foo=1", "-o", tmp_path / "x.html")
+    assert code == 2 and "« foo »" in err
+    code, _, err = run(capsys, "report", path, "--preset", "anomalies", "--param", "sans_egal", "-o", tmp_path / "x.html")
+    assert code == 2 and "clé=valeur" in err
+    code, _, err = run(capsys, "report", path, "--preset", "inconnu", "-o", tmp_path / "x.html")
+    assert code == 2 and "inconnu" in err
+    assert not (tmp_path / "x.html").exists()
+
+
+def test_TU_REQTRACK_0340_a_report_sources(capsys, tmp_path, project_file):
+    custom = {"name": "perso", "title": "Rapport perso", "output": "rapports/perso.html",
+              "sections": [{"kind": "elements", "documents": ["UP"]}]}
+    path = project_file(reports=[custom])
+    code, out, _ = run(capsys, "report", path, "--name", "perso")
+    produced = path.parent / "rapports" / "perso.html"
+    assert code == 0 and produced.is_file() and "Rapport perso" in produced.read_text(encoding="utf-8")
+    code, _, _ = run(capsys, "report", path, "--name", "anomalies", "-o", tmp_path / "a.html")
+    assert code == 0 and (tmp_path / "a.html").is_file()
+
+    spec_file = tmp_path / "rapports.yaml"
+    spec_file.write_text("reports:\n  - name: un\n    sections: [{kind: summary}]\n"
+                         "  - name: deux\n    sections: [{kind: issues}]\n", encoding="utf-8")
+    code, _, _ = run(capsys, "report", path, "--spec", spec_file, "--name", "deux", "-o", tmp_path / "d.docx")
+    assert code == 0 and (tmp_path / "d.docx").is_file()
+
+    code, _, err = run(capsys, "report", path, "-o", tmp_path / "z.html")
+    assert code == 2 and "--preset, --spec ou --name" in err
+    code, _, err = run(capsys, "report", path, "--preset", "anomalies", "--name", "perso", "-o", tmp_path / "z.html")
+    assert code == 2 and "ne se combine" in err
+    code, _, err = run(capsys, "report", path, "--preset", "anomalies")
+    assert code == 2 and "aucun fichier de sortie" in err
+
+
+def test_TU_REQTRACK_0340_a_report_never_overwrites_documents(capsys, project_file):
+    path = project_file()
+    doc = path.parent / "UP.md"
+    before = digest(doc)
+    code, out, err = run(capsys, "report", path, "--preset", "anomalies", "--format", "html", "-o", doc)
+    assert code == 2 and "document source" in err and out == ""
+    assert digest(doc) == before
+
+
+# --------------------------------------------------------------------------- presets / init
+def test_TU_REQTRACK_0340_a_presets(capsys):
+    from reqtrack.reports import PRESETS
+    code, out, _ = run(capsys, "presets")
+    assert code == 0
+    for name in PRESETS:
+        assert any(line.startswith(name + " ") for line in out.splitlines())
+    blocks: dict[str, list[str]] = {}
+    for line in out.splitlines():
+        if line.startswith("    "):
+            blocks[current].append(line.strip())
+        else:
+            current = line.split()[0]
+            blocks[current] = []
+    assert blocks["impact"] == ["sections : impact", "paramètres : element"]
+    assert blocks["comparaison"] == ["sections : diff", "paramètres : snapshot"]
+    assert blocks["synthese_couverture"] == ["sections : summary, coverage, derived"]
+
+
+def test_TU_REQTRACK_0340_a_init(capsys, tmp_path):
+    target = tmp_path / "nouveau.rqtk.yaml"
+    code, out, _ = run(capsys, "init", target)
+    assert code == 0 and target.is_file() and "Projet modèle créé" in out
+    project = load_project(target)
+    assert validate_project(project, CHECKS.keys()) == []
+    assert {"SPECIFICATION", "BESOINS_WORD", "PLAN_TEST", "RAPPORT_TEST"} <= set(project.doc_types)
+    assert project.reports and project.checks and len(project.links) == 3
+    before = digest(target)
+    code, _, err = run(capsys, "init", target)
+    assert code == 2 and "existe déjà" in err and digest(target) == before
+
+
+# --------------------------------------------------------------------------- junit2md
+def test_TU_REQTRACK_0340_a_junit2md(capsys, tmp_path, junit_file):
+    out_md = tmp_path / "RTU.md"
+    args = ["junit2md", junit_file, "-o", out_md, "--id-pattern", r"TU_X_\d{4}_[a-z]"]
+    code, out, _ = run(capsys, *args, "--title", "Rapport unitaire", "--version", "2.0", "--date", "2026-12-09")
+    text = out_md.read_text(encoding="utf-8")
+    assert code == 0 and "Rapport de tests produit" in out
+    assert text.startswith("# Rapport unitaire")
+    assert "[Résultat] TU_X_0002_a : KO" in text and "[Version] 2.0" in text and "[Date] 2026-12-09" in text
+    code, _, err = run(capsys, *args)
+    assert code == 2 and "existe déjà" in err
+    assert run(capsys, *args, "--force")[0] == 0
+    code, _, err = run(capsys, "junit2md", junit_file, "-o", tmp_path / "x.md", "--id-pattern", "(")
+    assert code == 2 and "invalide" in err
+
+
+def test_TU_REQTRACK_0340_a_junit2md_protects_declared_documents(capsys, project_file, junit_file):
+    path = project_file()
+    doc = path.parent / "DOWN.md"
+    before = digest(doc)
+    code, _, err = run(capsys, "junit2md", junit_file, "-o", doc, "--id-pattern", "TU", "--force", "--project", path)
+    assert code == 2 and "document source" in err and digest(doc) == before
+
+
+# --------------------------------------------------------------------------- snapshot / diff
+def test_TU_REQTRACK_0340_a_snapshot_and_diff(capsys, tmp_path, project_file):
+    path = project_file()
+    snap = tmp_path / "snap.yaml"
+    code, out, _ = run(capsys, "snapshot", path, "-o", snap)
+    assert code == 0 and snap.is_file() and "(3 éléments)" in out
+    code, out, _ = run(capsys, "diff", path, snap)
+    assert code == 0 and "Aucune différence." in out
+
+    up = path.parent / "UP.md"
+    up.write_text(up.read_text(encoding="utf-8").replace("Premier", "Premier modifié")
+                  + "[R] UP_3 : Troisième\n", encoding="utf-8")
+    code, out, _ = run(capsys, "diff", path, snap, "--no-cache")
+    assert code == 0
+    assert "Ajoutés (1)\n  UP:UP_3" in out
+    assert "Modifiés (1)\n  UP:UP_1 (title, text_hash)" in out
+    assert "Impactés (1)\n  DOWN:DOWN_1" in out and "Supprimés (0)" in out
+
+    code, _, err = run(capsys, "diff", path, tmp_path / "absent.yaml")
+    assert code == 2 and "illisible" in err
+    code, _, err = run(capsys, "snapshot", path, "-o", up)
+    assert code == 2 and "document source" in err
+
+
+# --------------------------------------------------------------------------- journal, IHM, module
+def test_TU_REQTRACK_0340_a_verbose_logging(capsys, project_file, monkeypatch):
+    path = project_file()
+    code, _, err = run(capsys, "--verbose", "analyse", path, "-q")
+    assert code == 0 and "INFO analyse terminée" in err
+    assert logger.level == logging.DEBUG
+    assert sum(1 for h in logger.handlers if getattr(h, "_reqtrack_cli", False)) == 1
+    code, _, err = run(capsys, "analyse", path, "-q")
+    assert code == 0 and err == "" and logger.level == logging.INFO
+    assert not any(getattr(h, "_reqtrack_cli", False) for h in logger.handlers)
+
+    def broken(verbose):
+        raise OSError("journal indisponible")
+    monkeypatch.setattr(cli, "setup_logging", broken)
+    assert run(capsys, "analyse", path, "-q")[0] == 0
+
+
+def test_TU_REQTRACK_0340_a_gui_command(capsys, monkeypatch):
+    monkeypatch.setitem(sys.modules, "reqtrack.gui.app", None)       # tkinter indisponible
+    code, _, err = run(capsys, "gui")
+    assert code == 2 and "interface graphique indisponible" in err
+
+    calls = []
+    import types
+    fake = types.ModuleType("reqtrack.gui.app")
+    fake.main = lambda argv: calls.append(argv) or 0
+    monkeypatch.setitem(sys.modules, "reqtrack.gui.app", fake)
+    assert run(capsys, "gui", "projet.yaml")[0] == 0 and calls == [["projet.yaml"]]
+    monkeypatch.setattr(sys, "argv", ["reqtrack-gui", "autre.yaml", "ignoré"])
+    assert cli.gui_entry() == 0 and calls[-1] == ["autre.yaml"]
+
+
+def test_TU_REQTRACK_0340_a_module_entry(capsys, monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["reqtrack", "presets"])
+    with pytest.raises(SystemExit) as exc:
+        runpy.run_module("reqtrack", run_name="__main__")
+    assert exc.value.code == 0 and "synthese_couverture" in capsys.readouterr().out
