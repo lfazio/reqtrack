@@ -30,8 +30,8 @@ PARAMS = {"impact": {"element": "SRS:SP_REQTRACK_FR_0301_a"}}
 def test_TA_REQTRACK_0008_a_portability(platform, python, docs_copy, tmp_path, expected_docs, monkeypatch):
     current = f"{sys.version_info.major}.{sys.version_info.minor}"
     if not sys.platform.startswith(platform) or current != python:
-        pytest.skip(f"Non exécuté : poste {PLATFORMS[platform]} avec Python {python} indisponible pour la campagne "
-                    f"(poste {sys.platform}, Python {current})")
+        pytest.skip(f"poste {PLATFORMS[platform]} avec Python {python} indisponible "
+                    f"(campagne sous {sys.platform}, Python {current})")
     # 1. installation : le paquet et ses dépendances sont importables
     for module in ("reqtrack", "docx", "pdfplumber", "openpyxl", "yaml"):
         __import__(module)

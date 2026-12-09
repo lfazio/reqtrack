@@ -56,6 +56,9 @@ class CaseResult:
         if VERDICTS[outcome] == FAIL:
             self.verdict = FAIL
             label = tr(f"junit.outcome.{outcome}")
+            prefix = re.match(rf"{re.escape(label)}\s*(?::\s*|$)", message, re.IGNORECASE)
+            if prefix:                                            # libellé déjà en tête du message
+                message = message[prefix.end():]
             self.reasons.append(f"{label} : {message} ({name})" if message else f"{label} ({name})")
 
     @property

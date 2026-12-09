@@ -3,272 +3,192 @@
 | Référence | RTU_REQTRACK |
 |---|---|
 | Version | 1.0 (indice a) |
-| Date | 2026-12-08 |
+| Date | 2026-12-09 |
 | Plan exécuté | PTU_REQTRACK |
 | Niveau vérifié | SDD_REQTRACK |
-| Version du logiciel | 0.0.0 (non livré) |
-| Statut | Gabarit — campagne non exécutée |
+| Version du logiciel | 0.1.0 |
+| Statut | Campagne exécutée |
 
 ## 1. Objet
 
-Ce rapport consigne les résultats de l'exécution du plan PTU_REQTRACK. Il est déclaré document modificateur de PTU_REQTRACK (`modifies: PTU` dans le projet) : chaque bloc complète le cas de même identifiant du plan, dont il ne reprend que le résultat. Chaque résultat suit le gabarit `[Test] <identifiant du cas> : <titre>` (titre facultatif), puis `[Resultat] PASS` (réussi) ou `[Resultat] FAIL` (échoué ou non exécuté) ; tout FAIL est suivi de `[Justification] <texte de la justification>`. La version du logiciel et la date de la campagne figurent dans l'en-tête. Exécution : automatisée (pytest) — remplacé par la sortie de `reqtrack junit2md`.
+Ce rapport consigne les résultats de l'exécution du plan PTU_REQTRACK. Il est déclaré document modificateur de PTU_REQTRACK (`modifies: PTU` dans le projet) : chaque bloc complète le cas de même identifiant du plan, dont il ne reprend que le résultat. Chaque résultat suit le gabarit `[Test] <identifiant du cas> : <titre>` (titre facultatif), puis `[Resultat] PASS` (réussi) ou `[Resultat] FAIL` (échoué ou non exécuté) ; tout FAIL est suivi de `[Justification] <texte de la justification>`. La version du logiciel et la date de la campagne figurent dans l'en-tête. Exécution : automatisée (pytest).
 
 ## 2. Synthèse
 
+Rapport généré par REQTRACK à partir de « junit_unit.xml » le 2026-12-09.
+
+Version testée : 0.1.0. Campagne du 2026-12-09 : 225 essais pytest du répertoire `tests/unit` (225 réussis, 0 en échec, 0 non exécutés), Python 3.12.3 sous Linux. Un cas est PASS si tous ses essais réussissent, FAIL sinon (échec ou essai non exécuté), avec la justification.
+
 | Cas | PASS | FAIL |
 |---|---|---|
-| 42 | 0 | 42 |
+| 42 | 42 | 0 |
 
 ## 3. Résultats
 
-[Test] TU_REQTRACK_0010_a
+[Test] TU_REQTRACK_0010_a : Import paresseux des dépendances
 
-[Resultat] FAIL
+[Resultat] PASS
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Test] TU_REQTRACK_0020_a : Ouverture de fichier et répertoire de configuration
 
-[Test] TU_REQTRACK_0020_a
+[Resultat] PASS
 
-[Resultat] FAIL
+[Test] TU_REQTRACK_0030_a : Fonction de traduction
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Resultat] PASS
 
-[Test] TU_REQTRACK_0030_a
+[Test] TU_REQTRACK_0040_a : Lecture et écriture des textes
 
-[Resultat] FAIL
+[Resultat] PASS
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Test] TU_REQTRACK_0050_a : Hiérarchie d'exceptions
 
-[Test] TU_REQTRACK_0040_a
+[Resultat] PASS
 
-[Resultat] FAIL
+[Test] TU_REQTRACK_0060_a : Inspection de l'organisation du code et des tests
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Resultat] PASS
 
-[Test] TU_REQTRACK_0050_a
+[Test] TU_REQTRACK_0070_a : Texte source et localisation
 
-[Resultat] FAIL
+[Resultat] PASS
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Test] TU_REQTRACK_0080_a : Règles et compilation
 
-[Test] TU_REQTRACK_0060_a
+[Resultat] PASS
 
-[Resultat] FAIL
+[Test] TU_REQTRACK_0090_a : Classes Projet et Élément
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Resultat] PASS
 
-[Test] TU_REQTRACK_0070_a
+[Test] TU_REQTRACK_0100_a : Chargement, enregistrement et schéma YAML
 
-[Resultat] FAIL
+[Resultat] PASS
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Test] TU_REQTRACK_0110_a : Validation du projet
 
-[Test] TU_REQTRACK_0080_a
+[Resultat] PASS
 
-[Resultat] FAIL
+[Test] TU_REQTRACK_0120_a : Bibliothèque de types et préférences
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Resultat] PASS
 
-[Test] TU_REQTRACK_0090_a
+[Test] TU_REQTRACK_0130_a : Extracteur DOCX
 
-[Resultat] FAIL
+[Resultat] PASS
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Test] TU_REQTRACK_0140_a : Extracteur PDF
 
-[Test] TU_REQTRACK_0100_a
+[Resultat] PASS
 
-[Resultat] FAIL
+[Test] TU_REQTRACK_0150_a : Extracteur texte
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Resultat] PASS
 
-[Test] TU_REQTRACK_0110_a
+[Test] TU_REQTRACK_0160_a : Extracteur JUnit
 
-[Resultat] FAIL
+[Resultat] PASS
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Test] TU_REQTRACK_0170_a : Prétraitement
 
-[Test] TU_REQTRACK_0120_a
+[Resultat] PASS
 
-[Resultat] FAIL
+[Test] TU_REQTRACK_0180_a : Découpage
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Resultat] PASS
 
-[Test] TU_REQTRACK_0130_a
+[Test] TU_REQTRACK_0190_a : Références et attributs
 
-[Resultat] FAIL
+[Resultat] PASS
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Test] TU_REQTRACK_0200_a : Cache de capture
 
-[Test] TU_REQTRACK_0140_a
+[Resultat] PASS
 
-[Resultat] FAIL
+[Test] TU_REQTRACK_0210_a : Index et cycles de documents
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Resultat] PASS
 
-[Test] TU_REQTRACK_0150_a
+[Test] TU_REQTRACK_0220_a : Résolution des références
 
-[Resultat] FAIL
+[Resultat] PASS
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Test] TU_REQTRACK_0230_a : Couverture et dérivés
 
-[Test] TU_REQTRACK_0160_a
+[Resultat] PASS
 
-[Resultat] FAIL
+[Test] TU_REQTRACK_0240_a : Vérifications intégrées
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Resultat] PASS
 
-[Test] TU_REQTRACK_0170_a
+[Test] TU_REQTRACK_0250_a : Vérifications déclaratives
 
-[Resultat] FAIL
+[Resultat] PASS
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Test] TU_REQTRACK_0260_a : Verdicts, statut des tests et tests sans résultat
 
-[Test] TU_REQTRACK_0180_a
+[Resultat] PASS
 
-[Resultat] FAIL
+[Test] TU_REQTRACK_0270_a : Statut de vérification et propagation
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Resultat] PASS
 
-[Test] TU_REQTRACK_0190_a
+[Test] TU_REQTRACK_0280_a : Parcours d'impact
 
-[Resultat] FAIL
+[Resultat] PASS
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Test] TU_REQTRACK_0290_a : Instantané et comparaison
 
-[Test] TU_REQTRACK_0200_a
+[Resultat] PASS
 
-[Resultat] FAIL
+[Test] TU_REQTRACK_0300_a : Orchestrateur
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Resultat] PASS
 
-[Test] TU_REQTRACK_0210_a
+[Test] TU_REQTRACK_0310_a : Spécification, constructeurs et rapports types
 
-[Resultat] FAIL
+[Resultat] PASS
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Test] TU_REQTRACK_0320_a : Rendus et génération
 
-[Test] TU_REQTRACK_0220_a
+[Resultat] PASS
 
-[Resultat] FAIL
+[Test] TU_REQTRACK_0330_a : Conversion JUnit
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Resultat] PASS
 
-[Test] TU_REQTRACK_0230_a
+[Test] TU_REQTRACK_0340_a : Analyse des arguments et codes de sortie
 
-[Resultat] FAIL
+[Resultat] PASS
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Test] TU_REQTRACK_0350_a : Application et exécuteur d'analyse
 
-[Test] TU_REQTRACK_0240_a
+[Resultat] PASS
 
-[Resultat] FAIL
+[Test] TU_REQTRACK_0360_a : Éditeurs
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Resultat] PASS
 
-[Test] TU_REQTRACK_0250_a
+[Test] TU_REQTRACK_0370_a : Vues d'analyse
 
-[Resultat] FAIL
+[Resultat] PASS
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Test] TU_REQTRACK_0380_a : Testeur regex et assistant de rapport
 
-[Test] TU_REQTRACK_0260_a
+[Resultat] PASS
 
-[Resultat] FAIL
+[Test] TU_REQTRACK_0390_a : Algorithme de classification de dérivation
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Resultat] PASS
 
-[Test] TU_REQTRACK_0270_a
+[Test] TU_REQTRACK_0400_a : Journalisation
 
-[Resultat] FAIL
+[Resultat] PASS
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Test] TU_REQTRACK_0410_a : Garde d'écriture
 
-[Test] TU_REQTRACK_0280_a
+[Resultat] PASS
 
-[Resultat] FAIL
+[Test] TU_REQTRACK_0420_a : Documents modificateurs
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
-
-[Test] TU_REQTRACK_0290_a
-
-[Resultat] FAIL
-
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
-
-[Test] TU_REQTRACK_0300_a
-
-[Resultat] FAIL
-
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
-
-[Test] TU_REQTRACK_0310_a
-
-[Resultat] FAIL
-
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
-
-[Test] TU_REQTRACK_0320_a
-
-[Resultat] FAIL
-
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
-
-[Test] TU_REQTRACK_0330_a
-
-[Resultat] FAIL
-
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
-
-[Test] TU_REQTRACK_0340_a
-
-[Resultat] FAIL
-
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
-
-[Test] TU_REQTRACK_0350_a
-
-[Resultat] FAIL
-
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
-
-[Test] TU_REQTRACK_0360_a
-
-[Resultat] FAIL
-
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
-
-[Test] TU_REQTRACK_0370_a
-
-[Resultat] FAIL
-
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
-
-[Test] TU_REQTRACK_0380_a
-
-[Resultat] FAIL
-
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
-
-[Test] TU_REQTRACK_0390_a
-
-[Resultat] FAIL
-
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
-
-[Test] TU_REQTRACK_0400_a
-
-[Resultat] FAIL
-
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
-
-[Test] TU_REQTRACK_0410_a
-
-[Resultat] FAIL
-
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
-
-[Test] TU_REQTRACK_0420_a
-
-[Resultat] FAIL
-
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Resultat] PASS

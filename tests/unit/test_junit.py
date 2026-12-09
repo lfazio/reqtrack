@@ -124,3 +124,13 @@ def test_TU_REQTRACK_0330_a_templates_and_overwrite(xml, tmp_path):
     assert out.read_text(encoding="utf-8") == "existant"
     junit_to_markdown(xml, out, ID, force=True)
     assert out.read_text(encoding="utf-8").startswith("# Rapport de tests")
+
+
+def test_TU_REQTRACK_0330_a_outcome_label_not_repeated():
+    from reqtrack.core.junit import CaseResult
+    r = CaseResult("TU_X_0001_a")
+    r.add("c::test_a", "skipped", "Non exécuté : poste absent")
+    r.add("c::test_b", "skipped", "non exécuté")
+    r.add("c::test_c", "failed", "Échec du calcul")                  # libellé suivi d'un mot : conservé
+    assert r.justification == ("Non exécuté : poste absent (c::test_a); Non exécuté (c::test_b); "
+                               "Échec : Échec du calcul (c::test_c)")

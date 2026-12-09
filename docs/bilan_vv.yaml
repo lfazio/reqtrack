@@ -1,0 +1,15 @@
+# Bilan de vérification et de validation de REQTRACK, produit à l'issue d'une campagne
+# (docs/run_campaign.py) : reqtrack report docs/reqtrack_docs.rqtk.yaml --spec docs/bilan_vv.yaml
+name: bilan_vv
+title: REQTRACK — Bilan de vérification et de validation
+author: Campagne de tests REQTRACK
+format: html
+output: ../build/bilan_vv.html
+sections:
+  - {kind: summary, title: Documents analysés}
+  - {kind: vv_summary, title: Synthèse V&V par niveau}
+  - {kind: coverage, title: Couverture des liens}
+  - {kind: failed_tests, title: Cas en échec ou non exécutés}
+  - {kind: verification_matrix, title: Matrice de vérification}
+  - {kind: derived, title: Exigences dérivées, options: {counts_only: true}}
+  - {kind: issues, title: Anomalies}

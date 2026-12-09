@@ -3,104 +3,80 @@
 | Référence | RTI_REQTRACK |
 |---|---|
 | Version | 1.0 (indice a) |
-| Date | 2026-12-08 |
+| Date | 2026-12-09 |
 | Plan exécuté | PTI_REQTRACK |
 | Niveau vérifié | SDS_REQTRACK |
-| Version du logiciel | 0.0.0 (non livré) |
-| Statut | Gabarit — campagne non exécutée |
+| Version du logiciel | 0.1.0 |
+| Statut | Campagne exécutée |
 
 ## 1. Objet
 
-Ce rapport consigne les résultats de l'exécution du plan PTI_REQTRACK. Il est déclaré document modificateur de PTI_REQTRACK (`modifies: PTI` dans le projet) : chaque bloc complète le cas de même identifiant du plan, dont il ne reprend que le résultat. Chaque résultat suit le gabarit `[Test] <identifiant du cas> : <titre>` (titre facultatif), puis `[Resultat] PASS` (réussi) ou `[Resultat] FAIL` (échoué ou non exécuté) ; tout FAIL est suivi de `[Justification] <texte de la justification>`. La version du logiciel et la date de la campagne figurent dans l'en-tête. Exécution : automatisée (pytest) — remplacé par la sortie de `reqtrack junit2md`.
+Ce rapport consigne les résultats de l'exécution du plan PTI_REQTRACK. Il est déclaré document modificateur de PTI_REQTRACK (`modifies: PTI` dans le projet) : chaque bloc complète le cas de même identifiant du plan, dont il ne reprend que le résultat. Chaque résultat suit le gabarit `[Test] <identifiant du cas> : <titre>` (titre facultatif), puis `[Resultat] PASS` (réussi) ou `[Resultat] FAIL` (échoué ou non exécuté) ; tout FAIL est suivi de `[Justification] <texte de la justification>`. La version du logiciel et la date de la campagne figurent dans l'en-tête. Exécution : automatisée (pytest), interface graphique pilotée sous affichage virtuel.
 
 ## 2. Synthèse
 
+Rapport généré par REQTRACK à partir de « junit_integration.xml » le 2026-12-09.
+
+Version testée : 0.1.0. Campagne du 2026-12-09 : 21 essais pytest du répertoire `tests/integration` (21 réussis, 0 en échec, 0 non exécutés), Python 3.12.3 sous Linux. Un cas est PASS si tous ses essais réussissent, FAIL sinon (échec ou essai non exécuté), avec la justification.
+
 | Cas | PASS | FAIL |
 |---|---|---|
-| 14 | 0 | 14 |
+| 14 | 14 | 0 |
 
 ## 3. Résultats
 
-[Test] TI_REQTRACK_0010_a
+[Test] TI_REQTRACK_0010_a : Inspection de l'architecture
 
-[Resultat] FAIL
+[Resultat] PASS
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Test] TI_REQTRACK_0020_a : Chaîne de persistance du projet
 
-[Test] TI_REQTRACK_0020_a
+[Resultat] PASS
 
-[Resultat] FAIL
+[Test] TI_REQTRACK_0030_a : Extraction et capture par le registre
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Resultat] PASS
 
-[Test] TI_REQTRACK_0030_a
+[Test] TI_REQTRACK_0040_a : Cache de capture dans l'analyse
 
-[Resultat] FAIL
+[Resultat] PASS
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Test] TI_REQTRACK_0050_a : Analyse complète de bout en bout
 
-[Test] TI_REQTRACK_0040_a
+[Resultat] PASS
 
-[Resultat] FAIL
+[Test] TI_REQTRACK_0060_a : Impact et comparaison sur deux versions
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Resultat] PASS
 
-[Test] TI_REQTRACK_0050_a
+[Test] TI_REQTRACK_0070_a : Chaîne de génération des rapports
 
-[Resultat] FAIL
+[Resultat] PASS
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Test] TI_REQTRACK_0080_a : Boucle JUnit vers rapport de test
 
-[Test] TI_REQTRACK_0060_a
+[Resultat] PASS
 
-[Resultat] FAIL
+[Test] TI_REQTRACK_0090_a : Ligne de commande de bout en bout
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Resultat] PASS
 
-[Test] TI_REQTRACK_0070_a
+[Test] TI_REQTRACK_0100_a : IHM pilotée
 
-[Resultat] FAIL
+[Resultat] PASS
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Test] TI_REQTRACK_0110_a : Propagation des erreurs entre composants
 
-[Test] TI_REQTRACK_0080_a
+[Resultat] PASS
 
-[Resultat] FAIL
+[Test] TI_REQTRACK_0120_a : Classification de dérivation dans l'analyse
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Resultat] PASS
 
-[Test] TI_REQTRACK_0090_a
+[Test] TI_REQTRACK_0130_a : Garde d'écriture dans tous les composants
 
-[Resultat] FAIL
+[Resultat] PASS
 
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Test] TI_REQTRACK_0140_a : Boucle JUnit vers rapport modificateur
 
-[Test] TI_REQTRACK_0100_a
-
-[Resultat] FAIL
-
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
-
-[Test] TI_REQTRACK_0110_a
-
-[Resultat] FAIL
-
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
-
-[Test] TI_REQTRACK_0120_a
-
-[Resultat] FAIL
-
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
-
-[Test] TI_REQTRACK_0130_a
-
-[Resultat] FAIL
-
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
-
-[Test] TI_REQTRACK_0140_a
-
-[Resultat] FAIL
-
-[Justification] Non exécuté : campagne non exécutée (gabarit initial).
+[Resultat] PASS

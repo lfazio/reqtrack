@@ -394,9 +394,21 @@ ignorés. Sous Linux sans écran, lancez-les avec Xvfb :
 xvfb-run -a python -m pytest -q
 ```
 
-Le nom de chaque essai porte l'identifiant du cas de test (`test_TU_REQTRACK_0350_a_…`), ce
-qui permet de produire les rapports RTU et RTI avec `reqtrack junit2md`. Les essais ne modifient
-jamais `docs/` : ceux qui écrivent travaillent sur une copie dans un répertoire temporaire.
+Le nom de chaque essai porte l'identifiant du cas de test (`test_TU_REQTRACK_0350_a_…`,
+`test_TI_…`, `test_TV_…`, `test_TA_…` selon le répertoire), ce qui permet de produire les
+rapports RTU, RTI, RTV et RTA avec `reqtrack junit2md`. Les essais ne modifient jamais `docs/`
+ni `examples/` : ceux qui écrivent travaillent sur une copie dans un répertoire temporaire.
+
+Une campagne complète se lance par le script de développeur `docs/run_campaign.py` : pytest
+niveau par niveau (`tests/unit`, `integration`, `validation`, `acceptance`), rapports JUnit et
+captures d'écran des démonstrations dans `build/campagne/`, conversion par `reqtrack junit2md`,
+puis bilan V&V (`docs/bilan_vv.yaml`) en HTML, DOCX et XLSX dans `build/`. Avec
+`--update-docs`, le script (et non REQTRACK) remplace les résultats des rapports
+`docs/RT*_REQTRACK.md` en conservant leur en-tête :
+
+```bash
+xvfb-run -a python docs/run_campaign.py --update-docs
+```
 
 Organisation du code :
 
@@ -409,5 +421,6 @@ reqtrack/
   cli.py       ligne de commande
   guard.py     garde d'écriture (documents protégés, écritures atomiques)
 docs/          documentation d'ingénierie (cycle en V) et projet REQTRACK correspondant
-tests/         essais unitaires (TU) et d'intégration (TI)
+tests/         essais unitaires (TU), d'intégration (TI), de validation (TV) et d'acceptation (TA)
+examples/      projet d'exemple (DOCX, PDF, Markdown, JUnit) et générateur du jeu volumineux
 ```
