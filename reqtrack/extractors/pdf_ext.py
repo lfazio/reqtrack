@@ -10,8 +10,15 @@ from ..i18n import tr
 
 def _pages_pdfplumber(fh) -> list[str]:
     pdfplumber = require("pdfplumber")
+    texts = []
     with pdfplumber.open(fh) as pdf:
-        return [page.extract_text() or "" for page in pdf.pages]
+        for page in pdf.pages:
+            texts.append(page.extract_text() or "")
+            # Libère les objets de la page (caractères, mise en page) : sans cela, les objets de toutes
+            # les pages restent vivants et les passes du ramasse-miettes s'allongent au point de
+            # bloquer l'interface pendant l'analyse d'un document volumineux (SP_REQTRACK_NFR_0040_a).
+            page.close()
+    return texts
 
 
 def _pages_pypdf(fh) -> list[str]:

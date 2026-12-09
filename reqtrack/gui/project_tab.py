@@ -327,7 +327,7 @@ class ProjectTab(Tab):
         self._changed()
 
     def _changed(self) -> None:
-        self.app.mark_modified()
+        self.app.project_edited(self)
         self.fill()
 
     # ================================================================== boutons

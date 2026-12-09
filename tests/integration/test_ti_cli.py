@@ -69,8 +69,11 @@ def test_TI_REQTRACK_0090_a_cli_end_to_end(docs_copy, tmp_path, junit_file, expe
     code, _, err = reqtrack("report", docs_copy, "--preset", "anomalies", "--format", "html",
                             "-o", docs / "SRS_REQTRACK.md", cwd=work)
     assert code == 2 and "document source" in err
-    code, _, err = reqtrack("junit2md", junit_file, "-o", docs / "RTU_REQTRACK.md", "--id-pattern", "TU", cwd=work)
-    assert code == 2 and "existe déjà" in err
+    code, _, err = reqtrack("junit2md", junit_file, "-o", "RTU_essai.md", "--id-pattern", "TU", cwd=work)
+    assert code == 2 and "existe déjà" in err                # sortie existante, sans --force
+    code, _, err = reqtrack("junit2md", junit_file, "-o", docs / "RTU_REQTRACK.md", "--id-pattern", "TU",
+                            "--force", cwd=work)
+    assert code == 2 and "document source" in err            # déclaré par le projet voisin, même sans --project
     code, _, err = reqtrack("junit2md", junit_file, "-o", docs / "RTU_REQTRACK.md", "--id-pattern", "TU",
                             "--force", "--project", docs_copy, cwd=work)
     assert code == 2 and "document source" in err

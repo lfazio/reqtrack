@@ -11,9 +11,9 @@ from tkinter import ttk
 from ..core.model import Element
 from ..i18n import tr
 from .base import Tab
-from .widgets import PAD, ScrolledTree
+from .widgets import DERIVED_COLOR, KO_COLOR, OK_COLOR, PAD, ScrolledTree
 
-COLORS = {"covered": "#2e7d32", "uncovered": "#c62828", "derived": "#7b1fa2"}
+COLORS = {"covered": OK_COLOR, "uncovered": KO_COLOR, "derived": DERIVED_COLOR}
 
 
 def coverage_rows(result, label: str, only_uncovered: bool = False) -> list[tuple[Element, list[Element]]]:

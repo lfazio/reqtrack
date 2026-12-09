@@ -56,3 +56,17 @@ def test_TU_REQTRACK_0290_a_whitespace_only_not_modified(analysed):
     before = impact.make_snapshot(project(analysed))
     sds = "[R] A_1_a : a1\n\n\n[S] S_1_a,   S_2_a\n[R] A_2_a : a2\n[S] S_2_a\n"
     assert impact.diff_snapshot(project(analysed, sds=sds), before).empty
+
+
+def test_TU_REQTRACK_0290_a_revision_change_is_a_modification(analysed):
+    before = impact.make_snapshot(project(analysed))
+    srs = SRS.replace("S_1_a : s1", "S_1_b : s1")                   # indice a → b, même base
+    after = project(analysed, srs=srs)
+    d = impact.diff_snapshot(after, before)
+    assert d.added == [] and d.removed == []
+    assert d.modified == [(("SRS", "S_1_b"), ["revision", "text_hash"])]
+    assert set(d.impacted) == {("SDS", "A_1_a"), ("PT", "T_1_a")}     # aval par la référence obsolète
+    # deux nouvelles révisions pour une seule ancienne : la première est rapprochée, l'autre est ajoutée
+    srs2 = SRS.replace("S_1_a : s1", "S_1_b : s1") + "[R] S_1_c : autre révision\n[S] B_1\n"
+    d2 = impact.diff_snapshot(project(analysed, srs=srs2), before)
+    assert [k for k, _ in d2.modified] == [("SRS", "S_1_b")] and d2.added == [("SRS", "S_1_c")]

@@ -215,6 +215,13 @@ class App(tk.Tk):
         self.modified = modified
         self._update_title()
 
+    def project_edited(self, source=None) -> None:
+        """Un onglet a modifié la structure du projet : les autres onglets se resynchronisent."""
+        self.mark_modified()
+        for tab in self.tabs.values():
+            if tab is not source:
+                tab.project_edited()
+
     def _update_title(self) -> None:
         name = self.project_path.name if self.project_path else tr("gui.untitled")
         self.title(f"{'*' if self.modified else ''}{name} — REQTRACK {__version__}")

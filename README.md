@@ -16,7 +16,10 @@ Une interface graphique **tkinter** et une ligne de commande donnent accès aux 
 > REQTRACK n'écrit que le fichier projet (YAML), son cache, les instantanés, les rapports et
 > les fichiers que vous lui demandez explicitement de produire. Toute écriture passe par une
 > garde qui refuse tout chemin désignant un document déclaré, et ce refus s'applique même avec
-> `--force`. « Ouvrir le document » confie le fichier à l'application associée du système.
+> `--force`. Elle protège aussi les documents déclarés par les fichiers projet (`*.rqtk.yaml`)
+> du répertoire de destination et de ses deux parents, même lorsque ce projet n'est pas celui
+> en cours (par exemple `junit2md --force` sans `--project`). « Ouvrir le document » confie le
+> fichier à l'application associée du système.
 
 Aucun format d'exigence n'est codé en dur. Les types de documents, les règles de capture, les
 liens, les vérifications, les rapports personnalisés et les préférences sont décrits en YAML.
@@ -170,7 +173,9 @@ Particularités des formats :
 
 Le **testeur regex** de l'interface (onglet « Testeur regex ») surligne les correspondances et
 chaque groupe nommé dans sa couleur, sur un texte saisi ou sur un document chargé en lecture
-seule. Il peut ensuite copier l'expression dans une règle d'un type de document.
+seule. La liste « Extraire comme » charge le document avec l'extracteur et les options d'un
+type du projet (par exemple `style_prefix` pour un DOCX), c'est-à-dire tel que l'analyse le
+verra. Le testeur peut ensuite copier l'expression dans une règle d'un type de document.
 
 ## Interface graphique
 
@@ -302,6 +307,10 @@ suit le gabarit :
 
 [Justification] Échec : assert 1 == 2 (tests.unit.test_a::test_TU_REQTRACK_0010_a_ok)
 ```
+
+L'option `--template FICHIER` remplace ce gabarit ; ses champs sont `{id}`, `{title}`,
+`{title_suffix}`, `{verdict}`, `{justification}`, `{justification_block}`, `{message}`,
+`{cases}`, `{version}` et `{date}`.
 
 Avec `--project`, la conversion refuse d'écrire sur un document déclaré du projet, et les
 titres des cas sont repris des plans de test (documents de rôle `test`). Le fichier produit se

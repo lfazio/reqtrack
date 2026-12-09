@@ -12,7 +12,7 @@ from tkinter import ttk
 from ..core.model import Derivation, Element
 from ..i18n import tr
 from .base import Tab
-from .widgets import KO_COLOR, PAD, Debouncer, ScrolledTree, set_text
+from .widgets import DERIVED_COLOR, KO_COLOR, OK_COLOR, PAD, Debouncer, ScrolledTree, set_text
 
 FILTER_DELAY = 300
 ALL = "*"
@@ -107,7 +107,7 @@ class ElementsTab(Tab):
         panes.add(self.view, weight=3)
         self.detail = tk.Text(panes, wrap="word", width=60, state="disabled", font="TkDefaultFont")
         panes.add(self.detail, weight=2)
-        for tag, color in (("derived", "#7b1fa2"), ("failed", "#c62828"), ("verified", "#2e7d32")):
+        for tag, color in (("derived", DERIVED_COLOR), ("failed", KO_COLOR), ("verified", OK_COLOR)):
             self.view.tree.tag_configure(tag, foreground=color)
         self.view.tree.tag_configure("doc", font="TkHeadingFont")
         self.view.tree.bind("<<TreeviewOpen>>", self._on_open)

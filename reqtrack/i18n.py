@@ -33,6 +33,9 @@ MESSAGES: dict[str, str] = {
     "loc.paragraph": "§ {paragraph}",
     "loc.line": "l. {line}",
     # Garde d'écriture
+    "compat.missing": "Le module « {module} » est requis : pip install {pip}",
+    "compat.no_pdf": "Aucun moteur PDF disponible : pip install pdfplumber (ou pip install pypdf)",
+    "guard.mode": "mode d'écriture attendu : {mode}",
     "guard.protected": "écriture refusée : ce fichier est un document source du projet, que REQTRACK ne modifie jamais",
     "guard.exists": "écriture refusée : le fichier existe déjà (utiliser l'option d'écrasement pour le remplacer)",
     # Anomalies
@@ -198,6 +201,8 @@ MESSAGES: dict[str, str] = {
     "report.para.vv": "Statut de vérification des exigences, propagé des niveaux inférieurs : {propagate}.",
     # Rapports : erreurs
     "report.error.kind": "section {index} : type « {kind} » inconnu",
+    "report.error.bool": "booléen attendu : {value}",
+    "report.error.choice": "valeur attendue parmi {choices}",
     "report.error.column": "section {index} ({kind}) : colonne « {column} » inconnue",
     "report.error.sort": "section {index} ({kind}) : clé de tri « {column} » inconnue",
     "report.error.document": "section {index} ({kind}) : document « {alias} » inconnu",
@@ -250,6 +255,8 @@ MESSAGES: dict[str, str] = {
     "cli.help.title": "titre du rapport Markdown",
     "cli.help.version": "version testée",
     "cli.help.date": "date du rapport (défaut : aujourd'hui)",
+    "cli.help.junit_template": "fichier contenant le gabarit d'une entrée (champs {id}, {title}, {title_suffix}, {verdict}, {justification}, {justification_block}, {message}, {cases}, {version}, {date})",
+    "cli.template_unreadable": "gabarit illisible : {path} ({error})",
     "cli.help.force": "remplacer le fichier de sortie s'il existe (jamais un document déclaré)",
     "cli.help.junit_project": "projet dont les documents déclarés ne doivent pas être écrasés (refus même avec --force) "
                              "et dont les plans de test fournissent les titres des cas",
@@ -493,6 +500,7 @@ MESSAGES: dict[str, str] = {
     # Testeur regex
     "gui.regex.pattern": "Expression :",
     "gui.regex.load": "Charger un document…",
+    "gui.regex.as_type": "Extraire comme :",
     "gui.regex.copy": "Copier vers un type de document…",
     "gui.regex.position": "Position",
     "gui.regex.text": "Texte",

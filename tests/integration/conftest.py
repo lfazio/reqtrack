@@ -5,14 +5,5 @@ variantes modifiées) travaillent sur une copie dans un répertoire temporaire.
 """
 from __future__ import annotations
 
-import pytest
-
-from _docs import EXPECTED
-
-# ``docs_copy`` (copie de la documentation) est fourni par ``tests/conftest.py``.
-
-
-@pytest.fixture
-def expected_docs() -> dict:
-    from reqtrack.compat import read_text, yaml_load
-    return yaml_load(read_text(EXPECTED))
+# ``docs_copy`` (copie de la documentation) et ``expected_docs`` (valeurs attendues de son analyse,
+# ``expected_docs.yaml``) sont fournis par ``tests/conftest.py`` : la validation les utilise aussi.

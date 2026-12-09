@@ -4,6 +4,8 @@ Les documents déclarés dans le projet sont la base de données des exigences :
 modifie jamais. Toute écriture de fichier de l'outil passe par ce module, qui refuse :
 
 * toute destination égale à un document protégé (chemins résolus, liens symboliques suivis) ;
+* toute destination existante déclarée comme document par un projet (``*.rqtk.yaml``) de son
+  répertoire ou des deux répertoires parents, même si ce projet n'est pas celui en cours ;
 * toute destination existante lorsque l'écrasement n'est pas autorisé.
 """
 from __future__ import annotations
@@ -18,6 +20,8 @@ from .i18n import tr
 
 _lock = threading.Lock()
 _protected: set[str] = set()
+PROJECT_GLOB = "*.rqtk.yaml"
+NEIGHBOUR_LEVELS = 3                # répertoire de la destination et ses deux parents
 
 
 def _norm(path: str | Path) -> str:
@@ -53,9 +57,40 @@ def protect_project(project) -> None:
         _protected.update(paths)
 
 
+def _declared_by(project_file: Path) -> set[str]:
+    """Documents déclarés par un fichier projet (lecture YAML sûre ; projet illisible : ignoré)."""
+    from .compat import read_text, yaml_load
+    try:
+        data = yaml_load(read_text(project_file))
+        documents = (data.get("documents") if isinstance(data, dict) else None) or []
+        return {_norm(project_file.parent / str(d["path"])) for d in documents
+                if isinstance(d, dict) and d.get("path")}
+    except Exception:  # noqa: BLE001 — un projet voisin mal formé ne doit pas empêcher l'écriture
+        return set()
+
+
+def neighbour_documents(path: str | Path) -> set[str]:
+    """Documents déclarés par les projets du répertoire de ``path`` et de ses deux parents."""
+    directory = Path(_norm(path)).parent
+    found: set[str] = set()
+    for folder in [directory, *directory.parents][:NEIGHBOUR_LEVELS]:
+        try:
+            projects = sorted(folder.glob(PROJECT_GLOB))
+        except OSError:
+            continue
+        for project_file in projects:
+            found |= _declared_by(project_file)
+    return found
+
+
 def is_protected(path: str | Path) -> bool:
+    """Vrai pour un document protégé, ou pour un fichier existant déclaré par un projet voisin
+    (une conversion ``--force`` ou un rapport ne peut ainsi écraser le document d'un autre projet)."""
+    norm = _norm(path)
     with _lock:
-        return _norm(path) in _protected
+        if norm in _protected:
+            return True
+    return Path(norm).exists() and norm in neighbour_documents(norm)
 
 
 def check_writable(path: str | Path, overwrite: bool = True) -> Path:
@@ -71,7 +106,7 @@ def check_writable(path: str | Path, overwrite: bool = True) -> Path:
 def open_output(path: str | Path, mode: str = "w", overwrite: bool = True, **kwargs) -> IO:
     """Ouvre un fichier de sortie après contrôle ; crée les répertoires parents."""
     if not any(c in mode for c in "wax"):
-        raise ValueError(f"mode d'écriture attendu : {mode!r}")
+        raise ValueError(tr("guard.mode", mode=repr(mode)))
     path = check_writable(path, overwrite)
     path.parent.mkdir(parents=True, exist_ok=True)
     return open(path, mode, **kwargs)

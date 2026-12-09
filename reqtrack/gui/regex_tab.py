@@ -89,6 +89,10 @@ class RegexTab(Tab):
         self.debouncer = Debouncer(self, DELAY, self.update_matches)
         self.field = RegexField(top, optional=True, width=70, on_change=self._schedule)
         self.field.pack(side="left", fill="x", expand=True, padx=PAD)
+        ttk.Label(top, text=tr("gui.regex.as_type")).pack(side="left")
+        self.as_type = tk.StringVar(self, "")              # extraction selon un type du projet (options comprises)
+        self.type_box = ttk.Combobox(top, textvariable=self.as_type, state="readonly", width=18, values=[""])
+        self.type_box.pack(side="left", padx=(0, PAD))
         ttk.Button(top, text=tr("gui.regex.load"), command=self.on_load).pack(side="left")
         ttk.Button(top, text=tr("gui.regex.copy"), command=self.on_copy).pack(side="left", padx=PAD)
         self.status = tk.Label(self, anchor="w")
@@ -201,10 +205,24 @@ class RegexTab(Tab):
             self.text.see(f"1.0 + {m.start} chars")
 
     # ------------------------------------------------------------------ chargement
+    def set_project(self, project) -> None:
+        self._fill_types()
+
+    def project_edited(self) -> None:
+        self._fill_types()
+
+    def _fill_types(self) -> None:
+        names = list(self.project.doc_types)
+        self.type_box.configure(values=[""] + names)
+        if self.as_type.get() not in names:
+            self.as_type.set("")
+
     def on_load(self) -> None:
+        """Charge un document ; si un type est choisi, avec son extracteur et ses options d'extraction."""
         path = self.app.dialogs.ask_open_file(self, tr("gui.regex.load"), (), str(self.project.base_dir))
         if path:
-            self.load_document(path)
+            dt = self.project.doc_types.get(self.as_type.get())
+            self.load_document(path, dt.extractor if dt else None, dt.extractor_options if dt else None)
 
     def load_document(self, path, extractor: str | None = None, options: dict | None = None):
         """Extraction en arrière-plan (lecture seule) puis affichage du texte."""

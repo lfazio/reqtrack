@@ -22,6 +22,7 @@ from ..reports.builders import natural_key
 PAD = 4
 OK_COLOR = "#2e7d32"
 KO_COLOR = "#c62828"
+DERIVED_COLOR = "#7b1fa2"           # exigences dérivées (éléments, couverture, cycle en V)
 GREY = "#757575"
 
 

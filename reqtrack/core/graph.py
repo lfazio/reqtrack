@@ -165,7 +165,7 @@ class TraceGraph:
         return cycles
 
     # ------------------------------------------------------------------ résolution
-    def _revision_base(self, alias: str, ident: str) -> str | None:
+    def revision_base(self, alias: str, ident: str) -> str | None:
         dt = self.doc_type(alias)
         if dt is None or dt.revision is None:
             return None
@@ -179,7 +179,7 @@ class TraceGraph:
         if alias not in cache:
             idx: dict[str, Element] = {}
             for e in self.index.get(alias, {}).values():
-                base = self._revision_base(alias, e.id)
+                base = self.revision_base(alias, e.id)
                 if base is not None:
                     idx[base] = e
             cache[alias] = idx
@@ -212,7 +212,7 @@ class TraceGraph:
                     if found:
                         continue
                     for link in candidates:
-                        base = self._revision_base(link.upstream, ref.target)
+                        base = self.revision_base(link.upstream, ref.target)
                         current = self._revision_index(link.upstream).get(base) if base else None
                         if current is not None:
                             ref.status, ref.resolved_doc, ref.current = OBSOLETE, link.upstream, current.id
@@ -240,7 +240,7 @@ class TraceGraph:
             for m in self.modifier_index.get(alias, {}).values():
                 target, status = targets.get(m.id), RESOLVED
                 if target is None:
-                    base = self._revision_base(target_alias, m.id)
+                    base = self.revision_base(target_alias, m.id)
                     target = self._revision_index(target_alias).get(base) if base else None
                     status = OBSOLETE if target is not None else UNKNOWN
                 self.modification_status[m.key] = (status, target.id if target is not None else None)

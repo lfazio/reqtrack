@@ -612,13 +612,13 @@ def _coerce(option: ParamSpec, value: Any) -> Any:
             return True
         if str(value).strip().lower() in ("0", "false", "non", "no", "faux", "off", ""):
             return False
-        raise ValueError(f"booléen attendu : {value!r}")
+        raise ValueError(tr("report.error.bool", value=repr(value)))
     if option.kind == "list":
         if isinstance(value, str):
             return [v.strip() for v in value.split(",") if v.strip()]
         return [str(v) for v in value]
     if option.kind == "choice" and option.choices and value not in option.choices:
-        raise ValueError(f"valeur attendue parmi {', '.join(map(str, option.choices))}")
+        raise ValueError(tr("report.error.choice", choices=", ".join(map(str, option.choices))))
     return str(value)
 
 

@@ -502,7 +502,7 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 
 1. Charger `SRS_REQTRACK.docx` dans le testeur et saisir l'expression de début d'exigence de la SRS.
 
-[Résultat attendu] Les correspondances et les groupes `id` et `title` sont surlignés de couleurs différentes ; la liste présente 92 correspondances avec leurs groupes.
+[Résultat attendu] Les correspondances et les groupes `id` et `title` sont surlignés de couleurs différentes ; la liste présente une correspondance par exigence de la SRS, avec ses groupes.
 
 [Test] TV_REQTRACK_0380_a : Exigences dérivées dans l'interface
 
@@ -534,7 +534,7 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 1. Générer chaque rapport type dans chaque format avec logo.
 2. Relire le HTML (absence de ressource externe, sommaire, classes de statut), le DOCX (titres, tableaux) et le XLSX (feuilles, filtres, volets figés, remplissages) par programme.
 
-[Résultat attendu] Trente fichiers produits, conformes aux caractéristiques attendues, avec titre, auteur, date, projet, version et logo.
+[Résultat attendu] Trente-trois fichiers produits (onze rapports types, trois formats), conformes aux caractéristiques attendues, avec titre, auteur, date, projet, version et logo.
 
 [Test] TV_REQTRACK_0370_a : Rapport des exigences dérivées
 

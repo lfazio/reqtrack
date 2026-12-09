@@ -301,3 +301,17 @@ def test_TU_REQTRACK_0340_a_module_entry(capsys, monkeypatch):
     with pytest.raises(SystemExit) as exc:
         runpy.run_module("reqtrack", run_name="__main__")
     assert exc.value.code == 0 and "synthese_couverture" in capsys.readouterr().out
+
+
+def test_TU_REQTRACK_0340_a_junit2md_template_file(capsys, tmp_path, junit_file):
+    template = tmp_path / "gabarit.txt"
+    template.write_text("- {id} : {verdict}{justification_block}\n", encoding="utf-8")
+    out_md = tmp_path / "RTU.md"
+    code, _, err = run(capsys, "junit2md", junit_file, "-o", out_md, "--id-pattern", r"TU_X_\d{4}_[a-z]",
+                       "--template", template)
+    assert code == 0, err
+    text = out_md.read_text(encoding="utf-8")
+    assert "- TU_X_0001_a : PASS\n" in text and "- TU_X_0002_a : FAIL" in text
+    code, _, err = run(capsys, "junit2md", junit_file, "-o", tmp_path / "x.md", "--id-pattern", "TU",
+                       "--template", tmp_path / "absent.txt")
+    assert code == 2 and "gabarit illisible" in err

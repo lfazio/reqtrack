@@ -363,6 +363,16 @@ def test_TU_REQTRACK_0360_a_checks_tab(mini_app):
     tab.on_remove()
     assert [c.name for c in app.project.checks] == ["justification IADT"]
 
+    # documents ajoutés ou retirés dans l'onglet Projet : liste resynchronisée, sélection conservée
+    tab.set_documents(["UP", "RES"])
+    project = app.tab("project")
+    project.add_document(app.project.base_dir / "nouveau.md", alias="NEW", doc_type=app.project.documents[0].type)
+    assert list(tab.documents.get(0, "end")) == ["UP", "DOWN", "TST", "RES", "NEW"]
+    assert [tab.documents.get(i) for i in tab.documents.curselection()] == ["UP", "RES"]
+    project.remove_document("RES")
+    assert list(tab.documents.get(0, "end")) == ["UP", "DOWN", "TST", "NEW"]
+    assert [tab.documents.get(i) for i in tab.documents.curselection()] == ["UP"]
+
 
 def test_TU_REQTRACK_0360_a_project_modifier_documents(mini_app):
     app = mini_app

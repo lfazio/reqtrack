@@ -437,6 +437,13 @@ def _copy_files(sources, target: Path) -> None:
 
 
 @pytest.fixture
+def expected_docs() -> dict:
+    """Valeurs attendues de l'analyse de la documentation REQTRACK (``integration/expected_docs.yaml``)."""
+    from reqtrack.compat import read_text, yaml_load
+    return yaml_load(read_text(Path(__file__).parent / "integration" / "expected_docs.yaml"))
+
+
+@pytest.fixture
 def docs_copy(tmp_path) -> Path:
     """Copie des documents Markdown et du projet de la documentation ; retourne le fichier projet.
     Les documents d'origine (``docs/``) ne sont jamais modifiés : les essais travaillent sur la copie."""
@@ -494,3 +501,19 @@ def screenshot(tmp_path):
         image.save(path)
         return path
     return _shot
+
+
+@pytest.fixture(scope="session")
+def unit_campaign(tmp_path_factory) -> dict:
+    """Essais unitaires exécutés une fois par session dans un sous-processus, avec mesure de la
+    couverture du cœur (TV_REQTRACK_0350_a, TA_REQTRACK_0011_a) : code de retour, sortie, taux."""
+    pytest.importorskip("pytest_cov")
+    import json
+    import subprocess
+    import sys
+    report = tmp_path_factory.mktemp("couverture") / "couverture.json"
+    proc = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/unit",
+                           "--cov=reqtrack.core", f"--cov-report=json:{report}"],
+                          cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=900)
+    percent = json.loads(report.read_text(encoding="utf-8"))["totals"]["percent_covered"] if report.is_file() else 0.0
+    return {"returncode": proc.returncode, "output": proc.stdout[-3000:] + proc.stderr[-2000:], "core_percent": percent}

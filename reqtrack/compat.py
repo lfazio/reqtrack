@@ -6,6 +6,7 @@ from pathlib import Path
 from types import ModuleType
 
 from .errors import MissingDependencyError
+from .i18n import tr
 
 
 def require(module: str, pip_name: str | None = None) -> ModuleType:
@@ -14,9 +15,7 @@ def require(module: str, pip_name: str | None = None) -> ModuleType:
         return importlib.import_module(module)
     except ImportError as exc:
         pkg = pip_name or module
-        raise MissingDependencyError(
-            f"Le module « {module} » est requis : pip install {pkg}"
-        ) from exc
+        raise MissingDependencyError(tr("compat.missing", module=module, pip=pkg)) from exc
 
 
 def pdf_backend() -> str:
@@ -27,9 +26,7 @@ def pdf_backend() -> str:
             return name
         except ImportError:
             continue
-    raise MissingDependencyError(
-        "Aucun moteur PDF disponible : pip install pdfplumber (ou pip install pypdf)"
-    )
+    raise MissingDependencyError(tr("compat.no_pdf"))
 
 
 def decode_text(data: bytes) -> str:

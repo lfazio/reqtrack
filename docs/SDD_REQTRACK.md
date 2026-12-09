@@ -85,7 +85,7 @@ Le module `log.py` configure un journal `logging` nommé `reqtrack` : niveau `IN
 
 [Exigence] SDD_REQTRACK_NFR_0090_a : Garde d'écriture
 
-Le module `guard.py` tient l'ensemble des chemins protégés (chemins résolus par `Path.resolve()`, comparés en minuscules sous Windows). `protect(paths)` ajoute des chemins, `protect_project(project)` remplace l'ensemble par les chemins de tous les documents déclarés (appelée par `load_project`, par l'orchestrateur avant l'analyse et par l'IHM à chaque modification des documents), `is_protected(path)` teste un chemin. `check_writable(path, overwrite=True)` lève `ProtectedPathError` si le chemin est protégé, ou s'il existe et que `overwrite` est faux. `open_output(path, mode, overwrite=True)`, `atomic_write_text(path, text, overwrite=True)`, `atomic_write_bytes(path, data, overwrite=True)` (fichier temporaire voisin contrôlé puis `os.replace`) et `compat.write_text` appellent `check_writable` avant toute ouverture en écriture ; c'est le seul moyen d'écriture utilisé par `project_io`, `cache`, `impact`, les rendus de rapport, `junit` (avec `overwrite` égal à l'option `--force`), les préférences et le journal. Les extracteurs ouvrent les documents par `open(path, "rb")` ou par les bibliothèques en lecture, sans sauvegarde.
+Le module `guard.py` tient l'ensemble des chemins protégés (chemins résolus par `Path.resolve()`, comparés en minuscules sous Windows). `protect(paths)` ajoute des chemins, `protect_project(project)` remplace l'ensemble par les chemins de tous les documents déclarés (appelée par `load_project`, par l'orchestrateur avant l'analyse et par l'IHM à chaque modification des documents), `is_protected(path)` teste un chemin : il est aussi vrai pour un fichier existant déclaré comme document par un fichier projet (`*.rqtk.yaml`) du répertoire de la destination ou de ses deux parents (`neighbour_documents(path)`, lecture YAML sûre, projet illisible ignoré), même si ce projet n'est pas celui en cours, de sorte qu'une conversion `--force` sans `--project` ou un rapport ne puisse écraser le document d'un autre projet. `check_writable(path, overwrite=True)` lève `ProtectedPathError` si le chemin est protégé, ou s'il existe et que `overwrite` est faux. `open_output(path, mode, overwrite=True)`, `atomic_write_text(path, text, overwrite=True)`, `atomic_write_bytes(path, data, overwrite=True)` (fichier temporaire voisin contrôlé puis `os.replace`) et `compat.write_text` appellent `check_writable` avant toute ouverture en écriture ; c'est le seul moyen d'écriture utilisé par `project_io`, `cache`, `impact`, les rendus de rapport, `junit` (avec `overwrite` égal à l'option `--force`), les préférences et le journal. Les extracteurs ouvrent les documents par `open(path, "rb")` ou par les bibliothèques en lecture, sans sauvegarde.
 
 [Source] AL_REQTRACK_NFR_0080_a
 
@@ -169,7 +169,7 @@ Parcourt les enfants de `document.element.body` : pour `w:p`, ajoute le texte du
 
 [Exigence] SDD_REQTRACK_FR_0130_a : Extracteur PDF
 
-Avec pdfplumber : `page.extract_text()` pour chaque page ; avec pypdf : `page.extract_text()`. Chaque ligne de page est un segment de localisation `(page, line)`. L'option `engine` force le moteur. Une page sans texte produit une ligne vide et un avertissement dans `TextSource.warnings`.
+Avec pdfplumber : `page.extract_text()` pour chaque page, puis `page.close()` qui libère les objets de la page (sans quoi les objets de toutes les pages restent vivants et allongent les passes du ramasse-miettes, qui suspendent l'IHM pendant l'analyse d'un document volumineux) ; avec pypdf : `page.extract_text()`. Chaque ligne de page est un segment de localisation `(page, line)`. L'option `engine` force le moteur. Une page sans texte produit une ligne vide et un avertissement dans `TextSource.warnings`.
 
 [Source] AL_REQTRACK_FR_0040_a
 
@@ -299,13 +299,13 @@ Types fournis, paramètres dans `params` : `id_pattern {pattern}` (fullmatch de 
 
 [Exigence] SDD_REQTRACK_FR_0310_a : Instantané
 
-`make_snapshot(result) -> dict` : `{schema_version, created, project: {name, version}, elements: {doc: {id: {title, text_hash: sha1(texte normalisé espaces), attributes, references: [cibles]}}}}` ; `save_snapshot(result, path)` et `load_snapshot(path)` en YAML.
+`make_snapshot(result) -> dict` : `{schema_version, created, project: {name, version}, elements: {doc: {id: {title, text_hash: sha1(texte normalisé espaces), attributes, references: [cibles]}}}}`, les blocs d'un document modificateur étant enregistrés sous l'alias de ce document (attributs capturés, sans surcouche) ; `save_snapshot(result, path)` et `load_snapshot(path)` en YAML.
 
 [Source] AL_REQTRACK_FR_0100_a
 
 [Exigence] SDD_REQTRACK_FR_0320_a : Comparaison
 
-`diff_snapshot(result, snapshot) -> SnapshotDiff(added, removed, modified: list[(key, champs)], impacted)` : comparaison par clé `(doc, id)` des champs `title`, `text_hash`, `attributes`, `references` ; `impacted` = union des parcours aval des éléments modifiés et, pour les supprimés, des éléments courants qui les référençaient.
+`diff_snapshot(result, snapshot) -> SnapshotDiff(added, removed, modified: list[(key, champs)], impacted)` : comparaison par clé `(doc, id)` des champs `title`, `text_hash`, `attributes`, `references` ; `impacted` = union des parcours aval des éléments modifiés et, pour les supprimés, des éléments courants qui les référençaient. Un élément ajouté dont le type déclare un motif de révision et dont la base est celle d'un unique élément supprimé du même document en est la nouvelle révision : il est rapporté comme modifié, le champ `revision` en tête des champs modifiés, et n'apparaît ni dans les ajoutés ni dans les supprimés (`TraceGraph.revision_base(alias, id)`).
 
 [Source] AL_REQTRACK_FR_0100_a
 
@@ -371,7 +371,7 @@ Dans `reports/__init__.py` : `RENDERERS: dict[format, func(ReportData, path)]`, 
 
 [Exigence] SDD_REQTRACK_FR_0420_a : Commandes
 
-`cli.main(argv=None) -> int`, option globale `--verbose`. `analyse PROJET [--no-cache] [--fail-on error|warning|info|never] [--quiet]` : affiche par lien la couverture et le nombre d'anomalies par sévérité. `report PROJET (--preset NOM | --spec FICHIER | --name NOM) [--format F] [-o SORTIE] [--param clé=valeur] [--no-cache]` (sortie par défaut : `output` de la spécification, relatif au répertoire du projet ; `--format` prioritaire sur le format de la spécification ; paramètre inconnu refusé). `presets`. `init FICHIER`. `junit2md XML -o SORTIE --id-pattern REGEX [--title T] [--version V] [--date D] [--force] [--project PROJET]` (avec `--project`, les documents déclarés du projet sont protégés par la garde, même avec `--force`). `snapshot PROJET -o FICHIER`. `diff PROJET INSTANTANÉ`. `gui [PROJET]` lance l'IHM (`gui.app.main`), également installée comme commande `reqtrack-gui`. Codes : 0, 1 si anomalie de sévérité au moins égale au seuil, 2 sur `ReqtrackError` ou argument invalide (message sur la sortie d'erreur).
+`cli.main(argv=None) -> int`, option globale `--verbose`. `analyse PROJET [--no-cache] [--fail-on error|warning|info|never] [--quiet]` : affiche par lien la couverture et le nombre d'anomalies par sévérité. `report PROJET (--preset NOM | --spec FICHIER | --name NOM) [--format F] [-o SORTIE] [--param clé=valeur] [--no-cache]` (sortie par défaut : `output` de la spécification, relatif au répertoire du projet ; `--format` prioritaire sur le format de la spécification ; paramètre inconnu refusé). `presets`. `init FICHIER`. `junit2md XML -o SORTIE --id-pattern REGEX [--title T] [--version V] [--date D] [--force] [--project PROJET] [--template FICHIER]` (`--template` : gabarit d'entrée lu dans un fichier ; avec `--project`, les documents déclarés du projet sont protégés par la garde, même avec `--force`). `snapshot PROJET -o FICHIER`. `diff PROJET INSTANTANÉ`. `gui [PROJET]` lance l'IHM (`gui.app.main`), également installée comme commande `reqtrack-gui`. Codes : 0, 1 si anomalie de sévérité au moins égale au seuil, 2 sur `ReqtrackError` ou argument invalide (message sur la sortie d'erreur).
 
 [Source] AL_REQTRACK_FR_0150_a
 
@@ -397,7 +397,7 @@ Champs nom, version, description, case « propager les statuts » ; `ttk.Treevie
 
 [Exigence] SDD_REQTRACK_FR_0460_a : Onglet Vérifications
 
-`Treeview` des vérifications (nom, type, sévérité, documents) ; formulaire dynamique construit d'après le descripteur de paramètres déclaré par chaque type de vérification du registre.
+`Treeview` des vérifications (nom, type, sévérité, documents) ; formulaire dynamique construit d'après le descripteur de paramètres déclaré par chaque type de vérification du registre. La liste des documents visés suit les modifications de l'onglet Projet (`App.project_edited` appelle `project_edited()` des autres onglets) en conservant la sélection.
 
 [Source] AL_REQTRACK_FR_0170_a
 
@@ -433,7 +433,7 @@ Anomalies : `Treeview` (sévérité, code, document, élément, message, localis
 
 [Exigence] SDD_REQTRACK_FR_0520_a : Onglet Testeur regex
 
-Champ d'expression avec cases d'options, bouton « Charger un document » (registre d'extracteurs), zone `tk.Text` ; à chaque modification (différée de 300 ms) : correspondance entière surlignée en jaune, chaque groupe nommé avec une couleur d'une palette cyclique ; `Treeview` des correspondances (n°, position, texte, groupes) ; bouton « Copier vers un type de document ».
+Champ d'expression avec cases d'options, liste « Extraire comme » (types du projet, tenue à jour par `set_project` et `project_edited`) et bouton « Charger un document » (registre d'extracteurs ; avec un type choisi, son extracteur et ses options d'extraction), zone `tk.Text` ; à chaque modification (différée de 300 ms) : correspondance entière surlignée en jaune, chaque groupe nommé avec une couleur d'une palette cyclique ; `Treeview` des correspondances (n°, position, texte, groupes) ; bouton « Copier vers un type de document ».
 
 [Source] AL_REQTRACK_FR_0190_a
 

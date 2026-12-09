@@ -29,5 +29,8 @@ class Tab(ttk.Frame):
     def set_project(self, project) -> None:
         """Projet courant modifié ou remplacé."""
 
+    def project_edited(self) -> None:
+        """Projet courant modifié par un autre onglet (documents, types, liens)."""
+
     def refresh(self, result) -> None:
         self.result = result

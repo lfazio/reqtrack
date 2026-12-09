@@ -73,7 +73,8 @@ def make_snapshot(result) -> dict:
         "schema_version": SCHEMA_VERSION,
         "created": datetime.now().isoformat(timespec="seconds"),
         "project": {"name": result.project.name, "version": result.project.version},
-        "elements": {alias: {e.id: element_record(e) for e in g.elements(alias)} for alias in g.doc_order},
+        # blocs des documents modificateurs compris : un résultat modifié apparaît dans la comparaison
+        "elements": {alias: {e.id: element_record(e) for e in g.document_elements(alias)} for alias in g.doc_order},
     }
 
 
@@ -100,25 +101,43 @@ class SnapshotDiff:
 
 
 FIELDS = ("title", "text_hash", "attributes", "references")
+# champ supplémentaire d'une modification : « revision » (indice de révision changé, même base)
 
 
 def diff_snapshot(result, snapshot: dict) -> SnapshotDiff:
     g: TraceGraph = result.graph
     old = snapshot.get("elements") or {}
-    current = {(alias, e.id): element_record(e) for alias in g.doc_order for e in g.elements(alias)}
+    current = {(alias, e.id): element_record(e) for alias in g.doc_order for e in g.document_elements(alias)}
     previous = {(alias, ident): rec for alias, recs in old.items() for ident, rec in (recs or {}).items()}
     diff = SnapshotDiff()
+    # changement d'indice de révision : l'élément supprimé de même base (motif de révision du type),
+    # s'il est le seul, est l'ancienne révision de l'élément ajouté
+    gone: dict[tuple, list[tuple]] = {}
+    for key in previous:
+        if key not in current:
+            base = g.revision_base(key[0], key[1])
+            if base is not None:
+                gone.setdefault((key[0], base), []).append(key)
+    renamed: dict[tuple, tuple] = {}
     for key in current:
+        old = key
         if key not in previous:
-            diff.added.append(key)
-        else:
-            changed = [f for f in FIELDS if (previous[key] or {}).get(f) != current[key][f]]
-            if changed:
-                diff.modified.append((key, changed))
-    diff.removed = [k for k in previous if k not in current]
+            candidates = gone.get((key[0], g.revision_base(key[0], key[1])), [])
+            if len(candidates) != 1 or candidates[0] in renamed.values():
+                diff.added.append(key)
+                continue
+            old = renamed[key] = candidates[0]
+        changed = [f for f in FIELDS if (previous[old] or {}).get(f) != current[key][f]]
+        if old != key:
+            changed.insert(0, "revision")
+        if changed:
+            diff.modified.append((key, changed))
+    diff.removed = [k for k in previous if k not in current and k not in renamed.values()]
     impacted: dict[tuple, None] = {}
     sources = {k for k, _ in diff.modified}
     for key in sources:
+        if g.is_modifier(key[0]):
+            continue                    # un bloc modificateur n'a pas d'aval
         for e in downstream(g, key)[1]:
             impacted[e.key] = None
     for doc, ident in diff.removed:

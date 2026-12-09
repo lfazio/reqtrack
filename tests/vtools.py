@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import subprocess
 import sys
 import textwrap
@@ -92,3 +93,118 @@ def open_and_analyse(app, project_path: Path, use_cache: bool = True, timeout: f
     worst = pump_until(app, lambda: not app.analysing, timeout)
     assert app.result is not None, "analyse non terminée"
     return worst
+
+
+def yaml_project(directory: Path, data: dict, name: str = "projet.rqtk.yaml", **documents: str) -> Path:
+    """Écrit les documents ``nom=contenu`` (``__`` → ``.``) puis le projet ``data`` sérialisé en YAML."""
+    import yaml
+    for filename, content in documents.items():
+        write(directory / filename.replace("__", "."), content)
+    base = {"schema_version": 1, "project": {"name": "Essai de validation", "version": "1.0"}}
+    path = directory / name
+    path.write_text(yaml.safe_dump({**base, **data}, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    return path
+
+
+# --------------------------------------------------------------------------- projet des exigences dérivées
+# Projet de TV_REQTRACK_0360_a, repris par TV_REQTRACK_0370_a (rapports) et TV_REQTRACK_0380_a (IHM).
+DERIVED_TYPE = {
+    "role": "exigence",
+    "element": {"start": r"^\[R\]\s+(?P<id>[A-Z]+_\d{2})\s*:\s*(?P<title>.+?)\s*$", "end": r"^(?=#)"},
+    "references": [{"name": "source", "pattern": r"^\[S\]\s*(?P<refs>.+)$", "item_pattern": r"[A-Z]+_\d{2}",
+                    "kind": "couvre"}],
+    "attributes": [{"name": "derivee", "pattern": r"^\[D\][ \t]*(?P<value>.*?)\s*$"}],
+    "derived": {"marker": r"^\[S\]\s*Dérivée\s*$", "justification_attribute": "derivee"},
+}
+DERIVED_UP = "[R] UP_01 : Amont un\n[R] UP_02 : Amont deux\n"
+DERIVED_DOWN = """
+[R] DN_01 : Tracée
+[S] UP_01
+[R] DN_02 : Dérivée justifiée
+[S] Dérivée
+[D] Besoin interne de journalisation
+[R] DN_03 : Dérivée sans justification
+[S] Dérivée
+[R] DN_04 : Dérivée à justification vide
+[S] Dérivée
+[D]
+[R] DN_05 : Sans référence ni marqueur
+[R] DN_06 : Marquée dérivée avec une référence
+[S] UP_02
+[S] Dérivée
+[D] Raison
+"""
+
+
+def _derived_classes():
+    from reqtrack.core.model import Derivation as D
+    return {"DN_01": D.TRACED, "DN_02": D.DERIVED_JUSTIFIED, "DN_03": D.DERIVED_UNJUSTIFIED,
+            "DN_04": D.DERIVED_UNJUSTIFIED, "DN_05": D.DERIVED_UNDECLARED, "DN_06": D.INCONSISTENT}
+
+
+DERIVED_CLASSES = _derived_classes()
+
+
+def derived_project(directory: Path, severity: str = "error", allow_derived: bool = True,
+                    with_option: bool = True) -> Path:
+    """Deux exigences amont, six aval couvrant chaque classe de dérivation ; vérifications de dérivation."""
+    import copy
+    up_type, down_type = copy.deepcopy(DERIVED_TYPE), copy.deepcopy(DERIVED_TYPE)
+    if not with_option:
+        del down_type["derived"]
+    checks = [{"name": "justifiées", "kind": "derived_justified", "severity": severity, "documents": ["DN"]},
+              {"name": "cohérence", "kind": "derived_consistency", "severity": "warning", "documents": ["DN"]},
+              {"name": "source", "kind": "reference_required", "severity": "error", "documents": ["DN"],
+               "params": {"allow_derived": allow_derived}}]
+    data = {"doc_types": {"UPT": up_type, "DNT": down_type},
+            "documents": [{"alias": "UP", "path": "up.md", "type": "UPT"}, {"alias": "DN", "path": "dn.md", "type": "DNT"}],
+            "links": [{"downstream": "DN", "upstream": "UP", "kind": "couvre"}], "checks": checks}
+    return yaml_project(directory, data, up__md=DERIVED_UP, dn__md=DERIVED_DOWN)
+
+
+# --------------------------------------------------------------------------- édition de copies
+_BLOCK = r"^\[(?:Exigence|Besoin|Test|Résultat)\]\s+{ident}\b.*?(?=^\[(?:Exigence|Besoin|Test|Résultat)\]\s|^#{{1,6}}\s|\Z)"
+
+
+def edit_element(path: Path, ident: str, transform) -> None:
+    """Remplace le bloc de l'élément ``ident`` d'une copie de document par ``transform(bloc)``."""
+    text = path.read_text(encoding="utf-8")
+    pattern = re.compile(_BLOCK.format(ident=re.escape(ident)), re.MULTILINE | re.DOTALL)
+    matches = list(pattern.finditer(text))
+    assert len(matches) == 1, (path.name, ident, len(matches))
+    m = matches[0]
+    path.write_text(text[:m.start()] + transform(m.group(0)) + text[m.end():], encoding="utf-8")
+
+
+def replace_source(block: str, new: str) -> str:
+    """Remplace la ligne ``[Source]`` d'un bloc (``new`` vide : ligne supprimée)."""
+    out, n = re.subn(r"^\[Source\][^\n]*\n?", new + ("\n" if new else ""), block, count=1, flags=re.MULTILINE)
+    assert n == 1, block
+    return out
+
+
+# --------------------------------------------------------------------------- relecture des rapports
+def read_html(path):
+    text = path.read_text(encoding="utf-8")
+    return {"text": text,
+            "sections": re.findall(r'<section id="(s\d+)"', text),
+            "toc": re.findall(r'<a href="#(s\d+)"', text),
+            "rows": [b.count("<tr") for b in re.findall(r"<tbody>(.*?)</tbody>", text, re.S)]}
+
+
+def read_docx(path):
+    import docx
+    doc = docx.Document(str(path))
+    return {"doc": doc, "title": [p.text for p in doc.paragraphs if p.style.name == "Title"],
+            "headings": [p.text for p in doc.paragraphs if p.style.name == "Heading 1"],
+            "header": [c.text for row in doc.tables[0].rows for c in row.cells] if doc.tables else [],
+            "rows": [len(t.rows) - 1 for t in doc.tables[1:]], "images": len(doc.inline_shapes)}
+
+
+def read_xlsx(path):
+    import openpyxl
+    wb = openpyxl.load_workbook(path)
+    first = wb.worksheets[0]
+    return {"wb": wb, "summary": first.title,
+            "header": [str(c.value) for row in first.iter_rows() for c in row if c.value is not None],
+            "images": len(getattr(first, "_images", [])), "rows": [ws.max_row - 1 for ws in wb.worksheets[1:]]}

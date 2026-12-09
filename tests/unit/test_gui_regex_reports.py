@@ -1,5 +1,7 @@
 """TU_REQTRACK_0380_a — testeur regex, onglet Rapports et assistant de rapport
 (SDD_REQTRACK_FR_0520_a, SDD_REQTRACK_FR_0530_a)."""
+import copy
+import dataclasses
 import re
 import tempfile
 import webbrowser
@@ -10,6 +12,8 @@ pytest.importorskip("tkinter")
 
 from reqtrack import system                                                      # noqa: E402
 from reqtrack.core.model import DocType, ElementRule, RegexSpec                 # noqa: E402
+from reqtrack.extractors import extract                                     # noqa: E402
+from reqtrack.gui import regex_tab                                          # noqa: E402
 from reqtrack.gui.regex_tab import PALETTE, TARGETS, copy_rule, find_matches, group_colors  # noqa: E402
 from reqtrack.gui.report_wizard import format_attributes, parse_attributes, section_label  # noqa: E402
 from reqtrack.gui.reports_tab import required_params                            # noqa: E402
@@ -98,7 +102,7 @@ def test_TU_REQTRACK_0380_a_regex_tab_highlighting(mini_app, pump):
     assert len(tab.matches) == 3
 
 
-def test_TU_REQTRACK_0380_a_regex_tab_load_and_copy(mini_app, pump):
+def test_TU_REQTRACK_0380_a_regex_tab_load_and_copy(mini_app, pump, monkeypatch):
     app = mini_app
     tab = app.tab("regex")
     up = app.project.base_dir / "UP.md"
@@ -117,6 +121,24 @@ def test_TU_REQTRACK_0380_a_regex_tab_load_and_copy(mini_app, pump):
     tab.on_load()
     pump(app, lambda: not app.tasks)
     assert tab.get_text().startswith("[R] A_1_a")
+    # « Extraire comme » : extracteur et options d'un type du projet
+    calls = []
+    monkeypatch.setattr(regex_tab, "extract", lambda path, options, name: calls.append((options, name)) or
+                        extract(path, options, name))
+    assert list(tab.type_box.cget("values")) == ["", *app.project.doc_types]
+    app.project.doc_types["REQ"].extractor_options = {"encoding": "utf-8"}
+    tab.as_type.set("REQ")
+    app.dialogs.open_files = [str(up)]
+    tab.on_load()
+    pump(app, lambda: not app.tasks)
+    assert calls == [({"encoding": "utf-8"}, app.project.doc_types["REQ"].extractor)]
+    tab.as_type.set("")
+    app.dialogs.open_files = [str(up)]
+    tab.on_load()
+    pump(app, lambda: not app.tasks)
+    assert calls[-1] == ({}, None)
+    app.tab("project").add_type(dataclasses.replace(copy.deepcopy(app.project.doc_types["REQ"]), name="REQ_BIS"))
+    assert list(tab.type_box.cget("values"))[-1] == "REQ_BIS"        # type ajouté dans l'onglet Projet
 
     app.mark_modified(False)
     tab.copy_to_doc_type("REQ", "attribute", "justification_bis")

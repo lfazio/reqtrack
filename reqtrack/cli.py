@@ -70,6 +70,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--date", metavar="D", help=tr("cli.help.date"))
     p.add_argument("--force", action="store_true", help=tr("cli.help.force"))
     p.add_argument("--project", metavar="PROJET", help=tr("cli.help.junit_project"))
+    p.add_argument("--template", metavar="FICHIER", help=tr("cli.help.junit_template"))
     p.set_defaults(func=cmd_junit2md)
 
     p = sub.add_parser("snapshot", help=tr("cli.help.snapshot"))
@@ -211,7 +212,14 @@ def cmd_junit2md(args) -> int:
         project = load_project(args.project)
         guard.protect_project(project)
         titles = titles_from_project(project)
-    path = junit_to_markdown(args.xml, args.output, args.id_pattern, title=args.title,
+    template = None
+    if args.template:               # gabarit d'entrée lu dans un fichier (champs {id}, {verdict}…)
+        from .compat import read_text
+        try:
+            template = read_text(args.template)
+        except OSError as exc:
+            raise ReportError(tr("cli.template_unreadable", path=args.template, error=exc)) from exc
+    path = junit_to_markdown(args.xml, args.output, args.id_pattern, template=template, title=args.title,
                              version=args.test_version, date=args.date, force=args.force, titles=titles)
     _out(tr("cli.junit_done", path=path))
     return EXIT_OK

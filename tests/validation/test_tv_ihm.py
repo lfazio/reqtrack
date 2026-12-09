@@ -1,0 +1,361 @@
+"""Validation — démonstrations dans l'interface graphique (méthode D), pilotées sous affichage
+virtuel ; chaque démonstration enregistre des captures d'écran (``$REQTRACK_SHOTS``).
+
+TV_REQTRACK_0020_a, TV_REQTRACK_0090_a, TV_REQTRACK_0270_a, TV_REQTRACK_0280_a, TV_REQTRACK_0290_a,
+TV_REQTRACK_0300_a, TV_REQTRACK_0320_a, TV_REQTRACK_0380_a.
+"""
+from __future__ import annotations
+
+import re
+import shutil
+import time
+from collections import Counter
+
+import pytest
+
+pytest.importorskip("tkinter")
+
+from reqtrack import system                                                      # noqa: E402
+from reqtrack.compat import read_text, yaml_load                                  # noqa: E402
+from reqtrack.core.model import CheckSpec, DocumentRef                            # noqa: E402
+from reqtrack.core.project_io import load_project                                 # noqa: E402
+from reqtrack.i18n import tr                                                      # noqa: E402
+
+from reqtrack.gui.widgets import DERIVED_COLOR                                  # noqa: E402
+
+from vtools import (ROOT, DERIVED_CLASSES, derived_project, fingerprints, open_and_analyse,  # noqa: E402
+                    pump_until, write)
+
+MAX_EVENT_S = 0.2          # SP_REQTRACK_NFR_0040_a : interface réactive
+
+
+# --------------------------------------------------------------------------- TV_0020
+def test_TV_REQTRACK_0020_a_user_preferences(make_app, tmp_path, screenshot):
+    prefs = tmp_path / "configuration"
+    first, second = derived_project(tmp_path / "p1"), derived_project(tmp_path / "p2")
+    app = make_app(prefs_dir=prefs)
+    assert app.prefs.recent_projects == []
+    assert app.open_project(first) and app.open_project(second)
+    app.geometry("1100x760+20+20")
+    app.update()
+    screenshot(app, "TV_0020_avant_fermeture")
+    app.quit_app()
+    assert (prefs / "settings.yaml").is_file()
+    assert yaml_load(read_text(prefs / "settings.yaml"))["schema_version"] == 1
+
+    again = make_app(prefs_dir=prefs)
+    again.update()
+    labels = [again.recent_menu.entrycget(i, "label") for i in range(again.recent_menu.index("end") + 1)]
+    assert labels[:2] == [str(second.resolve()), str(first.resolve())]
+    assert again.geometry().startswith("1100x760")
+    screenshot(again, "TV_0020_relance")
+
+
+# --------------------------------------------------------------------------- TV_0090
+def test_TV_REQTRACK_0090_a_type_library(make_app, docs_copy, tmp_path, expected_docs):
+    app = make_app()
+    assert app.open_project(docs_copy)
+    exported = app.export_types(tmp_path / "types.yaml")
+    assert exported and set(yaml_load(read_text(exported))["doc_types"]) == set(app.project.doc_types)
+    original = {n: t.to_dict() for n, t in app.project.doc_types.items()}
+
+    app.new_project()
+    assert app.project.doc_types == {}
+    names = app.import_types(exported)
+    assert names == {n: n for n in original}
+    assert {n: t.to_dict() for n, t in app.project.doc_types.items()} == original        # identiques
+    # utilisables immédiatement : un document SRS déclaré avec le type importé est analysé
+    project_tab = app.tab("project")
+    project_tab.add_document(docs_copy.parent / "SRS_REQTRACK.md", alias="SRS", doc_type="SRS")
+    worst = (app.run_analysis(), pump_until(app, lambda: not app.analysing))[1]
+    assert len(app.result.graph.elements("SRS")) == expected_docs["elements"]["SRS"]
+    assert worst < MAX_EVENT_S
+    # conflit de nom : renommage
+    names = app.import_types(exported)
+    assert names["SRS"] == "SRS_2" and set(app.project.doc_types) >= {"SRS", "SRS_2"}
+
+
+# --------------------------------------------------------------------------- TV_0270
+def test_TV_REQTRACK_0270_a_main_window_non_blocking(make_app, large_project, tmp_path, screenshot):
+    work = tmp_path / "large"
+    shutil.copytree(large_project.parent, work, ignore=shutil.ignore_patterns(".reqtrack_cache"))
+    app = make_app()
+    # fenêtre principale : menus, barre d'outils, onglets, barre d'état
+    menus = [app.menubar.entrycget(i, "label") for i in range(app.menubar.index("end") + 1)]
+    assert len(menus) == 5 and app.run_button.winfo_exists() and app.cancel_button.winfo_exists()
+    assert len(app.notebook.tabs()) == len(app.tabs) >= 9 and app.progress.winfo_exists()
+    assert app.open_project(work / large_project.name)
+    app.no_cache.set(True)
+    assert app.run_analysis()
+    progress, worst = set(), 0.0
+    app.select_tab("elements")
+    deadline = time.monotonic() + 120
+    sizes = ["1200x800", "1000x700", "1300x850"]
+    i = 0
+    while app.analysing:                         # défilement et redimensionnement pendant l'analyse
+        assert time.monotonic() < deadline
+        app.geometry(sizes[i % 3])
+        app.tab("elements").view.tree.yview_moveto((i % 10) / 10)
+        t0 = time.perf_counter()
+        app.update()
+        worst = max(worst, time.perf_counter() - t0)
+        progress.add(round(app.progress_var.get()))
+        i += 1
+        time.sleep(0.01)
+    app.update()
+    assert app.result is not None and sum(len(app.result.graph.elements(a)) for a in app.result.graph.doc_order) == 5000
+    assert len(progress) >= 3 and max(progress) == 100, sorted(progress)
+    assert worst < MAX_EVENT_S, f"événement traité en {worst * 1000:.0f} ms"
+    screenshot(app, "TV_0270_analyse_terminee")
+
+    # relance puis annulation : la main est rendue, les résultats précédents sont conservés
+    previous = app.result
+    assert app.run_analysis()
+    pump_until(app, lambda: app.progress_var.get() > 0 or not app.analysing, timeout=60)
+    app.cancel_analysis()
+    pump_until(app, lambda: not app.analysing, timeout=60)
+    assert app.result is previous
+    assert app.status_var.get() in (tr("gui.status.cancelled"), tr("gui.status.done", duration=app.result.duration)) \
+        or app.status_var.get().startswith(tr("gui.status.done", duration=0)[:10])
+    assert str(app.run_button.cget("state")) == "normal"
+
+
+# --------------------------------------------------------------------------- TV_0280
+REQ_DOC = "# Spécification\n\n[R] SPEC_01 : Première\n[S] BES_01\n[P] haute\n\n[R] SPEC_02 : Seconde\n[S] BES_02\n"
+BES_DOC = "[B] BES_01 : Besoin un\n[B] BES_02 : Besoin deux\n"
+
+
+def test_TV_REQTRACK_0280_a_project_type_and_check_editors(make_app, tmp_path, screenshot):
+    d = tmp_path / "nouveau"
+    write(d / "besoins.md", BES_DOC)
+    write(d / "spec.md", REQ_DOC)
+    app = make_app()
+    app.new_project()
+    tab = app.tab("project")
+    tab.project.base_dir = d
+    # un type par document, créé dans l'éditeur
+    for name, start, refs in (("BESOIN", r"^\[B\]\s+(?P<id>BES_\d{2})\s*:\s*(?P<title>.+?)\s*$", None),
+                              ("SPEC", r"^\[R\]\s+(?P<id>SPEC_\d{2})\s*:\s*(?P<title>.+?)\s*$", True)):
+        editor = tab.type_editor(modal=False)
+        editor.name.set(name)
+        editor.role.set("exigence")
+        editor.regex["start"].set(start[:-4] + "(")                    # expression invalide
+        assert editor.errors() and editor.ok() is False and editor.winfo_exists()
+        assert editor.regex["start"].valid is False
+        editor.regex["start"].set(start)                               # corrigée
+        if refs:
+            references = editor.references
+            references.name.set("source")
+            references.pattern.set(r"^\[S\]\s*(?P<refs>.+)$", ["MULTILINE"])
+            references.item_pattern.set(r"BES_\d{2}")
+            references.kind.set("couvre")
+            assert references.add() is True
+            attributes = editor.attributes
+            attributes.name.set("prio")
+            attributes.pattern.set(r"^\[P\]\s*(?P<value>\w+)", ["MULTILINE"])
+            assert attributes.add() is True
+            # essai sur un document : éléments capturés affichés
+            assert editor.try_document(d / "spec.md") is True
+            pump_until(editor, lambda: editor.trial_worker.finished)
+            assert [e.id for e in editor.trial_elements] == ["SPEC_01", "SPEC_02"]
+            screenshot(editor, "TV_0280_editeur_de_type")
+        assert editor.ok() is True
+        tab.add_type(editor.result)
+    # deux documents, un lien
+    tab.add_document(d / "besoins.md", alias="BES", doc_type="BESOIN")
+    tab.add_document(d / "spec.md", alias="SPEC", doc_type="SPEC")
+    tab.add_link("SPEC", "BES", "couvre")
+    # une vérification
+    checks = app.tab("checks")
+    checks.kind.set("attribute_required")
+    checks.build_params()
+    checks.name.set("priorité")
+    checks.form.set_value("attribute", "prio")
+    checks.set_documents(["SPEC"])
+    checks.severity.set("warning")
+    checks.add_check()
+    # enregistrement et relecture du YAML
+    assert app.save_project_as(d / "projet.rqtk.yaml")
+    data = yaml_load(read_text(d / "projet.rqtk.yaml"))
+    assert set(data["doc_types"]) == {"BESOIN", "SPEC"}
+    assert [x["alias"] for x in data["documents"]] == ["BES", "SPEC"]
+    assert data["links"] == [{"downstream": "SPEC", "upstream": "BES", "kind": "couvre"}]
+    assert data["checks"][0]["kind"] == "attribute_required" and data["checks"][0]["documents"] == ["SPEC"]
+    reloaded = load_project(d / "projet.rqtk.yaml")
+    assert reloaded.doc_types["SPEC"].attributes[0].name == "prio"
+    assert reloaded.checks == [CheckSpec("attribute_required", "warning", ["SPEC"], {"attribute": "prio"}, "priorité")]
+    # le projet construit dans l'IHM s'analyse : la vérification signale SPEC_02
+    open_and_analyse(app, d / "projet.rqtk.yaml", use_cache=False)
+    assert [(i.code, i.element) for i in app.result.issues if i.check == "priorité"] == [("attribute_required", "SPEC_02")]
+    assert app.result.coverage["SPEC>BES"].percent == 100.0
+    screenshot(app, "TV_0280_projet_construit")
+
+
+# --------------------------------------------------------------------------- TV_0290
+def test_TV_REQTRACK_0290_a_analysis_views(make_app, docs_copy, tmp_path, monkeypatch, screenshot):
+    opened = []
+    monkeypatch.setattr(system, "open_file", opened.append)
+    app = make_app()
+    open_and_analyse(app, docs_copy, use_cache=False)
+    snapshot = app.take_snapshot(tmp_path / "v1.yaml")
+    # 1. filtre _NFR_ et détail
+    app.select_tab("elements")
+    elements = app.tab("elements")
+    elements.set_filter("_NFR_")
+    srs = elements.rows("SRS")
+    assert srs and all("_NFR_" in i for i in srs)
+    assert elements.select(("SRS", srs[0]))
+    detail = elements.detail_text()
+    assert detail.startswith(f"SRS:{srs[0]} — ") and tr("gui.detail.upstream") in detail
+    screenshot(app, "TV_0290_elements_filtres")
+    # 3. ouverture du document source (application du système, jamais d'écriture)
+    elements.open_selected_document()
+    assert opened == [docs_copy.parent / "SRS_REQTRACK.md"]
+    elements.set_filter("")
+    # 2. couverture, matrice SDS → SRS, cycle en V, anomalies, impact, comparaison
+    app.select_tab("coverage")
+    coverage = app.tab("coverage")
+    nodes = coverage.children_of("SDS>SRS")
+    assert nodes and all(tags in (("covered",), ("uncovered",), ("derived",)) for _, tags in nodes)
+    app.select_tab("matrix")
+    matrix = app.tab("matrix")
+    matrix.show_link("SDS>SRS")
+    app.update()
+    assert matrix.drawn_cells > 0
+    row, col = next((r, c) for r in range(len(matrix.model.rows)) for c in range(len(matrix.model.cols))
+                    if matrix.model.has(r, c))
+    tip = matrix.tooltip(row, col)
+    assert matrix.model.rows[row].id in tip and matrix.model.cols[col].id in tip
+    screenshot(app, "TV_0290_matrice")
+    app.select_tab("vcycle")
+    vcycle = app.tab("vcycle")
+    assert {"BU", "SRS", "SDS", "SDD", "PTU", "RTU"} <= set(vcycle.boxes)
+    screenshot(app, "TV_0290_cycle_en_v")
+    app.select_tab("issues")
+    issues = app.tab("issues")
+    issues.activate(issues.view.tree.get_children("")[0])
+    assert app.current_tab() == "elements" and elements.selected_key() == ("SDD", "SDD_REQTRACK_NFR_0080_a")
+    app.show_impact(("SRS", "SP_REQTRACK_FR_0301_a"))
+    impact = app.tab("impact")
+    assert app.current_tab() == "impact" and impact.items("down") and impact.items("up")
+    # comparaison avec un instantané après modification d'une exigence de la copie
+    srs_file = docs_copy.parent / "SRS_REQTRACK.md"
+    srs_file.write_text(read_text(srs_file).replace("[Exigence] SP_REQTRACK_FR_0301_a : ",
+                                                    "[Exigence] SP_REQTRACK_FR_0301_a : Titre révisé — ", 1),
+                        encoding="utf-8")
+    open_and_analyse(app, docs_copy, use_cache=True)
+    app.compare_snapshot(snapshot)
+    assert app.current_tab() == "impact"
+    assert impact.diff_rows("modified") == [("SRS:SP_REQTRACK_FR_0301_a", "title, text_hash")]
+    assert impact.diff_rows("impacted")
+    screenshot(app, "TV_0290_comparaison")
+
+
+# --------------------------------------------------------------------------- TV_0300
+def test_TV_REQTRACK_0300_a_regex_tester(make_app, tmp_path, screenshot, expected_docs):
+    pytest.importorskip("docx")
+    source = ROOT / "docs" / "SRS_REQTRACK.docx"
+    copy = tmp_path / source.name
+    shutil.copy2(source, copy)
+    before = fingerprints([source])
+    pattern = load_project(ROOT / "docs" / "reqtrack_docs.rqtk.yaml", plugins=False).doc_types["SRS"].element.start
+    app = make_app()
+    app.select_tab("regex")
+    tab = app.tab("regex")
+    tab.load_document(copy)
+    pump_until(app, lambda: not app.tasks)
+    tab.set_pattern(pattern.pattern, list(pattern.flags))
+    tab.update_matches()
+    expected = expected_docs["elements"]["SRS"]                   # une correspondance par exigence
+    assert len(tab.matches) == expected == len(tab.view.rows())
+    ids, titles = tab.tagged("g_id"), tab.tagged("g_title")
+    assert len(ids) == len(titles) == expected and all(i.startswith("SP_REQTRACK_") for i in ids)
+    colors = {t: tab.text.tag_cget(t, "background") for t in ("match", "g_id", "g_title")}
+    assert len(set(colors.values())) == 3, colors                  # couleurs différentes
+    first = tab.view.rows()[0]
+    assert ids[0] in " ".join(map(str, first)) and titles[0] in " ".join(map(str, first))
+    assert fingerprints([source]) == before
+    screenshot(app, "TV_0300_testeur_regex")
+
+
+# --------------------------------------------------------------------------- TV_0320
+def test_TV_REQTRACK_0320_a_report_wizard(make_app, docs_copy, tmp_path, monkeypatch, screenshot):
+    import tempfile
+    import webbrowser
+    docx = pytest.importorskip("docx")
+    monkeypatch.setattr(webbrowser, "open", lambda *a, **k: True)
+    monkeypatch.setattr(tempfile, "mkdtemp", lambda prefix="": str(tmp_path / "apercu"))
+    (tmp_path / "apercu").mkdir()
+    app = make_app()
+    open_and_analyse(app, docs_copy, use_cache=False)
+    reports = app.tab("reports")
+    wiz = reports.wizard(modal=False)
+    wiz.set_header(name="nfr_et_anomalies", title="Exigences NFR et anomalies SDD", author="Validation",
+                   format="docx", output="../sorties/nfr.docx")
+    wiz.next_step()
+    wiz.add_section("issues", documents=["SDD"], title="Anomalies SDD")
+    wiz.add_section("elements", documents=["SRS"], columns=["id", "title", "vstatus", "attr:justification"],
+                    sort=["-id"], filters={"id_regex": "_NFR_", "attributes": {"justification": "T"},
+                                           "vstatus": ["VERIFIED", "NOT_RUN", "FAILED", "NOT_TESTED"]},
+                    title="Exigences NFR testées")
+    assert wiz.move_section(1, -1) == 0                            # éléments en premier
+    wiz.next_step()
+    wiz.next_step()
+    screenshot(wiz, "TV_0320_assistant_recapitulatif")
+    assert wiz.errors() == [] and wiz.preview() is not None
+    assert wiz.finish() is True
+    reports.add_report(wiz.result)
+    out = tmp_path / "nfr.docx"
+    worker = reports.generate("nfr_et_anomalies", out, open_after=False)
+    pump_until(app, lambda: not app.tasks)
+    assert worker is not None and out.is_file()
+    doc = docx.Document(str(out))
+    headings = [p.text for p in doc.paragraphs if p.style.name == "Heading 1"]
+    assert headings == ["Exigences NFR testées", "Anomalies SDD"]
+    table = doc.tables[1]
+    header = [c.text for c in table.rows[0].cells]
+    assert header == ["Identifiant", "Titre", "Statut V&V", "justification"]
+    ids = [r.cells[0].text for r in table.rows[1:]]
+    expected = sorted((e.id for e in app.result.graph.elements("SRS")
+                       if "_NFR_" in e.id and any(re.search("T", v) for v in e.values("justification"))),
+                      reverse=True)
+    assert ids == expected and ids                                   # filtres et tri respectés
+    issues = doc.tables[2]
+    assert [c.text for c in issues.rows[0].cells][2] == tr("report.col.doc")
+    assert len(issues.rows) > 1 and {r.cells[2].text for r in issues.rows[1:]} == {"SDD"}
+
+
+# --------------------------------------------------------------------------- TV_0380
+def test_TV_REQTRACK_0380_a_derived_in_interface(make_app, tmp_path, screenshot):
+    app = make_app()
+    open_and_analyse(app, derived_project(tmp_path / "derivees"), use_cache=False)
+    app.select_tab("elements")
+    elements = app.tab("elements")
+    deriv_col = list(elements.view.tree.cget("columns")).index("derivation")
+    assert len(elements.rows("DN")) == len(DERIVED_CLASSES)
+    for iid in elements.view.tree.get_children(elements.doc_iid["DN"]):
+        ident = elements.view.tree.item(iid, "text")
+        assert elements.view.tree.item(iid, "values")[deriv_col] == DERIVED_CLASSES[ident].value
+    for cls in set(DERIVED_CLASSES.values()):
+        elements.set_filter(derivation=cls.value)
+        assert set(elements.rows("DN")) == {i for i, c in DERIVED_CLASSES.items() if c == cls}
+    elements.set_filter(derivation="")
+    assert elements.select(("DN", "DN_02"))
+    assert "Besoin interne de journalisation" in elements.detail_text()
+    screenshot(app, "TV_0380_elements_derives")
+    app.select_tab("coverage")
+    coverage = app.tab("coverage")
+    nodes = coverage.children_of("DN>UP")
+    derived = [(text, tags) for text, tags in nodes if tags == ("derived",)]
+    assert len(derived) == 1 and "5" in derived[0][0]
+    assert str(coverage.view.tree.tag_configure("derived", "foreground")) == DERIVED_COLOR
+    screenshot(app, "TV_0380_couverture")
+    app.select_tab("vcycle")
+    canvas = app.tab("vcycle").canvas
+    texts = [canvas.itemcget(i, "text") for i in canvas.find_withtag("derived")]
+    from reqtrack.core.model import Derivation as D
+    counts = Counter(DERIVED_CLASSES.values())
+    justified, unjustified = counts[D.DERIVED_JUSTIFIED], counts[D.DERIVED_UNJUSTIFIED] + counts[D.DERIVED_UNDECLARED]
+    assert texts == [tr("gui.vcycle.derived", justified=justified, unjustified=unjustified)]   # 1 / 3
+    assert "box:DN" in canvas.gettags(canvas.find_withtag("derived")[0])
+    screenshot(app, "TV_0380_cycle_en_v")

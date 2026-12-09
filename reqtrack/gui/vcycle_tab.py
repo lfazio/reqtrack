@@ -14,12 +14,11 @@ from ..core.model import Derivation
 from ..core.vv import Verdict, VStatus
 from ..i18n import tr
 from .base import Tab
-from .widgets import PAD
+from .widgets import DERIVED_COLOR, PAD
 
 BOX_W, BOX_H = 190, 100
 DX, DY = 108, 136
 GAP, MARGIN = 16, 24
-PURPLE = "#7b1fa2"
 FILLS = {"ok": "#c8e6c9", "warn": "#fff3c4", "ko": "#ffcdd2", "none": "#eeeeee"}
 
 
@@ -250,7 +249,7 @@ class VCycleTab(Tab):
         if stats["justified"] or stats["unjustified"]:
             c.create_text(x, y + 58, text=tr("gui.vcycle.derived", justified=stats["justified"],
                                              unjustified=stats["unjustified"]),
-                          anchor="nw", width=BOX_W - 16, fill=PURPLE, tags=("box", tag, "derived"))
+                          anchor="nw", width=BOX_W - 16, fill=DERIVED_COLOR, tags=("box", tag, "derived"))
 
     def box_at(self, x: float, y: float) -> str | None:
         return next((a for a, b in self.boxes.items() if b.contains(x, y)), None)

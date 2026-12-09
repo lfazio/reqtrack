@@ -65,10 +65,20 @@ class ChecksTab(Tab):
 
     # ------------------------------------------------------------------ affichage
     def set_project(self, project) -> None:
-        self.documents.delete(0, "end")
-        for doc in project.documents:
-            self.documents.insert("end", doc.alias)
+        self._load_documents(project, ())
         self.fill()
+
+    def project_edited(self) -> None:
+        """Documents ajoutés, renommés ou retirés dans l'onglet Projet : liste mise à jour, sélection conservée."""
+        names = list(self.documents.get(0, "end"))
+        self._load_documents(self.project, [names[i] for i in self.documents.curselection()])
+
+    def _load_documents(self, project, selected) -> None:
+        self.documents.delete(0, "end")
+        for i, doc in enumerate(project.documents):
+            self.documents.insert("end", doc.alias)
+            if doc.alias in selected:
+                self.documents.selection_set(i)
 
     def fill(self) -> None:
         self.view.clear()

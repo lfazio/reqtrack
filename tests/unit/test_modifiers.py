@@ -172,3 +172,16 @@ def test_TU_REQTRACK_0420_a_yaml_round_trip(project, tmp_path):
     assert [(d.alias, d.modifies) for d in again.documents] == [("UP", ""), ("TST", ""), ("RT1", "TST"), ("RT2", "TST")]
     assert DocumentRef.from_dict(DocumentRef("A", "a.md", "T").to_dict(), "d") == DocumentRef("A", "a.md", "T")
     assert "modifies" not in DocumentRef("A", "a.md", "T").to_dict()
+
+
+def test_TU_REQTRACK_0420_a_snapshot_records_blocks(project, tmp_path):
+    from reqtrack.core import impact
+    r = run(project())
+    snap = impact.make_snapshot(r)
+    assert set(snap["elements"]["RT1"]) == {"T_1_a", "T_2_a", "T_3_a", "T_9_a"}
+    assert snap["elements"]["TST"]["T_2_a"]["attributes"] == {"methode": ["T"]}      # sans surcouche
+    # un verdict modifié dans un rapport apparaît comme bloc modifié, sans impact aval
+    changed = run(project(rt2=RT2.replace(": KO", ": OK")))
+    d = impact.diff_snapshot(changed, snap)
+    assert d.modified == [(("RT2", "T_2_a"), ["title", "text_hash", "attributes"])]   # titre = verdict ici
+    assert d.impacted == [] and not d.added and not d.removed
