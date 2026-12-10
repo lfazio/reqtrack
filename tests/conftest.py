@@ -224,6 +224,23 @@ def logo_png(tmp_path):
 
 # --------------------------------------------------------------------------- IHM (tkinter)
 _TK_PROBE: str | None = None        # None : non sondé ; "" : disponible ; sinon raison de l'abandon
+TK_ATTEMPTS = 3
+
+
+def new_tk(factory):
+    """Crée une fenêtre Tk par ``factory()``. Sur les postes Windows d'intégration continue, la
+    création échoue parfois une fois (« Can't find a usable init.tcl », défaut de l'environnement
+    et non de l'outil) : nouvelle tentative, jusqu'à ``TK_ATTEMPTS`` fois."""
+    import time
+    import tkinter
+    for attempt in range(1, TK_ATTEMPTS + 1):
+        try:
+            return factory()
+        except tkinter.TclError as exc:
+            transient = "init.tcl" in str(exc) or "tk.tcl" in str(exc)
+            if not transient or attempt == TK_ATTEMPTS:
+                raise
+            time.sleep(0.2)
 
 
 def tk_unavailable() -> str:
@@ -236,7 +253,7 @@ def tk_unavailable() -> str:
             _TK_PROBE = f"tkinter indisponible : {exc}"
         else:
             try:
-                tkinter.Tk().destroy()
+                new_tk(tkinter.Tk).destroy()
             except tkinter.TclError as exc:
                 _TK_PROBE = f"aucun affichage (lancer sous xvfb-run) : {exc}"
             else:
@@ -255,7 +272,7 @@ def tk_root():
     """Fenêtre racine masquée, détruite après l'essai ; essai ignoré sans tkinter ou affichage."""
     _require_tk()
     import tkinter
-    root = tkinter.Tk()
+    root = new_tk(tkinter.Tk)
     root.withdraw()
     yield root
     root.destroy()
@@ -313,7 +330,7 @@ def make_app(tmp_path):
         kwargs.setdefault("prefs_dir", tmp_path / "_prefs")
         kwargs.setdefault("dialogs", FakeDialogs())
         kwargs.setdefault("auto_analyse", False)
-        app = App(project_path, **kwargs)
+        app = new_tk(lambda: App(project_path, **kwargs))
         apps.append(app)
         app.update()
         return app

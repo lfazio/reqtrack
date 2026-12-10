@@ -18,7 +18,7 @@ from ..core.model import AttributeRule, DerivedRule, ReferenceRule
 from ..extractors import extract
 from ..i18n import tr
 from .base import Tab
-from .widgets import KO_COLOR, PAD, Debouncer, FormDialog, RegexField, ScrolledTree
+from .widgets import KO_COLOR, PAD, Debouncer, FormDialog, RegexField, ScrolledTree, link_scroll
 
 DELAY = 300
 LIMIT = 2000
@@ -102,9 +102,9 @@ class RegexTab(Tab):
         text_frame = ttk.Frame(panes)
         panes.add(text_frame, weight=3)
         self.text = tk.Text(text_frame, wrap="none", undo=True, font="TkFixedFont")
-        ys = ttk.Scrollbar(text_frame, orient="vertical", command=self.text.yview)
-        xs = ttk.Scrollbar(text_frame, orient="horizontal", command=self.text.xview)
-        self.text.configure(yscrollcommand=ys.set, xscrollcommand=xs.set)
+        ys = ttk.Scrollbar(text_frame, orient="vertical")
+        xs = ttk.Scrollbar(text_frame, orient="horizontal")
+        link_scroll(self.text, ys, xs)
         self.text.grid(row=0, column=0, sticky="nsew")
         ys.grid(row=0, column=1, sticky="ns")
         xs.grid(row=1, column=0, sticky="ew")

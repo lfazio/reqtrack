@@ -2,7 +2,9 @@
 
 Les essais d'exécuteurs n'ont pas besoin d'affichage ; les essais de l'application sont ignorés
 sans tkinter ou sans affichage (``xvfb-run``)."""
+import sys
 import threading
+import time
 
 import pytest
 
@@ -13,6 +15,7 @@ from reqtrack.core.analysis import analyse                        # noqa: E402
 from reqtrack.errors import AnalysisCancelled                     # noqa: E402
 from reqtrack.gui import app as app_module                        # noqa: E402
 from reqtrack.gui.app import TAB_CLASSES, App                     # noqa: E402
+from reqtrack.gui import worker as worker_module                  # noqa: E402
 from reqtrack.gui.worker import AnalysisWorker, TaskWorker        # noqa: E402
 from reqtrack.i18n import tr                                      # noqa: E402
 from reqtrack.reports import PRESETS                              # noqa: E402
@@ -75,7 +78,46 @@ def test_TU_REQTRACK_0350_a_task_worker():
     assert kind == "error" and isinstance(exc, ZeroDivisionError)
 
 
+def _no_worker_running(timeout=10.0):
+    deadline = time.monotonic() + timeout          # fils d'essais précédents éventuellement en fin de course
+    while worker_module._switch_state["active"] and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert worker_module._switch_state["active"] == 0
+
+
+def test_TU_REQTRACK_0350_a_gil_switch_interval_while_working():
+    _no_worker_running()
+    normal = sys.getswitchinterval()
+    fast = min(normal, worker_module.FAST_SWITCH_S)
+    release, seen = threading.Event(), []
+
+    def work():
+        seen.append(sys.getswitchinterval())
+        return release.wait(10)
+    first, second = TaskWorker(work).start(), TaskWorker(work).start()
+    deadline = time.monotonic() + 10
+    while len(seen) < 2 and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert seen == [pytest.approx(fast)] * 2                    # réduit pendant le travail
+    assert worker_module._switch_state["active"] == 2
+    release.set()
+    assert join(first) == [("done", True)] and join(second) == [("done", True)]
+    _no_worker_running()
+    assert sys.getswitchinterval() == pytest.approx(normal)      # restauré après le dernier fil
+    # un fil qui ne peut pas démarrer ne laisse pas l'intervalle réduit
+    with pytest.raises(RuntimeError):
+        first.start()
+    assert worker_module._switch_state["active"] == 0 and sys.getswitchinterval() == pytest.approx(normal)
+
+
 # --------------------------------------------------------------------------- fenêtre principale
+def test_TU_REQTRACK_0350_a_default_geometry_fits_screen():
+    assert app_module.default_geometry(1920, 1080) == "1280x800"
+    assert app_module.default_geometry(1366, 768) == "1280x668"
+    assert app_module.default_geometry(1024, 768) == "984x668"
+    assert app_module.default_geometry(800, 600) == "900x600"          # jamais sous la taille minimale
+
+
 def test_TU_REQTRACK_0350_a_menus_tabs_and_status_bar(make_app):
     app = make_app()
     labels = [app.menubar.entrycget(i, "label") for i in range(app.menubar.index("end") + 1)]
@@ -126,6 +168,25 @@ def test_TU_REQTRACK_0350_a_poll_progress_done_and_lazy_refresh(make_app, mini_p
     assert app.tab("elements").result is None and "elements" in app._stale
     app.select_tab("elements")
     assert app.tab("elements").result is app.result and "elements" not in app._stale
+
+
+def test_TU_REQTRACK_0350_a_progress_messages_coalesced(make_app, mini_project_file, pump):
+    emitted, release = threading.Event(), threading.Event()
+
+    def fake(project, progress=None, cancel=None, use_cache=True):
+        for pct in (10.0, 20.0, 30.0):
+            progress(pct, f"étape {pct:.0f}")
+        emitted.set()
+        release.wait(10)
+        raise AnalysisCancelled("fin")
+    app = make_app(mini_project_file, analyse_func=fake)
+    shown = []
+    assert app.run_analysis() and emitted.wait(10)
+    app.progress_var.trace_add("write", lambda *_a: shown.append(app.progress_var.get()))
+    app.process_messages()                       # trois avancements en file : un seul affichage
+    assert shown == [30.0] and app.status_var.get() == "étape 30"
+    release.set()
+    pump(app, lambda: not app.analysing)
 
 
 def test_TU_REQTRACK_0350_a_cancel_and_failure(make_app, mini_project_file, pump):
@@ -193,12 +254,12 @@ def test_TU_REQTRACK_0350_a_open_save_and_preferences(make_app, mini_project_fil
     assert app.dialogs.errors and str(bad) in app.dialogs.errors[-1]
     assert app.project_path == target.resolve()        # projet courant conservé
 
-    app.geometry("1000x700+10+10")
+    app.geometry("920x620+40+60")                      # ≥ taille minimale, tient dans un écran 1024×768
     app.update()
     app.quit_app()
     other = make_app()                                  # préférences relues
     assert other.prefs.recent_projects[0] == str(target.resolve())
-    assert other.prefs.geometry.startswith("1000x700")
+    assert other.prefs.geometry.startswith("920x620")
     assert other.recent_menu.entrycget(0, "label") == str(target.resolve())
 
 

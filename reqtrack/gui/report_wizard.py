@@ -21,7 +21,7 @@ from ..i18n import tr
 from ..reports import RENDERERS, SECTION_BUILDERS, build_report, spec_errors
 from ..reports.html_render import html_string
 from ..reports.model import COVERAGE_FILTERS, Filters, ReportSpec, SectionSpec
-from .widgets import KO_COLOR, PAD, Dialogs, ParamForm, RegexField, set_text, split_list
+from .widgets import KO_COLOR, PAD, Dialogs, ParamForm, RegexField, link_scroll, set_text, split_list
 
 STEPS = 4
 
@@ -196,8 +196,8 @@ class ReportWizard(tk.Toplevel):
         self.section_box.pack(side="left", padx=PAD)
         self.section_box.bind("<<ComboboxSelected>>", lambda _e: self.show_section(self.section_box.current()))
         canvas = tk.Canvas(frame, highlightthickness=0)
-        scroll = ttk.Scrollbar(frame, orient="vertical", command=canvas.yview)
-        canvas.configure(yscrollcommand=scroll.set)
+        scroll = ttk.Scrollbar(frame, orient="vertical")
+        link_scroll(canvas, scroll)
         scroll.pack(side="right", fill="y")
         canvas.pack(fill="both", expand=True, pady=(PAD, 0))
         self.config_frame = ttk.Frame(canvas)

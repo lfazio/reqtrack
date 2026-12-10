@@ -36,7 +36,7 @@ def test_TV_REQTRACK_0020_a_user_preferences(make_app, tmp_path, screenshot):
     app = make_app(prefs_dir=prefs)
     assert app.prefs.recent_projects == []
     assert app.open_project(first) and app.open_project(second)
-    app.geometry("1100x760+20+20")
+    app.geometry("940x640+30+40")                      # ≥ taille minimale, tient dans un écran 1024×768
     app.update()
     screenshot(app, "TV_0020_avant_fermeture")
     app.quit_app()
@@ -47,7 +47,7 @@ def test_TV_REQTRACK_0020_a_user_preferences(make_app, tmp_path, screenshot):
     again.update()
     labels = [again.recent_menu.entrycget(i, "label") for i in range(again.recent_menu.index("end") + 1)]
     assert labels[:2] == [str(second.resolve()), str(first.resolve())]
-    assert again.geometry().startswith("1100x760")
+    assert again.geometry().startswith("940x640")
     screenshot(again, "TV_0020_relance")
 
 
@@ -90,7 +90,7 @@ def test_TV_REQTRACK_0270_a_main_window_non_blocking(make_app, large_project, tm
     progress, worst = set(), 0.0
     app.select_tab("elements")
     deadline = time.monotonic() + 120
-    sizes = ["1200x800", "1000x700", "1300x850"]
+    sizes = ["960x640", "920x620", "940x630"]              # ≥ taille minimale, dans un écran 1024×768
     i = 0
     while app.analysing:                         # défilement et redimensionnement pendant l'analyse
         assert time.monotonic() < deadline

@@ -206,6 +206,19 @@ class RegexField(ttk.Frame):
         return not self.error
 
 
+# --------------------------------------------------------------------------- défilement
+def link_scroll(widget, vertical=None, horizontal=None, commands: bool = True) -> None:
+    """Relie un widget à ses barres de défilement par des commandes Tcl, sans rappel Python : le
+    défilement et le redimensionnement n'attendent pas le GIL tenu par une analyse en arrière-plan
+    (SDD_REQTRACK_NFR_0040_a). ``commands=False`` garde les commandes des barres (rappels propres)."""
+    for bar, axis in ((vertical, "y"), (horizontal, "x")):
+        if bar is None:
+            continue
+        widget.configure(**{f"{axis}scrollcommand": f"{bar} set"})
+        if commands:
+            bar.configure(command=f"{widget} {axis}view")
+
+
 # --------------------------------------------------------------------------- ScrolledTree
 class ScrolledTree(ttk.Frame):
     """Treeview avec barres de défilement ; tri par clic sur l'en-tête si ``sortable``."""
@@ -216,9 +229,9 @@ class ScrolledTree(ttk.Frame):
         self.columns = list(columns)
         ids = [c[0] for c in self.columns]
         self.tree = ttk.Treeview(self, columns=ids, show=show, height=height, selectmode=selectmode)
-        ys = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
-        xs = ttk.Scrollbar(self, orient="horizontal", command=self.tree.xview)
-        self.tree.configure(yscrollcommand=ys.set, xscrollcommand=xs.set)
+        ys = ttk.Scrollbar(self, orient="vertical")
+        xs = ttk.Scrollbar(self, orient="horizontal")
+        link_scroll(self.tree, ys, xs)
         self.tree.grid(row=0, column=0, sticky="nsew")
         ys.grid(row=0, column=1, sticky="ns")
         xs.grid(row=1, column=0, sticky="ew")
@@ -375,12 +388,13 @@ class ModalDialog(tk.Toplevel):
         self.title(title)
         self.transient(master.winfo_toplevel())
         self.result = None
+        # boutons et message placés d'abord en bas : toujours visibles, même si le contenu déborde
+        buttons = self.buttons = ttk.Frame(self, padding=(8, 0, 8, 8))
+        buttons.pack(side="bottom", fill="x")
+        self.error_label = tk.Label(self, fg=KO_COLOR, anchor="w", justify="left", wraplength=600)
+        self.error_label.pack(side="bottom", fill="x", padx=8)
         self.body = ttk.Frame(self, padding=8)
         self.body.pack(fill="both", expand=True)
-        self.error_label = tk.Label(self, fg=KO_COLOR, anchor="w", justify="left", wraplength=600)
-        self.error_label.pack(fill="x", padx=8)
-        buttons = ttk.Frame(self, padding=(8, 0, 8, 8))
-        buttons.pack(fill="x")
         ttk.Button(buttons, text=tr("gui.cancel"), command=self.cancel).pack(side="right")
         ttk.Button(buttons, text=tr("gui.ok"), command=self.ok).pack(side="right", padx=PAD)
         self.protocol("WM_DELETE_WINDOW", self.cancel)

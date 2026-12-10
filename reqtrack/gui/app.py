@@ -37,6 +37,16 @@ TAB_CLASSES = (ProjectTab, ChecksTab, ElementsTab, CoverageTab, MatrixTab, VCycl
                RegexTab, ReportsTab)
 PROJECT_TYPES = (("REQTRACK", "*.rqtk.yaml *.yaml *.yml"), ("*", "*"))
 YAML_TYPES = (("YAML", "*.yaml *.yml"), ("*", "*"))
+DEFAULT_SIZE = (1280, 800)
+MIN_SIZE = (900, 600)
+
+
+def default_geometry(screen_width: int, screen_height: int) -> str:
+    """Taille initiale : ``DEFAULT_SIZE`` ramenée à l'écran (marges pour la barre des tâches et
+    la barre de titre), sans descendre sous ``MIN_SIZE``."""
+    width = max(MIN_SIZE[0], min(DEFAULT_SIZE[0], screen_width - 40))
+    height = max(MIN_SIZE[1], min(DEFAULT_SIZE[1], screen_height - 100))
+    return f"{width}x{height}"
 
 
 class App(tk.Tk):
@@ -67,8 +77,8 @@ class App(tk.Tk):
         self._build_toolbar()
         self._build_notebook()
         self._build_statusbar()
-        self.geometry(self.prefs.geometry or "1280x800")
-        self.minsize(900, 600)
+        self.geometry(self.prefs.geometry or default_geometry(self.winfo_screenwidth(), self.winfo_screenheight()))
+        self.minsize(*MIN_SIZE)
         self.protocol("WM_DELETE_WINDOW", self.quit_app)
         for seq, func in (("<F5>", self.run_analysis), ("<Control-o>", self.open_project),
                           ("<Control-s>", self.save_project), ("<Control-n>", self.new_project)):
@@ -355,10 +365,14 @@ class App(tk.Tk):
     def process_messages(self) -> None:
         """Vide les files de l'analyse et des tâches (appelé par ``_poll``)."""
         if self.worker is not None and not self.worker.finished:
-            for message in self.worker.poll():
+            messages = self.worker.poll()
+            progress = [m for m in messages if m[0] == "progress"]
+            if progress:                 # seul le dernier avancement est affiché
+                self.progress_var.set(progress[-1][1])
+                self.status_var.set(progress[-1][2])
+            for message in messages:
                 if message[0] == "progress":
-                    self.progress_var.set(message[1])
-                    self.status_var.set(message[2])
+                    continue
                 elif message[0] == "done":
                     self._analysis_finished()
                     self.on_result(message[1])

@@ -319,14 +319,16 @@ class DocTypeEditor(ModalDialog):
         add(tr("gui.type.verdict_attribute"), ttk.Entry(frame, textvariable=self.verdict_attribute, width=30))
         add(tr("gui.type.verdict_map"), ttk.Entry(frame, textvariable=self.verdict_map))
         add(tr("gui.type.date_attribute"), ttk.Entry(frame, textvariable=self.date_attribute, width=30))
+        self.ignore_lines = IgnoreList(frame, tr("gui.type.ignore"), dt.ignore_lines)
+        self.ignore_lines.grid(row=row, column=0, columnspan=2, sticky="nsew", pady=(PAD, 0))
+        frame.rowconfigure(row, weight=1)
         return frame
 
     def _rules(self, parent, dt: DocType) -> ttk.Frame:
         frame = ttk.Frame(parent, padding=PAD)
         self.references = ReferenceList(frame, tr("gui.type.references"), dt.references)
         self.attributes = AttributeList(frame, tr("gui.type.attributes"), dt.attributes)
-        self.ignore_lines = IgnoreList(frame, tr("gui.type.ignore"), dt.ignore_lines)
-        for lst in (self.references, self.attributes, self.ignore_lines):
+        for lst in (self.references, self.attributes):
             lst.pack(fill="both", expand=True, pady=(0, PAD))
         return frame
 

@@ -6,7 +6,6 @@ TI_REQTRACK_0130_a — garde d'écriture dans tous les composants (analyse, cach
 projet, instantané, comparaison, trois rendus de rapport, conversion JUnit).
 """
 import builtins
-import io
 import os
 import re
 import tempfile
@@ -24,6 +23,7 @@ from reqtrack.errors import ProtectedPathError
 from reqtrack.reports import generate_report, preset
 
 from _docs import sha256_tree
+from vtools import spy_open as install_spy
 
 
 # --------------------------------------------------------------------------- TI_0110
@@ -124,8 +124,7 @@ def io_journal(monkeypatch):
         result = real_check(path, *args, **kwargs)  # n'est journalisé que s'il réussit
         journal.append(("check", guard._norm(path), ""))
         return result
-    monkeypatch.setattr(builtins, "open", spy_open)
-    monkeypatch.setattr(io, "open", spy_open)
+    install_spy(monkeypatch, spy_open)
     monkeypatch.setattr(os, "replace", spy_replace)
     monkeypatch.setattr(guard, "check_writable", spy_check)
     return journal

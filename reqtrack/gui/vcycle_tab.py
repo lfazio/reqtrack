@@ -14,7 +14,7 @@ from ..core.model import Derivation
 from ..core.vv import Verdict, VStatus
 from ..i18n import tr
 from .base import Tab
-from .widgets import DERIVED_COLOR, PAD
+from .widgets import DERIVED_COLOR, PAD, link_scroll
 
 BOX_W, BOX_H = 190, 100
 DX, DY = 108, 136
@@ -179,9 +179,9 @@ class VCycleTab(Tab):
         frame = ttk.Frame(self)
         frame.pack(fill="both", expand=True)
         self.canvas = tk.Canvas(frame, background="white", highlightthickness=0)
-        ys = ttk.Scrollbar(frame, orient="vertical", command=self.canvas.yview)
-        xs = ttk.Scrollbar(frame, orient="horizontal", command=self.canvas.xview)
-        self.canvas.configure(xscrollcommand=xs.set, yscrollcommand=ys.set)
+        ys = ttk.Scrollbar(frame, orient="vertical")
+        xs = ttk.Scrollbar(frame, orient="horizontal")
+        link_scroll(self.canvas, ys, xs)
         self.canvas.grid(row=0, column=0, sticky="nsew")
         ys.grid(row=0, column=1, sticky="ns")
         xs.grid(row=1, column=0, sticky="ew")

@@ -14,7 +14,7 @@ from tkinter import ttk
 from ..core.model import Element
 from ..i18n import tr
 from .base import Tab
-from .widgets import PAD
+from .widgets import PAD, link_scroll
 
 CELL = 18
 ROW_HEADER = 260
@@ -78,7 +78,7 @@ class MatrixTab(Tab):
         self.canvas = tk.Canvas(frame, background="white", highlightthickness=0)
         ys = ttk.Scrollbar(frame, orient="vertical", command=self._yview)
         xs = ttk.Scrollbar(frame, orient="horizontal", command=self._xview)
-        self.canvas.configure(xscrollcommand=xs.set, yscrollcommand=ys.set)
+        link_scroll(self.canvas, ys, xs, commands=False)       # défilement virtualisé : rappels propres
         self.canvas.grid(row=0, column=0, sticky="nsew")
         ys.grid(row=0, column=1, sticky="ns")
         xs.grid(row=1, column=0, sticky="ew")

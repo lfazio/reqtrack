@@ -257,6 +257,19 @@ def test_TU_REQTRACK_0360_a_doctype_editor_validation(mini_app):
     assert new.result is None
 
 
+def test_TU_REQTRACK_0360_a_doctype_editor_layout(mini_app):
+    editor = mini_app.tab("project").type_editor("REQ", modal=False)
+    general, rules, _trial = editor.pages.tabs()
+    assert str(editor.ignore_lines.master) == general            # lignes ignorées : page Général
+    assert str(editor.references.master) == rules and str(editor.attributes.master) == rules
+    for page in range(3):                                         # à la taille par défaut, boutons visibles
+        editor.pages.select(page)
+        editor.update()
+        assert editor.buttons.winfo_ismapped()
+        assert editor.buttons.winfo_y() + editor.buttons.winfo_height() <= editor.winfo_height()
+    editor.cancel()
+
+
 def test_TU_REQTRACK_0360_a_doctype_editor_rule_lists(mini_app):
     editor = mini_app.tab("project").type_editor("REQ", modal=False)
     refs, attrs, ignore = editor.references, editor.attributes, editor.ignore_lines

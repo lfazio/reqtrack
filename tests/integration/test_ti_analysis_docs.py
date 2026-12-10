@@ -5,7 +5,6 @@ TI_REQTRACK_0050_a — analyse complète de bout en bout, invariants attendus.
 """
 import builtins
 import dataclasses
-import io
 import threading
 from collections import Counter
 
@@ -20,6 +19,7 @@ from reqtrack.errors import AnalysisCancelled
 from reqtrack.extractors import base
 
 from _docs import DOCS, DOCS_PROJECT, sha256_tree
+from vtools import spy_open
 
 WRITE_MODES = set("wax+")
 
@@ -82,8 +82,7 @@ def open_log(monkeypatch):
         if isinstance(file, (str, bytes)) or hasattr(file, "__fspath__"):
             log.append((phase[0], guard._norm(file), mode))
         return real_open(file, mode, *args, **kwargs)
-    monkeypatch.setattr(builtins, "open", spy)
-    monkeypatch.setattr(io, "open", spy)
+    spy_open(monkeypatch, spy)
     return log, phase
 
 

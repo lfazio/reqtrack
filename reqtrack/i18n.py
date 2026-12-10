@@ -408,7 +408,7 @@ MESSAGES: dict[str, str] = {
     "gui.type.title": "Type de document — {name}",
     "gui.type.new": "nouveau",
     "gui.type.page.general": "Général",
-    "gui.type.page.rules": "Références, attributs, lignes ignorées",
+    "gui.type.page.rules": "Références et attributs",
     "gui.type.page.trial": "Essai",
     "gui.type.options": "Options de l'extracteur",
     "gui.type.start": "Début d'élément (groupe id)",

@@ -6,16 +6,37 @@ que l'application vide toutes les 100 ms (``App._poll``) :
 * ``("progress", pct, msg)`` — avancement de l'analyse ;
 * ``("done", valeur)`` — fin normale ;
 * ``("error", exception)`` — échec (``AnalysisCancelled`` en cas d'annulation).
+
+Tant qu'un fil travaille, l'intervalle de bascule du GIL est réduit (``FAST_SWITCH_S``) : le fil
+principal reprend la main en moins d'une milliseconde après chaque appel à Tcl, au lieu d'attendre
+l'intervalle par défaut (5 ms, arrondi à la résolution de l'horloge, environ 15 ms, sous Windows).
 """
 from __future__ import annotations
 
 import copy
 import queue
+import sys
 import threading
 from typing import Callable
 
 from ..core.analysis import analyse
 from ..log import logger
+
+
+FAST_SWITCH_S = 0.0005
+_switch_lock = threading.Lock()
+_switch_state = {"active": 0, "saved": None}
+
+
+def _busy(delta: int) -> None:
+    """Compte les fils actifs ; réduit l'intervalle de bascule du GIL pendant qu'il y en a."""
+    with _switch_lock:
+        if delta > 0 and _switch_state["active"] == 0:
+            _switch_state["saved"] = sys.getswitchinterval()
+            sys.setswitchinterval(min(_switch_state["saved"], FAST_SWITCH_S))
+        _switch_state["active"] += delta
+        if delta < 0 and _switch_state["active"] == 0:
+            sys.setswitchinterval(_switch_state["saved"])
 
 
 class _Worker:
@@ -27,7 +48,12 @@ class _Worker:
         self.finished = False
 
     def start(self) -> "_Worker":
-        self.thread.start()
+        _busy(+1)
+        try:
+            self.thread.start()
+        except BaseException:
+            _busy(-1)
+            raise
         return self
 
     @property
@@ -42,6 +68,8 @@ class _Worker:
             self.queue.put(("error", exc))
         else:
             self.queue.put(("done", value))
+        finally:
+            _busy(-1)
 
     def _run(self):                     # pragma: no cover - redéfini
         raise NotImplementedError

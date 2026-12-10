@@ -71,6 +71,20 @@ def declared_documents(project_path: Path) -> list[Path]:
     return [p.resolve_path(d) for d in p.documents]
 
 
+def spy_open(monkeypatch, spy) -> None:
+    """Remplace ``open`` par ``spy`` partout où les bibliothèques et l'outil ouvrent des fichiers :
+    ``builtins.open``, ``io.open`` et, sous Python 3.10, la référence propre de pathlib
+    (``pathlib._normal_accessor.open``, utilisée par ``Path.read_text``/``read_bytes``)."""
+    import builtins
+    import io
+    import pathlib
+    monkeypatch.setattr(builtins, "open", spy)
+    monkeypatch.setattr(io, "open", spy)
+    accessor = getattr(pathlib, "_normal_accessor", None)
+    if accessor is not None and hasattr(accessor, "open"):     # pragma: no cover - Python 3.10
+        monkeypatch.setattr(accessor, "open", spy, raising=False)
+
+
 def pump_until(app, condition, timeout: float = 120.0) -> float:
     """Traite les événements de l'IHM jusqu'à ``condition()`` ; retourne la pire durée d'un ``update``."""
     worst, t_end = 0.0, time.monotonic() + timeout

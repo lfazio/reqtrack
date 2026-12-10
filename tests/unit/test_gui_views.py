@@ -15,6 +15,7 @@ from reqtrack.gui.impact_tab import resolve_key                                 
 from reqtrack.gui.matrix_tab import CELL, COL_HEADER, ROW_HEADER, matrix_model, visible_range  # noqa: E402
 from reqtrack.gui.vcycle_tab import (BOX_H, BOX_W, DX, DY, GAP, MARGIN, border_point, box_stats,  # noqa: E402
                                      compute_levels, layout)
+from reqtrack.gui.widgets import ScrolledTree                                      # noqa: E402
 from reqtrack.i18n import tr                                                    # noqa: E402
 
 
@@ -159,6 +160,22 @@ def test_TU_REQTRACK_0370_a_elements_context_actions(mini_app, monkeypatch):
     assert app.current_tab() == "impact" and app.tab("impact").current == ("UP", "A_1_a")
     app.show_document("DOWN")
     assert app.current_tab() == "elements" and tab._selected_alias() == "DOWN"
+
+
+def test_TU_REQTRACK_0370_a_scrollbars_without_python_callbacks(tk_root):
+    view = ScrolledTree(tk_root, [("n", "N", 80)], height=4)
+    view.pack()
+    for i in range(60):
+        view.tree.insert("", "end", values=(i,))
+    tk_root.deiconify()
+    tk_root.update()
+    command = str(view.tree.cget("yscrollcommand"))
+    bar = view.nametowidget(command.split()[0])
+    assert command == f"{bar} set" and str(bar.cget("command")) == f"{view.tree} yview"   # commandes Tcl
+    assert str(view.tree.cget("xscrollcommand")).endswith(" set")
+    view.tree.yview_moveto(0.5)
+    tk_root.update()
+    assert bar.get()[0] > 0.3                                     # la barre suit sans rappel Python
 
 
 def test_TU_REQTRACK_0370_a_refresh_without_result(make_app):
