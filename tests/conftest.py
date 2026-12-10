@@ -225,19 +225,21 @@ def logo_png(tmp_path):
 # --------------------------------------------------------------------------- IHM (tkinter)
 _TK_PROBE: str | None = None        # None : non sondé ; "" : disponible ; sinon raison de l'abandon
 TK_ATTEMPTS = 3
+TK_TRANSIENT = ("init.tcl", "tk.tcl", "tcl_findLibrary")
 
 
 def new_tk(factory):
-    """Crée une fenêtre Tk par ``factory()``. Sur les postes Windows d'intégration continue, la
-    création échoue parfois une fois (« Can't find a usable init.tcl », défaut de l'environnement
-    et non de l'outil) : nouvelle tentative, jusqu'à ``TK_ATTEMPTS`` fois."""
+    """Crée une fenêtre Tk par ``factory()``. Sur les postes Windows d'intégration continue,
+    l'initialisation de la bibliothèque Tcl échoue parfois une fois (« Can't find a usable
+    init.tcl », « invalid command name "tcl_findLibrary" »). C'est un défaut de l'environnement
+    et non de l'outil : nouvelle tentative, jusqu'à ``TK_ATTEMPTS`` fois."""
     import time
     import tkinter
     for attempt in range(1, TK_ATTEMPTS + 1):
         try:
             return factory()
         except tkinter.TclError as exc:
-            transient = "init.tcl" in str(exc) or "tk.tcl" in str(exc)
+            transient = any(marker in str(exc) for marker in TK_TRANSIENT)
             if not transient or attempt == TK_ATTEMPTS:
                 raise
             time.sleep(0.2)

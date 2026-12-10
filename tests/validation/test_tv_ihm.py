@@ -87,27 +87,46 @@ def test_TV_REQTRACK_0270_a_main_window_non_blocking(make_app, large_project, tm
     assert len(app.notebook.tabs()) == len(app.tabs) >= 9 and app.progress.winfo_exists()
     assert app.open_project(work / large_project.name)
     app.no_cache.set(True)
-    assert app.run_analysis()
-    progress, worst = set(), 0.0
     app.select_tab("elements")
-    deadline = time.monotonic() + 120
     sizes = ["960x640", "920x620", "940x630"]              # ≥ taille minimale, dans un écran 1024×768
-    i = 0
-    while app.analysing:                         # défilement et redimensionnement pendant l'analyse
-        assert time.monotonic() < deadline
+
+    def interact(i):
+        """Redimensionnement puis défilement, chacun suivi d'un ``update()`` chronométré."""
         app.geometry(sizes[i % 3])
+        t0 = time.perf_counter()
+        app.update()
+        resize = time.perf_counter() - t0
         app.tab("elements").view.tree.yview_moveto((i % 10) / 10)
         t0 = time.perf_counter()
         app.update()
-        worst = max(worst, time.perf_counter() - t0)
+        return resize, time.perf_counter() - t0
+
+    # référence : les mêmes actions sans analyse en cours (coût propre au système de fenêtres)
+    reference = [interact(i) for i in range(30)]
+    assert app.run_analysis()
+    progress, timings = set(), []
+    deadline = time.monotonic() + 120
+    i = 0
+    while app.analysing:                         # défilement et redimensionnement pendant l'analyse
+        assert time.monotonic() < deadline
+        timings.append(interact(i))
         progress.add(round(app.progress_var.get()))
         i += 1
         time.sleep(0.01)
     app.update()
     assert app.result is not None and sum(len(app.result.graph.elements(a)) for a in app.result.graph.doc_order) == 5000
     assert len(progress) >= 3 and max(progress) == 100, sorted(progress)
-    record_testsuite_property("TV_0270_pire_evenement_ms", round(worst * 1000, 1))      # relevé par poste (JUnit)
-    assert worst < MAX_EVENT_S, f"événement traité en {worst * 1000:.0f} ms"
+    worst = max(max(pair) for pair in timings)
+    measures = {                                 # relevés par poste (propriétés JUnit)
+        "pire_evenement_ms": worst,
+        "redimensionnement_ms": max(r for r, _ in timings), "defilement_ms": max(s for _, s in timings),
+        "reference_redimensionnement_ms": max(r for r, _ in reference),
+        "reference_defilement_ms": max(s for _, s in reference)}
+    for name, value in measures.items():
+        record_testsuite_property(f"TV_0270_{name}", round(value * 1000, 1))
+    record_testsuite_property("TV_0270_evenements_lents", sum(max(p) >= MAX_EVENT_S for p in timings))
+    detail = ", ".join(f"{k} {v * 1000:.0f}" for k, v in measures.items())
+    assert worst < MAX_EVENT_S, f"événement traité en {worst * 1000:.0f} ms ({detail})"
     screenshot(app, "TV_0270_analyse_terminee")
 
     # relance puis annulation : la main est rendue, les résultats précédents sont conservés
