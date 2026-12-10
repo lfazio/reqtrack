@@ -76,7 +76,8 @@ def test_TV_REQTRACK_0090_a_type_library(make_app, docs_copy, tmp_path, expected
 
 
 # --------------------------------------------------------------------------- TV_0270
-def test_TV_REQTRACK_0270_a_main_window_non_blocking(make_app, large_project, tmp_path, screenshot):
+def test_TV_REQTRACK_0270_a_main_window_non_blocking(make_app, large_project, tmp_path, screenshot,
+                                                    record_testsuite_property):
     work = tmp_path / "large"
     shutil.copytree(large_project.parent, work, ignore=shutil.ignore_patterns(".reqtrack_cache"))
     app = make_app()
@@ -105,6 +106,7 @@ def test_TV_REQTRACK_0270_a_main_window_non_blocking(make_app, large_project, tm
     app.update()
     assert app.result is not None and sum(len(app.result.graph.elements(a)) for a in app.result.graph.doc_order) == 5000
     assert len(progress) >= 3 and max(progress) == 100, sorted(progress)
+    record_testsuite_property("TV_0270_pire_evenement_ms", round(worst * 1000, 1))      # relevé par poste (JUnit)
     assert worst < MAX_EVENT_S, f"événement traité en {worst * 1000:.0f} ms"
     screenshot(app, "TV_0270_analyse_terminee")
 

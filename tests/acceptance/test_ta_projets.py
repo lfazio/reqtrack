@@ -102,7 +102,7 @@ def test_TA_REQTRACK_0002_a_mixed_formats_project(make_app, demo_copy, tmp_path,
 
 
 # --------------------------------------------------------------------------- TA_0009
-def test_TA_REQTRACK_0009_a_volume(make_app, large_project, tmp_path, screenshot):
+def test_TA_REQTRACK_0009_a_volume(make_app, large_project, tmp_path, screenshot, record_testsuite_property):
     work = tmp_path / "volumineux"
     shutil.copytree(large_project.parent, work, ignore=shutil.ignore_patterns(".reqtrack_cache"))
     project = work / large_project.name
@@ -141,6 +141,9 @@ def test_TA_REQTRACK_0009_a_volume(make_app, large_project, tmp_path, screenshot
         i += 1
         time.sleep(0.01)
     pump_until(app, lambda: not app.tasks)
+    record_testsuite_property("TA_0009_pire_evenement_ms", round(worst * 1000, 1))      # relevé par poste (JUnit)
+    record_testsuite_property("TA_0009_premiere_analyse_s", round(first, 2))
+    record_testsuite_property("TA_0009_relance_s", round(second, 2))
     assert worst < MAX_EVENT_S, f"{worst * 1000:.0f} ms"
     assert i > 20 and app.result.duration < 30.0
     screenshot(app, "TA_0009_volumineux")

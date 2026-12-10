@@ -281,7 +281,30 @@ def _configure_logging(verbose: bool) -> None:
         logger.addHandler(handler)
 
 
+def robust_output() -> None:
+    """Rend les sorties standard indépendantes de la page de code du système.
+
+    Redirigées vers un fichier ou un tube, elles sont écrites en UTF-8. Sans cela, sous Windows,
+    Python écrit en cp1252, et un titre ou un identifiant venu d'un document (« ≥ », « → »,
+    idéogrammes) lève ``UnicodeEncodeError``. L'exécutable PyInstaller ignore en outre
+    ``PYTHONIOENCODING``. Sur un terminal, l'encodage du terminal est conservé et les caractères
+    non représentables sont remplacés. Un flux absent (exécutable fenêtré) ou remplacé sans
+    ``reconfigure`` est laissé tel quel."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is None:
+            continue
+        try:
+            if stream.isatty():
+                reconfigure(errors="replace")
+            else:
+                reconfigure(encoding="utf-8", errors="replace")
+        except (OSError, ValueError):      # flux fermé, ou encodage déjà figé
+            logger.debug("flux %r non reconfiguré", stream, exc_info=True)
+
+
 def main(argv: list[str] | None = None) -> int:
+    robust_output()
     parser = build_parser()
     try:
         args = parser.parse_args(argv)

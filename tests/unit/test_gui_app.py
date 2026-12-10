@@ -2,6 +2,7 @@
 
 Les essais d'exécuteurs n'ont pas besoin d'affichage ; les essais de l'application sont ignorés
 sans tkinter ou sans affichage (``xvfb-run``)."""
+import gc
 import sys
 import threading
 import time
@@ -92,22 +93,25 @@ def test_TU_REQTRACK_0350_a_gil_switch_interval_while_working():
     release, seen = threading.Event(), []
 
     def work():
-        seen.append(sys.getswitchinterval())
+        seen.append((sys.getswitchinterval(), gc.get_freeze_count() > before))
         return release.wait(10)
+    before = gc.get_freeze_count()                               # objets gelés au démarrage (3.12)
     first, second = TaskWorker(work).start(), TaskWorker(work).start()
     deadline = time.monotonic() + 10
     while len(seen) < 2 and time.monotonic() < deadline:
         time.sleep(0.01)
-    assert seen == [pytest.approx(fast)] * 2                    # réduit pendant le travail
+    assert seen == [(pytest.approx(fast), True)] * 2            # réduit et tas antérieur gelé
     assert worker_module._switch_state["active"] == 2
     release.set()
     assert join(first) == [("done", True)] and join(second) == [("done", True)]
     _no_worker_running()
     assert sys.getswitchinterval() == pytest.approx(normal)      # restauré après le dernier fil
+    assert gc.get_freeze_count() == 0                            # dégelé après le dernier fil
     # un fil qui ne peut pas démarrer ne laisse pas l'intervalle réduit
     with pytest.raises(RuntimeError):
         first.start()
     assert worker_module._switch_state["active"] == 0 and sys.getswitchinterval() == pytest.approx(normal)
+
 
 
 # --------------------------------------------------------------------------- fenêtre principale

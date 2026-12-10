@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import logging
+import os
 import runpy
+import subprocess
 import sys
 
 import pytest
@@ -94,6 +97,47 @@ def test_TU_REQTRACK_0340_a_help_and_version(capsys):
     assert code == 0 and "analyse" in out and "junit2md" in out and "gui" in out
     code, out, _ = run(capsys, "--version")
     assert code == 0 and out.startswith("reqtrack ")
+
+
+class _Terminal(io.TextIOWrapper):
+    def isatty(self) -> bool:
+        return True
+
+
+def test_TU_REQTRACK_0340_a_output_encoding(monkeypatch):
+    text = "Seuil ≥ 5 → alarme"
+    piped = io.TextIOWrapper(io.BytesIO(), encoding="cp1252", newline="\n")      # redirection Windows
+    terminal = _Terminal(io.BytesIO(), encoding="ascii", newline="\n")
+    monkeypatch.setattr(sys, "stdout", piped)
+    monkeypatch.setattr(sys, "stderr", terminal)
+    cli.robust_output()
+    print(text)
+    print(text, file=sys.stderr)
+    piped.flush(), terminal.flush()
+    assert piped.buffer.getvalue().decode("utf-8") == text + "\n"           # redirigé : UTF-8
+    assert terminal.buffer.getvalue() == b"Seuil ? 5 ? alarme\n"            # terminal : remplacement
+    # flux absent (exécutable fenêtré), sans reconfigure, ou fermé : laissés tels quels
+    closed = io.TextIOWrapper(io.BytesIO())
+    closed.close()
+    for stdout, stderr in ((None, io.StringIO()), (closed, None)):
+        monkeypatch.setattr(sys, "stdout", stdout)
+        monkeypatch.setattr(sys, "stderr", stderr)
+        cli.robust_output()
+
+
+def test_TU_REQTRACK_0340_a_redirected_output_on_legacy_code_page(project_file):
+    """Sortie redirigée sous une page de code héritée (cp1252, comme l'exécutable Windows) :
+    un nom de projet hors de cette page n'interrompt pas la commande, la sortie est en UTF-8."""
+    loaded = load_project(project_file())
+    loaded.name = "Pompe → vanne ≥ 5"
+    project = save_project(loaded, loaded.base_dir / "unicode.rqtk.yaml")
+    root = os.path.dirname(os.path.dirname(os.path.abspath(cli.__file__)))
+    env = dict(os.environ, PYTHONIOENCODING="cp1252",
+               PYTHONPATH=root + os.pathsep + os.environ.get("PYTHONPATH", ""))
+    proc = subprocess.run([sys.executable, "-m", "reqtrack", "analyse", str(project), "--fail-on", "never"],
+                          capture_output=True, env=env, timeout=120)
+    assert proc.returncode == 0, proc.stderr.decode("utf-8", "replace")
+    assert "Pompe → vanne ≥ 5" in proc.stdout.decode("utf-8")
 
 
 def test_TU_REQTRACK_0340_a_project_and_io_errors(capsys, tmp_path, project_file):
