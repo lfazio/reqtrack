@@ -258,6 +258,39 @@ Un document absent, illisible ou corrompu doit produire une anomalie de sévéri
 
 [Justification] T
 
+[Exigence] SP_REQTRACK_FR_0309_a : Modifications suivies dans les documents Word
+
+L'outil doit tenir compte des modifications suivies des documents DOCX.
+- Par défaut, le texte analysé est la version révisée : texte inséré pris en compte, texte supprimé exclu, texte déplacé à sa nouvelle place.
+- Sur option du type de document, il est la version d'origine : texte supprimé restitué, texte inséré exclu.
+
+Le document n'est jamais modifié, et les révisions ne sont ni acceptées ni refusées.
+
+[Source] BU_REQTRACK_0023, BU_REQTRACK_0021
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0310_a : Révisions en attente
+
+L'outil doit signaler, par une anomalie de sévérité information, chaque document qui comporte des révisions non acceptées : nombre de révisions, auteurs et version analysée. Il doit indiquer pour chaque élément le nombre de révisions qui touchent son texte et leurs auteurs.
+
+[Source] BU_REQTRACK_0023
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0311_a : Reconnaissance des titres
+
+L'outil doit reconnaître les titres et sous-titres des documents, avec leur niveau, leur numéro et leur intitulé :
+- DOCX : styles de titre ou niveau hiérarchique des paragraphes ;
+- Markdown : lignes commençant par `#` ;
+- PDF : signets.
+
+Le type de document peut remplacer ces règles par une expression régulière de titre et un motif de nom de style, et limiter le niveau retenu.
+
+[Source] BU_REQTRACK_0024, BU_REQTRACK_0002
+
+[Justification] T
+
 ### 3.4 Capture des éléments
 
 [Exigence] SP_REQTRACK_FR_0401_a : Découpage en éléments
@@ -299,6 +332,14 @@ L'outil doit conserver dans un cache YAML les éléments capturés de chaque doc
 [Source] BU_REQTRACK_0015, BU_REQTRACK_0013
 
 [Justification] T
+
+[Exigence] SP_REQTRACK_FR_0406_a : Section d'un élément
+
+L'outil doit rattacher chaque élément capturé à la section qui le contient, exprimée par le chemin des titres englobants (par exemple « 3 Exigences › 3.2 Modèle »). Cette section doit être conservée dans le cache et disponible dans l'explorateur d'éléments et dans les rapports, comme colonne et comme filtre.
+
+[Source] BU_REQTRACK_0024
+
+[Justification] T, D
 
 ### 3.5 Traçabilité
 
@@ -630,6 +671,35 @@ L'explorateur d'éléments doit afficher la dérivation de chaque élément et p
 
 [Justification] D
 
+[Exigence] SP_REQTRACK_FR_0915_a : Tableau de bord
+
+L'interface doit offrir un tableau de bord qui présente, après l'analyse :
+- le nombre de documents et d'éléments ;
+- le taux de couverture de chaque lien ;
+- la répartition des statuts de vérification par document d'exigences ;
+- le nombre d'anomalies par sévérité ;
+- le nombre d'éléments dérivés ;
+- les documents qui comportent des révisions en attente.
+
+Un clic sur un indicateur doit ouvrir la vue détaillée correspondante.
+
+[Source] BU_REQTRACK_0025, BU_REQTRACK_0011
+
+[Justification] D
+
+[Exigence] SP_REQTRACK_FR_0916_a : Graphe des documents
+
+L'interface doit représenter les documents du projet sous forme de graphe :
+- un nœud par document, avec son alias, son type et son nombre d'éléments, coloré selon la couverture ;
+- une flèche par lien, du document aval vers le document amont, avec la nature et le taux de couverture du lien ;
+- une flèche en pointillés de chaque document modificateur vers le document qu'il modifie.
+
+Un clic sur un nœud doit ouvrir ses éléments, et un clic sur une flèche la matrice du lien. Les nœuds doivent pouvoir être déplacés.
+
+[Source] BU_REQTRACK_0026, BU_REQTRACK_0011
+
+[Justification] D
+
 ### 3.10 Rapports
 
 [Exigence] SP_REQTRACK_FR_1001_a : Rapports types
@@ -696,6 +766,14 @@ L'outil doit fournir un rapport type « Exigences dérivées » listant, par doc
 
 [Justification] T
 
+[Exigence] SP_REQTRACK_FR_1009_a : Graphe des documents dans les rapports
+
+Une section de rapport doit représenter le graphe des documents. Dans le format HTML, c'est une image vectorielle. Dans les formats DOCX et XLSX, ce sont deux tableaux : les liens (aval, amont, nature, taux de couverture) et les documents modificateurs.
+
+[Source] BU_REQTRACK_0026, BU_REQTRACK_0010
+
+[Justification] T
+
 ### 3.11 Ligne de commande
 
 [Exigence] SP_REQTRACK_FR_1101_a : Analyse en ligne de commande
@@ -726,7 +804,7 @@ L'outil doit fournir une commande créant un projet YAML modèle, commenté, con
 
 [Exigence] SP_REQTRACK_NFR_0010_a : Environnement d'exécution
 
-L'outil doit fonctionner avec Python 3.10 ou supérieur et ne dépendre, en plus de la bibliothèque standard, que de python-docx, pdfplumber, pypdf, openpyxl et PyYAML.
+L'outil doit fonctionner avec Python 3.12 ou supérieur et ne dépendre, en plus de la bibliothèque standard, que de python-docx, pdfplumber, pypdf, openpyxl et PyYAML.
 
 [Source] BU_REQTRACK_0014
 

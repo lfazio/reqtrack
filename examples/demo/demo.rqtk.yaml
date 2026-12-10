@@ -8,24 +8,27 @@ settings:
 
 doc_types:
   # Spécification Word : exigences EXF dans un tableau, ENF en paragraphes de style « Exigence ».
-  # style_prefix préfixe chaque paragraphe par [[nom du style]].
+  # style_prefix préfixe chaque paragraphe par [[nom du style]] ; revisions: final analyse le texte
+  # tel qu'il sera une fois les modifications suivies acceptées (original : texte d'origine).
   SPECIFICATION_WORD:
     role: exigence
     extractor: docx
-    extractor_options: {style_prefix: true}
+    extractor_options: {style_prefix: true, revisions: final}
     element:
       start: '^\[\[[^\]]+\]\]\s*(?P<id>E[XN]F-\d{3})\s*:\s*(?P<title>.+?)\s*$'
       end: '^(?=\[\[Heading)'
     attributes:
       - {name: priorite, pattern: 'Priorité\s*:\s*(?P<value>\w+)'}
 
-  # Conception PDF : en-tête et numéros de page retirés par ignore_lines.
+  # Conception PDF : en-tête et numéros de page retirés par ignore_lines ; un titre numéroté
+  # termine l'élément qui le précède (les signets du PDF donnent les sections).
   CONCEPTION_PDF:
     role: exigence
     extractor: pdf
     ignore_lines: ['Supervision des stations de pompage — .*', 'Page \d+/\d+']
     element:
       start: '^(?P<id>CPT_\d{3})\s+—\s+(?P<title>.+?)\s*$'
+      end: '^(?=\d+\s+\S)'
     references:
       - {name: couvre, pattern: '^Couvre\s*:\s*(?P<refs>.+)$', item_pattern: 'E[XN]F-\d{3}', kind: couvre}
 

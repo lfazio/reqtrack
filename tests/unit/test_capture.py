@@ -1,5 +1,5 @@
 """TU_REQTRACK_0170_a, TU_REQTRACK_0180_a, TU_REQTRACK_0190_a."""
-from reqtrack.core.capture import (capture, capture_text, compile_doc_type, preprocess,
+from reqtrack.core.capture import (capture_text, compile_doc_type, preprocess,
                                    split_elements)
 from reqtrack.core.model import (AttributeRule, DerivedRule, DocType, ElementRule, Location,
                                  ReferenceRule, RegexSpec, TextBuilder)

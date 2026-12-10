@@ -14,7 +14,7 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 
 ## 2. Environnement
 
-- Python 3.10 et 3.12, dépendances de `requirements.txt`, pytest, reportlab (génération de PDF de test).
+- Python 3.12, dépendances de `requirements.txt`, pytest, reportlab (génération de PDF de test).
 - Jeux d'essai : `tests/data/` (DOCX, PDF, Markdown, JUnit générés par les fixtures), documentation `docs/`.
 - IHM sous Xvfb pour les démonstrations automatisées par captures d'écran.
 
@@ -245,6 +245,40 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 1. Analyser le projet.
 
 [Résultat attendu] Le document valide est analysé ; une anomalie de sévérité erreur au message explicite est produite pour chacun des trois autres ; l'analyse se termine.
+
+[Test] TV_REQTRACK_0410_a : Modifications suivies dans les documents Word
+
+[Source] SP_REQTRACK_FR_0309_a, SP_REQTRACK_FR_0310_a
+
+[Méthode] T
+
+[Prérequis] DOCX comportant des insertions, des suppressions et un déplacement suivis de deux auteurs, touchant l'identifiant, le titre et le corps d'exigences.
+
+[Procédure]
+
+1. Relever l'empreinte du DOCX.
+2. Analyser avec le type par défaut, puis avec `revisions: original`.
+3. Lire les anomalies et le nombre de révisions de chaque élément.
+4. Ouvrir le DOCX avec python-docx et compter ses révisions.
+
+[Résultat attendu] Version révisée : identifiants, titres et corps insérés capturés, texte supprimé absent, texte déplacé à sa nouvelle place ; version d'origine : l'inverse ; une anomalie d'information indiquant le nombre de révisions, les auteurs et la version analysée ; révisions et auteurs par élément exacts ; empreinte et révisions du DOCX inchangées.
+
+[Test] TV_REQTRACK_0420_a : Titres et sections des éléments
+
+[Source] SP_REQTRACK_FR_0311_a, SP_REQTRACK_FR_0406_a
+
+[Méthode] T
+
+[Prérequis] Un document de chaque format (DOCX à styles de titre et à niveaux hiérarchiques, PDF à signets, Markdown) ; un type personnalisé à expression de titre.
+
+[Procédure]
+
+1. Analyser les documents avec les règles par défaut.
+2. Analyser le PDF avec l'expression de titre du type personnalisé, puis avec un niveau maximal de 1.
+3. Analyser de nouveau avec le cache.
+4. Générer un rapport d'éléments filtré par section.
+
+[Résultat attendu] Section de chaque élément égale au chemin des titres englobants ; règles du type appliquées et niveau limité ; sections identiques depuis le cache ; rapport limité aux éléments de la section.
 
 ### 3.3 Capture et traçabilité
 
@@ -519,6 +553,41 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 
 [Résultat attendu] Classes affichées et filtrage conforme ; justification visible dans le détail ; éléments dérivés en violet dans la couverture ; décomptes de dérivés justifiés et non justifiés affichés sur la boîte du document aval.
 
+[Test] TV_REQTRACK_0430_a : Tableau de bord
+
+[Source] SP_REQTRACK_FR_0915_a
+
+[Méthode] D
+
+[Prérequis] Exemple `examples/demo` (copie) ; affichage virtuel.
+
+[Procédure]
+
+1. Ouvrir le projet et afficher le tableau de bord avant l'analyse.
+2. Lancer l'analyse et lire chaque indicateur.
+3. Cliquer successivement un lien, un document, une sévérité d'anomalie et un document révisé.
+4. Capturer l'écran.
+
+[Résultat attendu] Avant l'analyse, invitation à analyser ; après, nombres de documents et d'éléments, taux de couverture par lien, statuts V&V par document, anomalies par sévérité, dérivés et documents révisés conformes au résultat ; chaque clic ouvre la vue détaillée correspondante.
+
+[Test] TV_REQTRACK_0440_a : Graphe des documents dans l'interface
+
+[Source] SP_REQTRACK_FR_0916_a
+
+[Méthode] D
+
+[Prérequis] Copie de la documentation REQTRACK (liens et modificateurs) ; affichage virtuel.
+
+[Procédure]
+
+1. Analyser le projet et afficher le graphe des documents.
+2. Lire les nœuds et les arêtes.
+3. Cliquer un nœud, puis une arête.
+4. Déplacer un nœud, rouvrir le projet, puis demander la disposition automatique.
+5. Capturer l'écran.
+
+[Résultat attendu] Un nœud par document avec alias, type et nombre d'éléments, coloré selon la couverture ; une flèche par lien avec nature et taux ; une flèche pointillée par modificateur ; le clic sur un nœud ouvre ses éléments, sur une arête la matrice du lien ; la position déplacée est conservée puis oubliée.
+
 ### 3.7 Rapports et ligne de commande
 
 [Test] TV_REQTRACK_0310_a : Rapports types et formats
@@ -549,6 +618,21 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 1. Générer les rapports types « Exigences dérivées » et « Synthèse de couverture » dans les trois formats et les relire par programme.
 
 [Résultat attendu] Tableau des décomptes conforme (1 tracé, 1 dérivé justifié, 2 dérivés non justifiés, 1 dérivé non déclaré, 1 incohérent) dans les deux rapports ; liste des cinq éléments dérivés ou incohérents avec dérivation, justification et localisation.
+
+[Test] TV_REQTRACK_0450_a : Graphe des documents dans les rapports
+
+[Source] SP_REQTRACK_FR_1009_a
+
+[Méthode] T
+
+[Prérequis] Copie de la documentation REQTRACK.
+
+[Procédure]
+
+1. Générer un rapport comportant la section `documents_graph` en HTML, DOCX et XLSX.
+2. Relire chaque fichier.
+
+[Résultat attendu] HTML : image SVG en ligne, sans ressource externe, nommant chaque document ; DOCX et XLSX : tableau des liens (aval, amont, nature, taux) et tableau des modificateurs, conformes au résultat d'analyse.
 
 [Test] TV_REQTRACK_0320_a : Assistant de rapport personnalisé
 

@@ -37,13 +37,14 @@ régulières, ligne de commande).
 2. [Démarrage rapide](#démarrage-rapide)
 3. [Concepts](#concepts)
 4. [Guide des expressions régulières](#guide-des-expressions-régulières)
-5. [Interface graphique](#interface-graphique)
-6. [Ligne de commande](#ligne-de-commande)
-7. [Rapports](#rapports)
-8. [Boucle de tests JUnit](#boucle-de-tests-junit)
-9. [Documents modificateurs](#documents-modificateurs)
-10. [Exemple : la documentation de REQTRACK](#exemple--la-documentation-de-reqtrack)
-11. [Développement et tests](#développement-et-tests)
+5. [Structure des documents et modifications suivies](#structure-des-documents-et-modifications-suivies)
+6. [Interface graphique](#interface-graphique)
+7. [Ligne de commande](#ligne-de-commande)
+8. [Rapports](#rapports)
+9. [Boucle de tests JUnit](#boucle-de-tests-junit)
+10. [Documents modificateurs](#documents-modificateurs)
+11. [Exemple : la documentation de REQTRACK](#exemple--la-documentation-de-reqtrack)
+12. [Développement et tests](#développement-et-tests)
 
 ---
 
@@ -51,7 +52,7 @@ régulières, ligne de commande).
 
 Prérequis :
 
-- Python **3.10 ou plus récent** ;
+- Python **3.12 ou plus récent** ;
 - tkinter, pour l'interface graphique seulement. Sous Debian ou Ubuntu, installez le paquet
   `python3-tk`. Sous Windows et macOS, tkinter est fourni avec l'installeur python.org.
 
@@ -132,7 +133,8 @@ reqtrack-gui mon_projet.rqtk.yaml
 |---|---|
 | **Projet** | Fichier YAML (`*.rqtk.yaml`). Il contient les informations générales, les réglages, les types de documents, les documents, les liens, les vérifications et les rapports personnalisés. Les chemins des documents sont relatifs au fichier projet. |
 | **Type de document** | Rôle (`exigence`, `test` ou `résultat`), extracteur (`docx`, `pdf`, `text` ou `junit` ; déduit de l'extension par défaut) et ses options, règles de capture. |
-| **Règles de capture** | `element.start` (début d'élément, groupe `id` obligatoire, `title` facultatif), `element.end` (fin), `references` (références vers l'amont), `attributes` (valeurs nommées), `ignore_lines`, `scope_start`/`scope_end` (zone analysée), `revision` (indice de révision), `derived` (marqueur d'exigence dérivée). |
+| **Règles de capture** | `element.start` (début d'élément, groupe `id` obligatoire, `title` facultatif), `element.end` (fin), `references` (références vers l'amont), `attributes` (valeurs nommées), `ignore_lines`, `scope_start`/`scope_end` (zone analysée), `revision` (indice de révision), `derived` (marqueur d'exigence dérivée), `structure` (titres du document, voir [Structure des documents](#structure-des-documents-et-modifications-suivies)). |
+| **Section** | Chemin des titres qui englobent un élément, par exemple « 2 Exigences › 2.1 Sécurité ». |
 | **Lien** | `downstream` (aval) cite `upstream` (amont) avec une nature : `couvre` (exigence → exigence), `vérifie` (test → exigence) ou `résultat` (résultat → test, sauf rapport modificateur). Le nombre de niveaux n'est pas limité ; un élément peut citer plusieurs sources. |
 | **Document modificateur** | Document déclaré avec `modifies: <alias>` : ses blocs ne sont pas des éléments de traçabilité, ils complètent les éléments de même identifiant du document modifié (voir [Documents modificateurs](#documents-modificateurs)). |
 | **Couverture** | Pour chaque lien, part des éléments amont cités par au moins un élément aval. |
@@ -213,6 +215,53 @@ seule. La liste « Extraire comme » charge le document avec l'extracteur et les
 type du projet (par exemple `style_prefix` pour un DOCX), c'est-à-dire tel que l'analyse le
 verra. Le testeur peut ensuite copier l'expression dans une règle d'un type de document.
 
+## Structure des documents et modifications suivies
+
+### Titres et sections
+
+Chaque élément reçoit sa **section** : le chemin des titres qui l'englobent, « numéro intitulé »
+de chaque niveau joints par « › ». Un élément qui est lui-même un titre appartient à la section
+parente. Les titres sont reconnus sans configuration :
+
+| Format | Titres reconnus | Option d'extraction |
+|---|---|---|
+| DOCX | Styles `Heading n` / `Titre n` ; tout paragraphe de niveau hiérarchique 1 à 9 (paragraphe ou style). Le numéro est celui de la numérotation automatique Word, sinon celui qui commence le texte. | `heading_styles` : expression sur le nom de style, groupe `level` facultatif |
+| Markdown | Lignes `#` à `######`, hors blocs de code délimités. | `markdown_headings: false` pour les ignorer (`true` pour un `.txt`) |
+| PDF | Signets du document, rattachés à la ligne de leur page qui porte leur intitulé. | `bookmarks: false` pour les ignorer |
+
+Un type de document peut remplacer ces titres par une expression et limiter leur niveau :
+
+```yaml
+doc_types:
+  CONCEPTION_PDF:
+    extractor: pdf
+    structure:
+      heading: '^(?P<number>\d+(?:\.\d+)*)\s+(?P<title>\S.*)$'   # groupes level, number, hashes, title
+      max_level: 2
+```
+
+Le niveau vient du groupe `level`, sinon du nombre de `#` du groupe `hashes`, sinon de la
+profondeur du groupe `number` (`2.1` → 2). L'expression doit contenir un groupe `title` ou
+`number`.
+
+### Documents Word en cours de révision
+
+Les modifications suivies (insertions, suppressions, déplacements) d'un DOCX ne sont jamais
+acceptées ni refusées : le document n'est qu'ouvert en lecture. L'option d'extraction
+`revisions` choisit le texte analysé :
+
+```yaml
+doc_types:
+  SPECIFICATION_WORD:
+    extractor: docx
+    extractor_options: {revisions: final}   # final (défaut) : révisions acceptées ; original : texte d'origine
+```
+
+Un document révisé produit une anomalie d'information `doc_revisions` (nombre de révisions,
+auteurs, version analysée). Chaque élément touché porte le nombre et les auteurs de ses
+révisions (détail de l'onglet Éléments, colonne de rapport `revisions`). Limite : une marque
+de paragraphe supprimée ne fusionne pas deux paragraphes.
+
 ## Interface graphique
 
 ```bash
@@ -224,11 +273,13 @@ reqtrack-gui [PROJET]
 | Onglet | Contenu |
 |---|---|
 | Projet | Informations, documents (état de la dernière analyse, ouverture par le système), liens, types de documents (éditeur avec validation des expressions à la frappe et essai sur un document), import et export de types. |
+| Tableau de bord | Vue rapide : documents, éléments, couverture, exigences vérifiées, anomalies, dérivés ; barres de couverture par lien, statuts V&V par document, avancement des documents modificateurs, documents en cours de révision. Chaque indicateur ouvre la vue détaillée correspondante. |
 | Vérifications | Liste des vérifications et formulaire construit d'après les paramètres du type choisi. |
-| Éléments | Arbre document → éléments avec filtre regex et filtre de dérivation ; détail en lecture seule (texte, attributs, amont avec statut, aval). |
+| Éléments | Arbre document → éléments avec colonnes Section et Révisions, filtre regex (identifiant, titre, texte, section) et filtre de dérivation ; détail en lecture seule (section, révisions, texte, attributs, amont avec statut, aval). |
 | Couverture | Lien (taux) → élément amont (vert : couvert, rouge : non couvert) → éléments aval ; éléments dérivés en violet. |
 | Matrice | Matrice amont × aval virtualisée, avec en-têtes figés et infobulle. |
 | Cycle en V | Exigences à gauche par niveau, plans de test à droite, rapports de résultats à côté ; taux de couverture et de vérification ; dérivées en violet. Un clic ouvre les éléments du document. |
+| Graphe des documents | Documents en couches, de l'amont vers l'aval, colorés selon leur couverture ; une flèche par lien avec sa nature et son taux, en pointillés pour un document modificateur. Clic sur un document : ses éléments ; clic sur une flèche : la matrice du lien. Les documents se déplacent à la souris ; leur position est mémorisée par projet jusqu'à « Disposition automatique ». |
 | Anomalies | Liste triable et filtrable ; un double-clic sélectionne l'élément. |
 | Impact | Amont et aval d'un élément, avec profondeur ; comparaison avec un instantané. |
 | Testeur regex | Mise au point des expressions (voir ci-dessus). |
@@ -237,8 +288,8 @@ reqtrack-gui [PROJET]
 L'analyse et la génération de rapports s'exécutent dans des fils séparés, sur une copie du
 projet : l'interface reste réactive et le projet reste modifiable pendant ce temps. Les
 modifications faites dans l'interface ne concernent que le fichier projet YAML, enregistré
-avec « Enregistrer ». Les préférences (projets récents, géométrie) sont stockées dans le
-répertoire de configuration de l'utilisateur.
+avec « Enregistrer ». Les préférences (projets récents, géométrie, positions du graphe des
+documents) sont stockées dans le répertoire de configuration de l'utilisateur.
 
 ## Ligne de commande
 
@@ -269,7 +320,7 @@ Rapports types (`reqtrack presets`) :
 
 | Nom | Titre | Paramètre |
 |---|---|---|
-| `synthese_couverture` | Synthèse de couverture | — |
+| `synthese_couverture` | Synthèse de couverture (avec le graphe des documents) | — |
 | `matrice_tracabilite` | Matrice de traçabilité | — |
 | `non_couverts` | Éléments non couverts | — |
 | `anomalies` | Anomalies | — |
@@ -282,14 +333,14 @@ Rapports types (`reqtrack presets`) :
 | `comparaison` | Comparaison avec un instantané | `--param snapshot=FICHIER` |
 
 Un rapport personnalisé est une liste de sections décrite dans la clé `reports` du projet, ou
-dans un fichier séparé. Les douze types de section sont : `summary`, `coverage`, `matrix`,
+dans un fichier séparé. Les treize types de section sont : `summary`, `coverage`, `matrix`,
 `uncovered`, `elements`, `issues`, `verification_matrix`, `vv_summary`, `failed_tests`,
-`impact`, `diff` et `derived`. Chaque section peut préciser :
+`impact`, `diff`, `derived` et `documents_graph`. Chaque section peut préciser :
 
 - ses documents et ses liens ;
-- ses colonnes, y compris `attr:<nom>` ;
-- ses filtres : regex sur l'identifiant, le titre, le texte et les attributs ; couverture ;
-  statut V&V ; dérivation ;
+- ses colonnes, y compris `attr:<nom>`, `section` et `revisions` (« nombre (auteurs) ») ;
+- ses filtres : regex sur l'identifiant, le titre, le texte, la section (`section_regex`) et
+  les attributs ; couverture ; statut V&V ; dérivation ;
 - son tri (préfixe `-` pour un ordre décroissant) et ses options.
 
 L'assistant de l'interface produit exactement ce YAML :
@@ -308,9 +359,13 @@ reports:
         sort: [id]
 ```
 
+La section `documents_graph` donne le tableau des liens (aval, amont, nature, couverts, total,
+taux) et celui des documents modificateurs ; en HTML, elle ajoute l'image du graphe des
+documents (SVG intégré).
+
 Caractéristiques des formats de sortie :
 
-- **HTML** autonome : styles intégrés, sommaire, logo intégré.
+- **HTML** autonome : styles intégrés, sommaire, logo et graphe intégrés.
 - **DOCX** : tableaux ombrés selon le statut, sections en paysage pour les matrices.
 - **XLSX** : une feuille par tableau, filtres automatiques, volets figés. Une cellule
   commençant par `=` reste du texte, jamais une formule.
@@ -446,8 +501,8 @@ puis bilan V&V (`docs/bilan_vv.yaml`) en HTML, DOCX et XLSX dans `build/`. Avec
 xvfb-run -a python docs/run_campaign.py --update-docs
 ```
 
-Le cas de portabilité TA_REQTRACK_0008_a demande Linux, Windows et macOS avec Python 3.10 et
-3.12. Le workflow GitHub Actions « Portabilité » exécute toute la suite sur ces six postes. Chaque
+Le cas de portabilité TA_REQTRACK_0008_a demande Linux, Windows et macOS avec Python 3.12. Le
+workflow GitHub Actions « Portabilité » exécute toute la suite sur ces trois postes. Chaque
 poste écrit le résumé de son rapport JUnit dans son journal. `--portabilite` reporte ces verdicts
 dans le rapport RTA. Le script prend le numéro d'une exécution du workflow, dont il lit les
 journaux par `gh run view --log`, ou un répertoire d'artefacts téléchargés par `gh run download`.

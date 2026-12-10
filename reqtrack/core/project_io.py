@@ -240,6 +240,8 @@ class Preferences:
     geometry: str = ""
     last_dir: str = ""
     verbose: bool = False
+    # graphe des documents : position des nœuds déplacés, par projet (chemin) puis alias → [x, y]
+    graph_positions: dict[str, dict[str, list[float]]] = field(default_factory=dict)
 
     def add_recent(self, path: str | Path) -> None:
         p = str(Path(path).resolve())
@@ -262,6 +264,7 @@ def load_preferences(directory: Path | None = None) -> Preferences:
             geometry=str(data.get("geometry") or ""),
             last_dir=str(data.get("last_dir") or ""),
             verbose=bool(data.get("verbose", False)),
+            graph_positions=_positions(data.get("graph_positions")),
         )
         del prefs.recent_projects[MAX_RECENT:]
         return prefs
@@ -269,7 +272,26 @@ def load_preferences(directory: Path | None = None) -> Preferences:
         return Preferences()
 
 
+def _positions(value) -> dict[str, dict[str, list[float]]]:
+    """Positions du graphe relues des préférences ; toute entrée mal formée est ignorée."""
+    out: dict[str, dict[str, list[float]]] = {}
+    if not isinstance(value, dict):
+        return out
+    for project, nodes in value.items():
+        if not isinstance(nodes, dict):
+            continue
+        kept = {str(a): [float(xy[0]), float(xy[1])] for a, xy in nodes.items()
+                if isinstance(xy, (list, tuple)) and len(xy) == 2
+                and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in xy)}
+        if kept:
+            out[str(project)] = kept
+    return out
+
+
 def save_preferences(prefs: Preferences, directory: Path | None = None) -> Path:
     data = {"schema_version": SCHEMA_VERSION, "recent_projects": prefs.recent_projects[:MAX_RECENT],
             "geometry": prefs.geometry, "last_dir": prefs.last_dir, "verbose": prefs.verbose}
+    if prefs.graph_positions:
+        data["graph_positions"] = {k: {a: [round(xy[0], 1), round(xy[1], 1)] for a, xy in v.items()}
+                                   for k, v in prefs.graph_positions.items() if v}
     return guard.atomic_write_text(preferences_file(directory), yaml_dump(data))

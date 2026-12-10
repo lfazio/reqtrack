@@ -35,7 +35,7 @@ reqtrack/
 
 [Exigence] SDD_REQTRACK_NFR_0010_a : Arborescence et point d'entrée
 
-Le code respecte l'arborescence de la section 2. `pyproject.toml` déclare le paquet `reqtrack`, Python >= 3.10, les dépendances et les points d'entrée `reqtrack = reqtrack.cli:main` et `reqtrack-gui = reqtrack.cli:gui_entry` ; la distribution sans Python est construite par PyInstaller d'après `packaging/reqtrack.spec` (un répertoire autonome contenant `reqtrack-gui`, fenêtré, et `reqtrack`, console, qui partagent les mêmes bibliothèques ; modules chargés paresseusement et données de python-docx et pdfminer déclarés explicitement), par le script `packaging/build_exe.py` (construction, contrôles sur une copie de `examples/demo`, archive zip) et, pour Windows, par le workflow `.github/workflows/windows.yml` ; `python -m reqtrack` sans argument lance l'IHM et avec arguments la CLI. Le chargement des extensions déclarées dans `plugins` se fait par `importlib.import_module` ; un module d'extension appelle les fonctions `register_*` des registres.
+Le code respecte l'arborescence de la section 2. `pyproject.toml` déclare le paquet `reqtrack`, Python >= 3.12, les dépendances et les points d'entrée `reqtrack = reqtrack.cli:main` et `reqtrack-gui = reqtrack.cli:gui_entry` ; la distribution sans Python est construite par PyInstaller d'après `packaging/reqtrack.spec` (un répertoire autonome contenant `reqtrack-gui`, fenêtré, et `reqtrack`, console, qui partagent les mêmes bibliothèques ; modules chargés paresseusement et données de python-docx et pdfminer déclarés explicitement), par le script `packaging/build_exe.py` (construction, contrôles sur une copie de `examples/demo`, archive zip) et, pour Windows, par le workflow `.github/workflows/windows.yml` ; `python -m reqtrack` sans argument lance l'IHM et avec arguments la CLI. Le chargement des extensions déclarées dans `plugins` se fait par `importlib.import_module` ; un module d'extension appelle les fonctions `register_*` des registres.
 
 [Source] AL_REQTRACK_NFR_0010_a, AL_REQTRACK_NFR_0070_a
 
@@ -71,7 +71,7 @@ Le code respecte l'arborescence de la section 2. `pyproject.toml` déclare le pa
 
 [Exigence] SDD_REQTRACK_NFR_0070_a : Organisation des tests
 
-Les tests sont dans `tests/unit`, `tests/integration`, `tests/validation` et `tests/acceptance`. Chaque fonction de test est nommée `test_<ID>_<description>` où `<ID>` est l'identifiant TU, TI, TV ou TA réalisé, du niveau de son répertoire, par exemple `test_TU_REQTRACK_0180_a_split_until_next_start`. `tests/conftest.py` fournit des fixtures générant à la volée des fichiers DOCX (python-docx), PDF (reportlab, dépendance de test) et Markdown dans un répertoire temporaire. La campagne est lancée niveau par niveau par `docs/run_campaign.py` (rapports JUnit, conversion par `reqtrack junit2md`, bilan V&V) ; le workflow `.github/workflows/portabilite.yml` exécute la suite sous Linux, Windows et macOS avec Python 3.10 et 3.12. Chaque poste écrit ensuite dans son journal le résumé de son rapport JUnit, sur une ligne `REQTRACK-JUNIT {…}` produite par `run_campaign.py --resume-junit` : compteurs, état de son volet de TA_REQTRACK_0008_a, essais en échec et propriétés mesurées. `run_campaign.py --portabilite <exécution>` lit ces résumés par `gh run view --log`, ou les calcule depuis un répertoire d'artefacts. Il reporte dans le rapport JUnit d'acceptation le verdict de chaque poste pour son propre volet : un poste dont un essai échoue rend son volet en échec, et, par volet, l'échec l'emporte sur la réussite, qui l'emporte sur la non-exécution. La synthèse du RTA cite l'exécution, les compteurs de chaque poste et le pire événement de l'interface mesuré par TV_REQTRACK_0270_a. La notice d'utilisation `docs/notice/NOTICE_REQTRACK.md` cite ses captures sous la forme `![légende](captures/NN_nom.png)`. Ces captures sont produites par `docs/notice/make_screenshots.py`, qui pilote l'IHM sous Xvfb sur des copies de `examples/demo` et de `docs/` placées dans un répertoire temporaire. `docs/build_docx.py` convertit chaque image en figure centrée d'au plus 16 cm, suivie de sa légende en italique, et fait repartir chaque liste numérotée à 1. Les inspections TV_REQTRACK_0350_a et TA_REQTRACK_0011_a contrôlent les sections de la notice et la présence de chaque image citée.
+Les tests sont dans `tests/unit`, `tests/integration`, `tests/validation` et `tests/acceptance`. Chaque fonction de test est nommée `test_<ID>_<description>` où `<ID>` est l'identifiant TU, TI, TV ou TA réalisé, du niveau de son répertoire, par exemple `test_TU_REQTRACK_0180_a_split_until_next_start`. `tests/conftest.py` fournit des fixtures générant à la volée des fichiers DOCX (python-docx), PDF (reportlab, dépendance de test) et Markdown dans un répertoire temporaire. La campagne est lancée niveau par niveau par `docs/run_campaign.py` (rapports JUnit, conversion par `reqtrack junit2md`, bilan V&V) ; le workflow `.github/workflows/portabilite.yml` exécute la suite sous Linux, Windows et macOS avec Python 3.12. Chaque poste écrit ensuite dans son journal le résumé de son rapport JUnit, sur une ligne `REQTRACK-JUNIT {…}` produite par `run_campaign.py --resume-junit` : compteurs, état de son volet de TA_REQTRACK_0008_a, essais en échec et propriétés mesurées. `run_campaign.py --portabilite <exécution>` lit ces résumés par `gh run view --log`, ou les calcule depuis un répertoire d'artefacts. Il reporte dans le rapport JUnit d'acceptation le verdict de chaque poste pour son propre volet : un poste dont un essai échoue rend son volet en échec, et, par volet, l'échec l'emporte sur la réussite, qui l'emporte sur la non-exécution. La synthèse du RTA cite l'exécution, les compteurs de chaque poste et le pire événement de l'interface mesuré par TV_REQTRACK_0270_a. La notice d'utilisation `docs/notice/NOTICE_REQTRACK.md` cite ses captures sous la forme `![légende](captures/NN_nom.png)`. Ces captures sont produites par `docs/notice/make_screenshots.py`, qui pilote l'IHM sous Xvfb sur des copies de `examples/demo` et de `docs/` placées dans un répertoire temporaire. `docs/build_docx.py` convertit chaque image en figure centrée d'au plus 16 cm, suivie de sa légende en italique, et fait repartir chaque liste numérotée à 1. Les inspections TV_REQTRACK_0350_a et TA_REQTRACK_0011_a contrôlent les sections de la notice et la présence de chaque image citée.
 
 [Source] AL_REQTRACK_NFR_0070_a
 
@@ -167,6 +167,47 @@ Parcourt les enfants de `document.element.body` : pour `w:p`, ajoute le texte du
 
 [Source] AL_REQTRACK_FR_0040_a
 
+[Exigence] SDD_REQTRACK_FR_0570_a : Texte des paragraphes DOCX et révisions
+
+`paragraph_text(p, version) -> (texte, révisions)` parcourt les descendants du paragraphe dans l'ordre du document.
+- Dans un `w:r`, `w:t` donne son texte, `w:tab` et `w:ptab` une tabulation, `w:br` et `w:cr` un saut de ligne, `w:noBreakHyphen` un trait d'union.
+- Liens, balises intelligentes, contrôles de contenu en ligne et champs simples sont parcourus.
+- `w:ins` et `w:moveTo` sont restitués dans la version `final`.
+- `w:del` et `w:moveFrom` sont restitués dans la version `original` (`w:delText` y est lu comme `w:t`).
+
+Chaque révision rencontrée produit `Revision(kind: insertion|suppression|déplacement, author, date, start, end)`, avec des positions relatives au paragraphe. Une révision exclue de la version analysée a une étendue nulle à sa position.
+
+Option d'extraction DOCX du type de document (`extractor_options.revisions`) : `final` (défaut) ou `original` ; toute autre valeur est refusée par la validation des règles (`rule_errors`, règle `extractor_options.revisions`).
+
+Sans révision, le texte est identique à `Paragraph.text` de python-docx, sauf le contenu des contrôles de contenu en ligne, des balises intelligentes et des champs simples, que python-docx omet et que l'outil restitue. Limite : une marque de paragraphe supprimée ne fusionne pas les paragraphes.
+
+[Source] AL_REQTRACK_FR_0250_a
+
+[Exigence] SDD_REQTRACK_FR_0580_a : Titres fournis par les extracteurs
+
+`Heading(offset, level, number, title)` est une position dans le texte analysé. `TextBuilder.add(text, location, revisions=(), heading=None)` convertit les positions relatives en positions absolues. `TextSource.revisions` et `TextSource.headings` sont ordonnés par position.
+
+Les fonctions partagées par les extracteurs (`split_number`, `markdown_headings`) sont dans `core/model.py`, seul module du cœur que les extracteurs importent.
+
+L'extracteur DOCX déclare titre un paragraphe non vide du corps (jamais un en-tête ni un pied de page) :
+- dont le nom de style correspond à l'option d'extraction `heading_styles`, sans distinction de casse (défaut `^(?:Heading|Titre)\s*(?P<level>\d)$`) : niveau du groupe `level`, à défaut niveau hiérarchique + 1, à défaut 1 ;
+- ou qui porte un niveau hiérarchique `w:outlineLvl` inférieur à 9 (niveau + 1), lu sur le paragraphe, sinon sur son style et ses styles de base.
+
+Le style d'un paragraphe (nom, niveau hiérarchique et numérotation hérités) est résolu une seule fois par identifiant `w:pStyle`, absence comprise, puis réutilisé. python-docx parcourt tous les styles du document à chaque résolution du style par défaut. Sans cette mise en mémoire, ce coût proportionnel au nombre de paragraphes retenait le verrou global de l'interpréteur jusqu'à 250 ms sur le jeu volumineux (réactivité de l'interface, SDD_REQTRACK_FR_0430_a).
+
+Le numéro d'un titre DOCX est celui de sa numérotation automatique Word, sinon le numéro en tête de son texte :
+- numérotation `w:numPr` du paragraphe ou de son style ;
+- listes à plusieurs niveaux de `numbering.xml` : formats décimal, décimal sur deux chiffres, lettres et chiffres romains, valeur de départ et gabarit `%1.%2` ;
+- compteurs des niveaux inférieurs remis à zéro.
+
+Avec `style_prefix`, le titre et les révisions sont décalés de la longueur du préfixe.
+
+L'extracteur Markdown et texte fournit les lignes `#` hors blocs de code délimités par ```` ``` ```` ou `~~~`, pour les fichiers `.md` et `.markdown` ; l'option `markdown_headings` force ou supprime ce choix.
+
+L'extracteur PDF lit les signets : pypdf s'il est installé, sinon pdfminer, fourni avec pdfplumber ; l'option `bookmarks` (vraie par défaut) les désactive. Chaque signet est rattaché à la première ligne de sa page qui contient son intitulé, en suivant l'ordre des signets de la page, à défaut à la première ligne de la page. Un plan illisible est journalisé et ignoré : le texte reste analysé.
+
+[Source] AL_REQTRACK_FR_0260_a
+
 [Exigence] SDD_REQTRACK_FR_0130_a : Extracteur PDF
 
 Avec pdfplumber : `page.extract_text()` pour chaque page, puis `page.close()` qui libère les objets de la page (sans quoi les objets de toutes les pages restent vivants et allongent les passes du ramasse-miettes, qui suspendent l'IHM pendant l'analyse d'un document volumineux) ; avec pypdf : `page.extract_text()`. Chaque ligne de page est un segment de localisation `(page, line)`. L'option `engine` force le moteur. Une page sans texte produit une ligne vide et un avertissement dans `TextSource.warnings`.
@@ -222,6 +263,30 @@ Pour chaque `AttributeRule`, les valeurs du groupe `value` (`strip()`) de toutes
 `CaptureCache(dir)`. `key(path, doc_type) = sha1(str(path.resolve()) + size + mtime_ns + yaml.safe_dump(doc_type.to_dict()))`. `get(doc_alias, key)` lit `dir/<alias>.yaml` et retourne les éléments si la clé stockée est égale, sinon `None` ; `put(doc_alias, key, elements)` écrit `{schema_version, key, elements}`. Un fichier de cache illisible est ignoré et réécrit.
 
 [Source] AL_REQTRACK_FR_0060_a
+
+[Exigence] SDD_REQTRACK_FR_0590_a : Sections et révisions des éléments
+
+`DocType.structure` (facultatif) : `StructureRule(heading: RegexSpec|None, max_level: int = 6)`, `max_level` de 1 à 9. Le motif de nom de style est l'option d'extraction DOCX `heading_styles` (SDD_REQTRACK_FR_0580_a).
+
+`structure.document_headings(source, doc_type)` choisit les titres :
+1. l'expression `heading` du type s'il y en a une, avec au moins un groupe `title` ou `number` (contrôlé par `rule_errors`) ; niveau du groupe `level`, sinon longueur du groupe `hashes`, sinon profondeur du groupe `number`, sinon 1 ;
+2. sinon, les titres fournis par l'extracteur.
+
+Les titres de niveau supérieur à `max_level` sont ignorés. Le prétraitement recale titres et révisions sur le texte conservé, après retrait des lignes ignorées et restriction à la zone d'analyse ; un titre antérieur à la zone est ramené en tête.
+
+`SectionIndex(headings)` calcule une fois, pour chaque titre, le chemin des titres englobants (pile des niveaux) et celui de son parent. `at(pos, line_end)` cherche par dichotomie le dernier titre commençant avant la fin de la première ligne de l'élément. Si ce titre est porté par cette ligne, l'élément est lui-même un titre et appartient à la section parente. `Element.section` vaut « numéro intitulé » de chaque niveau, joints par « › ».
+
+`RevisionIndex(revisions).within(start, end)` renvoie les révisions dont l'étendue rencontre celle de l'élément ; une révision d'étendue nulle compte si elle est située dans l'étendue. `Element.revisions` en donne le nombre, `Element.revision_authors` les auteurs triés sans distinction de casse.
+
+Le cache conserve :
+- `section`, `revisions` et `revision_authors`, lorsqu'ils ne sont pas vides ;
+- les informations du document (`document_info` : nombre de révisions et auteurs).
+
+La clé du cache comprend la définition du type, options d'extraction comprises, et la version de l'outil.
+
+L'orchestrateur ajoute l'anomalie d'information `doc_revisions` (nombre, auteurs, version analysée) à chaque document révisé.
+
+[Source] AL_REQTRACK_FR_0250_a, AL_REQTRACK_FR_0260_a
 
 ### 3.6 Graphe, vérifications, V&V, impact
 
@@ -309,6 +374,30 @@ Types fournis, paramètres dans `params` : `id_pattern {pattern}` (fullmatch de 
 
 [Source] AL_REQTRACK_FR_0100_a
 
+[Exigence] SDD_REQTRACK_FR_0600_a : Données de la vue d'ensemble
+
+`core/overview.py` est sans dépendance à tkinter.
+
+`dashboard_data(result) -> Dashboard` réunit :
+- documents et éléments ;
+- par lien : couverts, total et taux ;
+- par document d'exigences : nombre d'éléments par statut V&V ;
+- anomalies par sévérité ;
+- éléments dérivés justifiés et non justifiés ;
+- documents révisés (alias, nombre de révisions, auteurs) ;
+- date et durée de l'analyse.
+
+`graph_layout(project, result=None) -> GraphLayout` dispose les documents en couches :
+- niveau 0 pour les documents sans lien amont ;
+- sinon un de plus que le plus haut niveau de leurs amonts (cycles rompus dans l'ordre de visite) ;
+- un document modificateur au niveau suivant celui du document modifié.
+
+Dans chaque couche, l'ordre suit le barycentre des amonts, en deux passes. Chaque nœud porte position, taille, libellés et taux de couverture amont. Chaque arête porte aval, amont, nature, taux, et l'indication pointillé pour un modificateur.
+
+`graph_svg(layout) -> str` produit l'image SVG : textes échappés, aucune ressource externe.
+
+[Source] AL_REQTRACK_FR_0270_a
+
 ### 3.7 Orchestrateur et conversion
 
 [Exigence] SDD_REQTRACK_FR_0330_a : Orchestrateur
@@ -366,6 +455,21 @@ Utilise openpyxl : feuille « Synthèse » avec l'en-tête, puis une feuille par
 Dans `reports/__init__.py` : `RENDERERS: dict[format, func(ReportData, path)]`, `register_renderer(format, func, extensions)` (bibliothèques importées à l'appel du rendu). `generate_report(result, spec, path=None, context=None) -> Path` : fichier de sortie `path` (relatif au répertoire courant) sinon `spec.output` (relatif au projet), extension ajoutée si absente ; format `spec.format` sinon déduit de l'extension, HTML par défaut ; protège les documents du projet, contrôle la destination par la garde avant toute construction, construit les données puis appelle le rendu.
 
 [Source] AL_REQTRACK_FR_0130_a
+
+[Exigence] SDD_REQTRACK_FR_0620_a : Section graphe des documents, colonnes section et révisions
+
+La section `documents_graph` produit :
+- le tableau des liens : aval, amont, nature, couverts, total, taux ;
+- le tableau des documents modificateurs ;
+- `Section.figure`, image SVG de `graph_svg`, que seul le rendu HTML insère (balise `<figure>`).
+
+Les constructeurs d'éléments ont deux colonnes supplémentaires :
+- `section` ;
+- `revisions` (« n (auteurs) »).
+
+`Filters.section_regex` filtre les éléments sur leur section.
+
+[Source] AL_REQTRACK_FR_0270_a, AL_REQTRACK_FR_0260_a, AL_REQTRACK_FR_0250_a
 
 ### 3.9 Ligne de commande
 
@@ -442,3 +546,27 @@ Champ d'expression avec cases d'options, liste « Extraire comme » (types du pr
 Liste des rapports types et personnalisés ; boutons Générer, Nouveau, Modifier, Dupliquer, Supprimer. `ReportWizard(tk.Toplevel)` en quatre étapes : (1) titre, auteur, logo, format, fichier de sortie ; (2) sections ajoutées depuis la liste des types, réordonnables ; (3) par section : documents, liens, colonnes (cases), filtres, tri ; (4) récapitulatif YAML et aperçu HTML ouvert dans le navigateur. Le résultat est un `ReportSpec` ajouté à `project.reports`. La génération s'exécute dans un fil séparé.
 
 [Source] AL_REQTRACK_FR_0200_a
+[Exigence] SDD_REQTRACK_FR_0610_a : Onglets Tableau de bord et Graphe des documents
+
+`DashboardTab`, placé après l'onglet Projet, dessine sur un Canvas les données de `dashboard_data` :
+- cartes de synthèse ;
+- barres de couverture par lien ;
+- barres empilées des statuts V&V par document ;
+- anomalies par sévérité ;
+- liste des documents révisés.
+
+Chaque indicateur est une zone cliquable qui ouvre la vue correspondante : Couverture sur le lien, Éléments filtrés sur le document, Anomalies filtrées sur la sévérité.
+
+`GraphTab` dessine `graph_layout` :
+- nœuds en rectangles ;
+- arêtes en flèches de l'aval vers l'amont, avec leur étiquette ;
+- modificateurs en pointillés.
+
+Un clic sur un nœud ouvre l'onglet Éléments sur le document, un clic sur une arête l'onglet Matrice sur le lien. Un glisser déplace un nœud ; les positions sont mémorisées par projet dans les préférences (`graph_positions`). « Disposition automatique » les oublie.
+
+La colonne « Section » et le nombre de révisions s'ajoutent à l'onglet Éléments ; le filtre porte aussi sur la section. Le détail d'un élément indique sa section et ses révisions.
+
+Les cartes ouvrent l'onglet correspondant ; la carte des dérivés ouvre l'onglet Éléments filtré sur la dérivation. Le tableau de bord est redessiné 150 ms après un redimensionnement de plus de 40 px. Un appel différé (`Debouncer`) est annulé à la destruction de son widget.
+
+[Source] AL_REQTRACK_FR_0270_a, AL_REQTRACK_FR_0260_a, AL_REQTRACK_FR_0250_a
+

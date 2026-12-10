@@ -19,6 +19,7 @@ from ..core.checks import ParamSpec
 from ..core.graph import OBSOLETE, UNKNOWN
 from ..core.impact import diff_snapshot, downstream, load_snapshot, upstream
 from ..core.model import Derivation, Element, Link
+from ..core.overview import graph_layout, graph_svg
 from ..core.vv import Verdict, VStatus
 from ..errors import ReportError, ReqtrackError
 from ..i18n import MESSAGES, tr
@@ -33,7 +34,7 @@ DERIVATION_ROW = {Derivation.TRACED: OK, Derivation.DERIVED_JUSTIFIED: OK, Deriv
                   Derivation.DERIVED_UNJUSTIFIED: KO, Derivation.DERIVED_UNDECLARED: KO}
 
 ELEMENT_COLUMNS = ("doc", "id", "title", "text", "location", "references", "covered_by", "vstatus",
-                   "derivation", "derived_justification")
+                   "derivation", "derived_justification", "section", "revisions")
 ATTR = "attr:"
 TEST_ATTR = "test_attr:"
 RESULT_ATTR = "result_attr:"
@@ -179,6 +180,12 @@ def element_value(ctx: BuildContext, e: Element, column: str) -> str:
         return _status_label(ctx.status(e.key))
     if column == "derivation":
         return e.derivation.value if e.derivation else ""
+    if column == "section":
+        return e.section
+    if column == "revisions":
+        if not e.revisions:
+            return ""
+        return f"{e.revisions} ({', '.join(e.revision_authors)})" if e.revision_authors else str(e.revisions)
     if column == "derived_justification":
         dt = ctx.graph.doc_type(e.doc)
         attr = dt.derived.justification_attribute if dt and dt.derived else None
@@ -209,6 +216,7 @@ def apply_filters(ctx: BuildContext, elements: Iterable[Element], sec: SectionSp
     id_re = re.compile(f.id_regex) if f.id_regex else None
     title_re = re.compile(f.title_regex) if f.title_regex else None
     text_re = re.compile(f.text_regex) if f.text_regex else None
+    section_re = re.compile(f.section_regex) if f.section_regex else None
     attr_re = {name: re.compile(p) for name, p in f.attributes.items()}
     links = ctx.links(sec) if sec.links else None
     out = []
@@ -218,6 +226,8 @@ def apply_filters(ctx: BuildContext, elements: Iterable[Element], sec: SectionSp
         if title_re and not title_re.search(e.title):
             continue
         if text_re and not text_re.search(e.text):
+            continue
+        if section_re and not section_re.search(e.section):
             continue
         if any(not any(p.search(v) for v in e.values(name)) for name, p in attr_re.items()):
             continue
@@ -545,6 +555,30 @@ def build_derived(ctx, sec, opts):
     return _empty(section, records)
 
 
+def build_documents_graph(ctx, sec, opts):
+    """Graphe des documents : liens et modificateurs en tableaux, image SVG pour le HTML."""
+    layout = graph_layout(ctx.project, ctx.result)
+    links, modifiers = [], []
+    for edge in layout.edges:
+        percent = edge.percent or 0.0
+        status = OK if percent >= 100 else KO if not edge.covered else WARN
+        if edge.dashed:
+            modifiers.append({"doc": edge.downstream, "target": edge.upstream,
+                              "blocks": str(len(ctx.graph.modifier_elements(edge.downstream))),
+                              "completed": str(edge.covered), "total": str(edge.total),
+                              "percent": f"{percent:.1f}", "_status": status})
+        else:
+            links.append({"downstream": edge.downstream, "upstream": edge.upstream, "kind": edge.kind,
+                          "covered": str(edge.covered), "total": str(edge.total), "percent": f"{percent:.1f}",
+                          "_status": status})
+    tables = [make_table(links, ("downstream", "upstream", "kind", "covered", "total", "percent"),
+                         tr("report.table.graph_links"))]
+    if modifiers:
+        tables.append(make_table(modifiers, ("doc", "target", "blocks", "completed", "total", "percent"),
+                                 tr("report.table.graph_modifiers")))
+    return Section(_title(sec), sec.kind, [tr("report.para.graph")], tables, figure=graph_svg(layout))
+
+
 # --------------------------------------------------------------------------- enregistrement
 _EL = ELEMENT_COLUMNS
 register_section("summary", build_summary,
@@ -587,6 +621,8 @@ register_section("impact", build_impact,
 register_section("diff", build_diff, ("change", "doc", "id", "title", "fields"),
                  options=[ParamSpec("snapshot", "path")],
                  description="Différences avec un instantané et éléments impactés.")
+register_section("documents_graph", build_documents_graph,
+                 description="Graphe des documents : liens, couverture et documents modificateurs.")
 register_section("derived", build_derived, _EL, ("doc", "id", "title", "derivation", "derived_justification", "location"),
                  (ATTR,), [ParamSpec("counts_only", "bool", False, False)],
                  "Décomptes de dérivation par document et liste des éléments dérivés.", filters=True)
@@ -641,7 +677,7 @@ def spec_errors(spec: ReportSpec, project, formats: Iterable[str] = FORMATS) -> 
         errors += [tr("report.error.document", alias=a, **kw) for a in sec.documents if a not in aliases]
         errors += [tr("report.error.link", link=l, **kw) for l in sec.links if l not in labels]
         f = sec.filters
-        for name in ("id_regex", "title_regex", "text_regex"):
+        for name in ("id_regex", "title_regex", "text_regex", "section_regex"):
             if getattr(f, name):
                 _check_regex(getattr(f, name), name, kw, errors)
         for attr, pattern in f.attributes.items():

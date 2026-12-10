@@ -9,6 +9,8 @@ import pytest
 
 from reqtrack import guard
 
+from vtools import MINI_DOCS, MINI_LINKS  # noqa: F401 - mini-projet V partagé par les fixtures
+
 
 @pytest.fixture(autouse=True)
 def _isolation(tmp_path, monkeypatch):
@@ -367,40 +369,6 @@ def pump():
     return _pump
 
 
-MINI_DOCS = {
-    "UP": ("REQ", """
-        [R] A_1_a : Alpha
-        Le système doit faire alpha.
-        [J] T
-        [R] A_2_a : Beta
-        [J] I
-        [R] A_3_a : Gamma
-        [J] T
-        """),
-    "DOWN": ("REQ", """
-        [R] B_1_a : Un
-        [S] A_1_a
-        [R] B_2_a : Deux
-        [S] A_2_a, A_1_a
-        [R] B_3_a : Trois
-        [S] Dérivée
-        [D] Raison de la dérivation
-        """),
-    "TST": ("TEST", """
-        [T] T_1_a : Test un
-        [S] B_1_a
-        [M] T
-        [T] T_2_a : Test deux
-        [S] B_2_a
-        [M] I
-        """),
-    "RES": ("RES", """
-        [X] T_1_a : OK
-        [Date] 2026-01-01
-        [X] T_2_a : KO
-        """),
-}
-MINI_LINKS = [("DOWN", "UP", "couvre"), ("TST", "DOWN", "vérifie"), ("RES", "TST", "résultat")]
 
 
 @pytest.fixture

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import hashlib
-import re
 from pathlib import Path
 
 from vtools import edit_element, replace_source  # noqa: F401  (partagés avec la validation et l'acceptation)

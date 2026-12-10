@@ -60,6 +60,12 @@ class Debouncer:
     def __init__(self, widget: tk.Misc, delay: int, func: Callable[[], None]) -> None:
         self.widget, self.delay, self.func = widget, delay, func
         self._job: str | None = None
+        # Un appel différé qui survivrait au widget viserait une commande Tcl détruite.
+        widget.bind("<Destroy>", self._on_destroy, add="+")
+
+    def _on_destroy(self, event) -> None:
+        if event.widget is self.widget:
+            self.cancel()
 
     @property
     def pending(self) -> bool:

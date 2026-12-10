@@ -5,7 +5,6 @@ TV_REQTRACK_0400_a, TV_REQTRACK_0250_a, TV_REQTRACK_0260_a.
 """
 from __future__ import annotations
 
-import copy
 
 import pytest
 

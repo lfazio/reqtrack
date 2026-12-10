@@ -13,7 +13,7 @@ from reqtrack.core.checks import ParamSpec                                   # n
 from reqtrack.core.model import (DEFAULT_FLAGS, AttributeRule, CheckSpec, ReferenceRule,  # noqa: E402
                                  RegexSpec)
 from reqtrack.core.project_io import validate_project                        # noqa: E402
-from reqtrack.gui.doctype_editor import DocTypeEditor, flow_mapping, inline_mapping  # noqa: E402
+from reqtrack.gui.doctype_editor import flow_mapping, inline_mapping  # noqa: E402
 from reqtrack.gui.project_tab import portable_path, unique_name              # noqa: E402
 from reqtrack.gui.widgets import (GREY, KO_COLOR, OK_COLOR, FormDialog, ParamDialog,  # noqa: E402
                                   ParamForm, RegexField, regex_error, split_list)

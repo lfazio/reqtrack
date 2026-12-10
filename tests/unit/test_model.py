@@ -1,6 +1,5 @@
 """TU_REQTRACK_0070_a, TU_REQTRACK_0080_a, TU_REQTRACK_0090_a."""
 import re
-from pathlib import Path
 
 import pytest
 

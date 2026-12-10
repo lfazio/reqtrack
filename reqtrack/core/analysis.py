@@ -21,6 +21,7 @@ from ..i18n import tr
 from ..log import logger
 from .cache import CaptureCache
 from .capture import capture
+from .structure import authors
 from .checks import CHECKS, CheckContext, Issue, run_checks
 from .graph import LinkCoverage, TraceGraph
 from .model import Element, Location, Project
@@ -37,6 +38,8 @@ class DocStat:
     duration: float
     from_cache: bool
     error: str = ""
+    revisions: int = 0                          # révisions non acceptées du document
+    revision_authors: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -95,23 +98,33 @@ def analyse(project: Project, progress: Progress | None = None,
         dt = project.doc_types[doc.type]
         path = project.resolve_path(doc)
         from_cache = False
+        info: dict = {}
         try:
             if not path.is_file():
                 raise ExtractionError(tr("ext.missing"), str(path))
             key = cache.key(path, dt) if use_cache else None
-            elements = cache.get(doc.alias, key) if key else None
-            if elements is not None:
+            entry = cache.load(doc.alias, key) if key else None
+            if entry is not None:
+                elements, info = entry
                 from_cache = True
             else:
                 source = extract(path, dt.extractor_options, dt.extractor)
                 for warning in source.warnings:
                     extra_issues.append(Issue("info", "extraction_warning", doc.alias, "", warning))
                 elements = capture(source, doc.alias, dt)
+                if source.revisions:
+                    info = {"revisions": len(source.revisions), "revision_authors": authors(source.revisions)}
                 if key:
                     try:
-                        cache.put(doc.alias, key, elements)
+                        cache.put(doc.alias, key, elements, info)
                     except (OSError, ReqtrackError) as exc:
                         logger.warning("cache non écrit pour %s : %s", doc.alias, exc)
+            if info.get("revisions"):
+                version = str((dt.extractor_options or {}).get("revisions") or "final")
+                extra_issues.append(Issue("info", "doc_revisions", doc.alias, "", tr(
+                    "issue.doc_revisions", count=info["revisions"],
+                    authors=", ".join(info.get("revision_authors") or []) or "?",
+                    version=tr(f"revisions.{version}"))))
         except ReqtrackError as exc:
             logger.exception("document %s non analysé", doc.alias)
             elements = []
@@ -120,7 +133,8 @@ def analyse(project: Project, progress: Progress | None = None,
                                       tr("issue.document_error", error=exc), Location()))
         elements_by_doc[doc.alias] = elements
         duration = time.perf_counter() - d0
-        stats.append(DocStat(doc.alias, len(elements), duration, from_cache, doc_errors.get(doc.alias, "")))
+        stats.append(DocStat(doc.alias, len(elements), duration, from_cache, doc_errors.get(doc.alias, ""),
+                             int(info.get("revisions") or 0), tuple(info.get("revision_authors") or ())))
         logger.info("document %s : %d éléments en %.3f s%s", doc.alias, len(elements), duration,
                     " (cache)" if from_cache else "")
     _check_cancel(cancel)

@@ -20,7 +20,7 @@ from reqtrack.reports import PRESETS, generate_report, preset
 from vtools import ROOT, check_notice, cli, declared_documents, fingerprints, open_and_analyse, pump_until, read_html, tree_listing
 
 PLATFORMS = {"linux": "Linux", "win32": "Windows", "darwin": "macOS"}
-PYTHONS = ("3.10", "3.12")
+PYTHONS = ("3.12",)
 PARAMS = {"impact": {"element": "SRS:SP_REQTRACK_FR_0301_a"}}
 
 

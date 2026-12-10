@@ -13,7 +13,7 @@ from .builders import SECTION_BUILDERS
 from .model import ReportSpec
 
 _DEFINITIONS: dict[str, list[dict]] = {
-    "synthese_couverture": [{"kind": "summary"}, {"kind": "coverage"},
+    "synthese_couverture": [{"kind": "summary"}, {"kind": "coverage"}, {"kind": "documents_graph"},
                             {"kind": "derived", "options": {"counts_only": True}}],
     "matrice_tracabilite": [{"kind": "matrix"}],
     "non_couverts": [{"kind": "uncovered"}],

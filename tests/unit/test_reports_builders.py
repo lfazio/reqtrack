@@ -66,7 +66,7 @@ def rows(table):
 
 def test_TU_REQTRACK_0310_a_registry_and_header(result):
     assert set(SECTION_BUILDERS) == {"summary", "coverage", "matrix", "uncovered", "elements", "issues",
-                                     "verification_matrix", "vv_summary", "failed_tests", "impact", "diff", "derived"}
+                                     "verification_matrix", "vv_summary", "failed_tests", "impact", "diff", "documents_graph", "derived"}
     assert SECTION_BUILDERS["elements"].accepts("attr:justification")
     assert not SECTION_BUILDERS["elements"].accepts("attr:") and not SECTION_BUILDERS["coverage"].accepts("id")
     data = build_report(result, preset("anomalies"), now=NOW)
@@ -134,7 +134,7 @@ def test_TU_REQTRACK_0310_a_uncovered_and_elements(result):
     full = section(result, {"kind": "elements", "documents": ["DOWN"], "columns": list(SECTION_BUILDERS["elements"].columns),
                             "options": {"row_status": "derivation"}})
     b3 = rows(full.tables[0])[2]
-    assert b3[0] == "DOWN" and b3[-2:] == ["dérivé justifié", "Raison de la dérivation"]
+    assert b3[0] == "DOWN" and b3[-4:-2] == ["dérivé justifié", "Raison de la dérivation"] and b3[-2:] == ["", ""]
     assert full.tables[0].row_status == ["ok", "ok", "ok"]
     cov = section(result, {"kind": "elements", "documents": ["UP", "RES"], "options": {"row_status": "coverage"}})
     assert cov.tables[0].row_status == ["ok", "ok", "ko", None, None]
@@ -257,8 +257,8 @@ def test_TU_REQTRACK_0310_a_presets(result, tmp_path):
         data = build_report(result, preset(name, **params.get(name, {})), now=NOW)
         assert data.sections and all(s.title for s in data.sections), name
     synth = build_report(result, preset("synthese_couverture"))
-    assert [s.kind for s in synth.sections] == ["summary", "coverage", "derived"]
-    assert len(synth.sections[2].tables) == 1  # décomptes seulement
+    assert [s.kind for s in synth.sections] == ["summary", "coverage", "documents_graph", "derived"]
+    assert len(synth.sections[3].tables) == 1  # décomptes seulement
     original = copy.deepcopy(PRESETS["impact"])
     p = preset("impact", element="UP:A_1_a")
     p.sections[0].options["direction"] = "up"

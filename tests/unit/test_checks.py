@@ -2,7 +2,7 @@
 from collections import Counter
 
 from reqtrack.core import checks
-from reqtrack.core.checks import CHECKS, CheckContext, Issue, register_check, run_checks
+from reqtrack.core.checks import CHECKS, Issue, register_check
 
 UP = """
 [R] A_1_a : Un

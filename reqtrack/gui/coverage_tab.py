@@ -102,6 +102,17 @@ class CoverageTab(Tab):
                 self.key_of[iid] = e.key
         self.populated.add(label)
 
+    def show_link(self, label: str) -> None:
+        """Déplie et sélectionne le nœud d'un lien."""
+        if label not in self.link_iid:
+            return
+        self.populate(label)
+        tree, iid = self.view.tree, self.link_iid[label]
+        tree.item(iid, open=True)
+        tree.selection_set(iid)
+        tree.focus(iid)
+        tree.see(iid)
+
     def children_of(self, label: str) -> list[tuple[str, tuple]]:
         """(texte, étiquettes) des nœuds sous un lien (remplit le nœud si nécessaire)."""
         self.populate(label)

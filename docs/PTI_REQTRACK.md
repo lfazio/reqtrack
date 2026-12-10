@@ -14,7 +14,7 @@ Ce plan décrit les tests d'intégration de REQTRACK, qui vérifient les exigenc
 
 ## 2. Environnement
 
-Python 3.10 et 3.12, dépendances de `requirements.txt`, pytest, reportlab, Xvfb pour TI_REQTRACK_0100_a.
+Python 3.12, dépendances de `requirements.txt`, pytest, reportlab, Xvfb pour TI_REQTRACK_0100_a.
 
 ## 3. Cas de test
 
@@ -226,3 +226,36 @@ Python 3.10 et 3.12, dépendances de `requirements.txt`, pytest, reportlab, Xvfb
 3. Enregistrer le projet de la copie et exécuter `reqtrack analyse`.
 
 [Résultat attendu] Bloc du cas révisé rattaché à l'indice `b` (avertissement), bloc inconnu signalé ; verdict et justification lus sur les cas du plan ; cas en échec FAILED et exigences SDS et SRS amont en échec ; les autres rapports complètent toujours leur plan ; décompte « 14 blocs, 13/13 » en ligne de commande ; documents originaux inchangés.
+[Test] TI_REQTRACK_0150_a : Révisions et structure dans l'analyse
+
+[Source] AL_REQTRACK_FR_0250_a, AL_REQTRACK_FR_0260_a
+
+[Méthode] T
+
+[Prérequis] Copie de l'exemple `examples/demo`, dont la spécification DOCX comporte des titres et des modifications suivies, et dont la documentation Markdown et le PDF comportent des titres et des signets.
+
+[Procédure]
+
+1. Analyser le projet sans cache, puis avec cache.
+2. Changer la version analysée de la spécification (`revisions: original`) et analyser de nouveau.
+3. Générer le rapport `liste_elements` avec les colonnes `section` et `revisions`.
+
+[Résultat attendu] Texte inséré capturé et texte supprimé exclu en version révisée, l'inverse en version d'origine ; anomalie d'information sur la spécification ; section de chaque élément conforme au plan du document dans les trois formats ; sections et révisions identiques avec et sans cache ; colonnes du rapport renseignées ; documents inchangés.
+
+[Test] TI_REQTRACK_0160_a : Tableau de bord, graphe et rapport
+
+[Source] AL_REQTRACK_FR_0270_a
+
+[Méthode] T
+
+[Prérequis] Copie de la documentation REQTRACK ; affichage virtuel.
+
+[Procédure]
+
+1. Ouvrir la copie dans l'IHM et lancer l'analyse.
+2. Lire le tableau de bord et le graphe des documents.
+3. Générer un rapport comportant la section `documents_graph` dans les trois formats.
+4. Inspecter les importations de `core/overview.py`.
+
+[Résultat attendu] Tableau de bord, graphe et rapport présentent les mêmes documents, liens, taux et modificateurs que le résultat d'analyse ; graphe à un nœud par document et une arête par lien ou modificateur ; `core/overview.py` n'importe ni tkinter ni le paquet `gui`.
+

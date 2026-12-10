@@ -1,18 +1,21 @@
 """Moteur de capture par expressions régulières (SDD_REQTRACK_FR_0160_a à SDD_REQTRACK_FR_0200_a).
 
-Chaîne : TextSource --preprocess--> TextSource filtré --split_elements--> blocs
---references / attributes--> list[Element].
+Chaîne : TextSource --titres du type--> --preprocess--> TextSource filtré --split_elements-->
+blocs --references / attributes / section / révisions--> list[Element].
 """
 from __future__ import annotations
 
 import bisect
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Callable
 
 from ..errors import RuleError
 from ..i18n import tr
+from . import structure
 from .model import DocType, Element, Location, Reference, RegexSpec, TextBuilder, TextSource
+
+REVISION_VERSIONS = ("final", "original")
 
 DEFAULT_REF_SPLIT = re.compile(r"[,;\s]+")
 
@@ -29,6 +32,7 @@ class CompiledDocType:
     attributes: list[tuple] = field(default_factory=list)   # (AttributeRule, pattern, split_re | None)
     revision: re.Pattern | None = None
     derived_marker: re.Pattern | None = None
+    heading: re.Pattern | None = None
 
 
 # --------------------------------------------------------------------------- compilation
@@ -87,6 +91,19 @@ def _steps(dt: DocType) -> list[tuple[str, Callable]]:
                                                    ("base", "rev"), n, "revision")))
     if dt.derived:
         steps.append(("derived", lambda: _compile(dt.derived.marker, n, "derived.marker")))
+    if dt.structure and dt.structure.heading:
+        steps.append(("heading", lambda: _require(_compile(dt.structure.heading, n, "structure.heading"),
+                                                  ("title", "number"), n, "structure.heading", any_of=True)))
+    options = dt.extractor_options or {}
+    if "revisions" in options:
+        def revisions_step():
+            if options["revisions"] not in REVISION_VERSIONS:
+                raise RuleError(tr("rule.revisions", values=" | ".join(REVISION_VERSIONS)), n,
+                                "extractor_options.revisions")
+        steps.append(("options", revisions_step))
+    if options.get("heading_styles"):
+        steps.append(("options", lambda: _compile(str(options["heading_styles"]), n,
+                                                  "extractor_options.heading_styles", re.IGNORECASE)))
     return steps
 
 
@@ -114,17 +131,17 @@ def compile_doc_type(dt: DocType) -> CompiledDocType:
     cached = _COMPILED.get(key)
     if cached is not None:
         return cached
-    values: dict = {"reference": [], "attribute": [], "ignore": []}
+    values: dict = {"reference": [], "attribute": [], "ignore": [], "options": []}
     for name, step in _steps(dt):
         result = step()
-        if name in ("reference", "attribute", "ignore"):
+        if name in ("reference", "attribute", "ignore", "options"):
             values[name].append(result)
         else:
             values[name] = result
     compiled = CompiledDocType(dt, values["start"], values.get("end"), values["ignore"],
                                values.get("scope_start"), values.get("scope_end"),
                                values["reference"], values["attribute"], values.get("revision"),
-                               values.get("derived"))
+                               values.get("derived"), values.get("heading"))
     if len(_COMPILED) > 256:
         _COMPILED.clear()
     _COMPILED[key] = compiled
@@ -143,12 +160,24 @@ def _segment_texts(source: TextSource):
         yield seg, source.locations[i]
 
 
+def _remap(source: TextSource, target: TextSource, mapper: Callable[[int], int]) -> TextSource:
+    """Reporte titres et révisions de ``source`` sur ``target`` (positions converties, ordre conservé)."""
+    target.headings = [replace(h, offset=mapper(h.offset)) for h in source.headings]
+    target.revisions = [replace(r, start=mapper(r.start), end=mapper(r.end)) for r in source.revisions]
+    return target
+
+
 def slice_source(source: TextSource, start: int, end: int) -> TextSource:
-    """Sous-texte [start:end] avec table de localisation recalée."""
+    """Sous-texte [start:end] avec table de localisation, titres et révisions recalés ; un titre
+    antérieur au début est ramené en tête (il englobe toujours le sous-texte)."""
     start = max(0, min(start, len(source.text)))
     end = max(start, min(end, len(source.text)))
+
+    def mapper(pos: int) -> int:
+        return max(0, min(pos, end) - start)
+
     if not source.offsets:
-        return TextSource(source.text[start:end], [], [], list(source.warnings))
+        return _remap(source, TextSource(source.text[start:end], [], [], list(source.warnings)), mapper)
     first = max(bisect.bisect_right(source.offsets, start) - 1, 0)
     offsets = [0]
     locations = [source.locations[first]]
@@ -157,7 +186,8 @@ def slice_source(source: TextSource, start: int, end: int) -> TextSource:
             break
         offsets.append(off - start)
         locations.append(loc)
-    return TextSource(source.text[start:end], offsets, locations, list(source.warnings))
+    return _remap(source, TextSource(source.text[start:end], offsets, locations, list(source.warnings)),
+                  mapper)
 
 
 def preprocess(source: TextSource, compiled: CompiledDocType) -> TextSource:
@@ -165,13 +195,28 @@ def preprocess(source: TextSource, compiled: CompiledDocType) -> TextSource:
     if compiled.ignore_lines:
         builder = TextBuilder()
         builder.warnings = list(source.warnings)
-        for seg, loc in _segment_texts(source):
+        # Table de correspondance des positions : (début ancien, début nouveau, longueur conservée).
+        old_starts: list[int] = []
+        new_starts: list[int] = []
+        kept: list[int] = []
+        for (seg, loc), off in zip(_segment_texts(source), source.offsets):
             for line in seg.split("\n"):
-                stripped = line.strip()
-                if any(p.fullmatch(stripped) for p in compiled.ignore_lines):
-                    continue
-                builder.add(line, loc)
-        source = builder.build()
+                old_starts.append(off)
+                new_starts.append(builder.pos)
+                if any(p.fullmatch(line.strip()) for p in compiled.ignore_lines):
+                    kept.append(0)
+                else:
+                    builder.add(line, loc)
+                    kept.append(len(line) + 1)
+                off += len(line) + 1
+
+        def mapper(pos: int) -> int:
+            i = bisect.bisect_right(old_starts, pos) - 1
+            if i < 0:
+                return 0
+            return new_starts[i] + min(pos - old_starts[i], kept[i])
+
+        source = _remap(source, builder.build(), mapper)
     if compiled.scope_start or compiled.scope_end:
         start, end = 0, len(source.text)
         if compiled.scope_start:
@@ -253,13 +298,24 @@ def extract_attributes(block: str, compiled: CompiledDocType) -> dict[str, list[
 
 
 # --------------------------------------------------------------------------- capture complète
+def _line_end(text: str, pos: int) -> int:
+    end = text.find("\n", pos)
+    return len(text) if end < 0 else end
+
+
 def capture(source: TextSource, doc_alias: str, doc_type: DocType) -> list[Element]:
     """Éléments d'un document à partir de son texte extrait."""
     compiled = compile_doc_type(doc_type)
+    headings = structure.document_headings(source, doc_type, compiled.heading)
+    if headings != source.headings:
+        source = replace(source, headings=headings)
     src = preprocess(source, compiled)
+    sections = structure.SectionIndex(src.headings)
+    revisions = structure.RevisionIndex(src.revisions)
     elements: list[Element] = []
     for block in split_elements(src.text, compiled):
         groups = block.match.groupdict()
+        touching = revisions.within(block.start, block.end) if src.revisions else []
         elements.append(Element(
             doc=doc_alias,
             id=(groups.get("id") or "").strip(),
@@ -271,6 +327,9 @@ def capture(source: TextSource, doc_alias: str, doc_type: DocType) -> list[Eleme
             references=extract_references(block.text, compiled),
             attributes=extract_attributes(block.text, compiled),
             derived_marker=bool(compiled.derived_marker and compiled.derived_marker.search(block.text)),
+            section=sections.at(block.start, _line_end(src.text, block.start)),
+            revisions=len(touching),
+            revision_authors=structure.authors(touching),
         ))
     return elements
 

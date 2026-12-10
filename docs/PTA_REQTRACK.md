@@ -14,7 +14,7 @@ Ce plan décrit les tests d'acceptation (recette) de REQTRACK, qui démontrent q
 
 ## 2. Environnement
 
-- Postes : Windows 10/11, Ubuntu 22.04 ou plus, macOS 13 ou plus ; Python 3.10 et 3.12.
+- Postes : Windows 10/11, Ubuntu 22.04 ou plus, macOS 13 ou plus ; Python 3.12.
 - REQTRACK installé par `pip install .` dans un environnement virtuel.
 - Jeux de données : documentation de REQTRACK (`docs/`), projet d'exemple (`examples/`), jeu volumineux généré par `examples/generate_large.py`.
 
@@ -138,7 +138,7 @@ Ce plan décrit les tests d'acceptation (recette) de REQTRACK, qui démontrent q
 
 [Méthode] D
 
-[Prérequis] Postes Windows, Linux et macOS ; Python 3.10 et 3.12.
+[Prérequis] Postes Windows, Linux et macOS ; Python 3.12.
 
 [Procédure]
 
@@ -244,3 +244,38 @@ Ce plan décrit les tests d'acceptation (recette) de REQTRACK, qui démontrent q
 5. Exécuter `reqtrack analyse` sur le projet.
 
 [Résultat attendu] Chaque rapport modifie son plan et ne peut être relié ; les cas affichent le verdict et la justification issus du rapport (« Complété par ») ; les rapports n'apparaissent pas comme documents d'éléments ; le cycle en V relie chaque rapport à son plan par une flèche pointillée ; le statut de vérification des exigences vérifiées par le cas échoué est « Échec » ; la ligne de commande indique pour chaque rapport le nombre de cas complétés.
+[Test] TA_REQTRACK_0015_a : Documents Word révisés et structure des documents
+
+[Source] BU_REQTRACK_0023, BU_REQTRACK_0024
+
+[Méthode] D
+
+[Prérequis] Copie de l'exemple `examples/demo`, dont la spécification DOCX comporte des modifications suivies non acceptées ; affichage virtuel.
+
+[Procédure]
+
+1. Ouvrir le projet dans l'IHM et lancer l'analyse.
+2. Lire l'anomalie de révision et le détail d'une exigence touchée par une révision.
+3. Lire la colonne Section de l'onglet Éléments pour chaque document.
+4. Choisir la version d'origine dans le type de la spécification, relancer l'analyse et comparer.
+5. Générer le rapport `liste_elements` avec les colonnes `section` et `revisions`.
+
+[Résultat attendu] Le texte révisé est analysé par défaut et la version d'origine sur demande ; le document révisé et les exigences touchées sont signalés avec leurs auteurs ; chaque élément est rattaché à sa section ; le rapport reprend sections et révisions ; les documents sont inchangés.
+
+[Test] TA_REQTRACK_0016_a : Vue d'ensemble et graphe des documents
+
+[Source] BU_REQTRACK_0025, BU_REQTRACK_0026
+
+[Méthode] D
+
+[Prérequis] Copie de la documentation REQTRACK ; affichage virtuel.
+
+[Procédure]
+
+1. Ouvrir le projet dans l'IHM et lancer l'analyse.
+2. Lire le tableau de bord et ouvrir, par un clic, la couverture d'un lien.
+3. Afficher le graphe des documents ; ouvrir la matrice d'un lien par un clic sur sa flèche.
+4. Générer le rapport de synthèse comportant le graphe des documents en HTML.
+
+[Résultat attendu] Le tableau de bord donne d'un coup d'œil documents, éléments, couverture, état de vérification, anomalies et documents révisés ; le graphe montre les documents, leurs liens avec taux de couverture et les modificateurs ; le rapport HTML contient le graphe.
+

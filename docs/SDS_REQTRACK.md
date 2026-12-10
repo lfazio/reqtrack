@@ -133,6 +133,27 @@ Le module `core.cache` mémorise, dans un fichier YAML par document situé dans 
 
 [Source] SP_REQTRACK_FR_0405_a, SP_REQTRACK_NFR_0030_a
 
+[Exigence] AL_REQTRACK_FR_0250_a : Révisions des documents Word
+
+L'extracteur DOCX calcule lui-même le texte de chaque paragraphe à partir du XML, selon la version demandée (révisée ou d'origine). Il fournit dans le `TextSource` la liste des révisions : nature, auteur, date et étendue dans le texte analysé. Le composant Capture attribue à chaque élément les révisions situées dans son étendue. L'orchestrateur produit une anomalie d'information par document révisé.
+
+[Source] SP_REQTRACK_FR_0309_a, SP_REQTRACK_FR_0310_a
+
+[Exigence] AL_REQTRACK_FR_0260_a : Structure des documents
+
+Les extracteurs fournissent dans le `TextSource` les titres qu'ils savent reconnaître, selon leurs options d'extraction (motif de nom de style, titres Markdown, signets) :
+- DOCX : styles, niveaux hiérarchiques et numérotation automatique ;
+- Markdown : lignes `#` ;
+- PDF : signets.
+
+Le module `core/structure.py` :
+- remplace ces titres par ceux de l'expression de titre du type de document, s'il en a une, et limite le niveau retenu ;
+- calcule, pour une position du texte, le chemin des titres englobants.
+
+Le composant Capture renseigne la section de chaque élément, conservée dans le cache.
+
+[Source] SP_REQTRACK_FR_0311_a, SP_REQTRACK_FR_0406_a
+
 ### 3.4 Analyse
 
 [Exigence] AL_REQTRACK_FR_0070_a : Composant Graphe de traçabilité
@@ -240,3 +261,9 @@ L'IHM comprend un onglet Testeur regex indépendant du projet, réutilisant le r
 L'IHM comprend un onglet Rapports listant les rapports types et les rapports personnalisés du projet, et un assistant en plusieurs étapes produisant une spécification de rapport enregistrée dans le projet ; la génération s'effectue hors du fil d'exécution de l'interface.
 
 [Source] SP_REQTRACK_FR_1001_a, SP_REQTRACK_FR_1002_a
+[Exigence] AL_REQTRACK_FR_0270_a : Tableau de bord et graphe des documents
+
+L'IHM comporte deux vues supplémentaires : le tableau de bord et le graphe des documents. Leurs données sont calculées par des fonctions pures du résultat d'analyse dans `core/overview.py` (`dashboard_data`, `graph_layout`, `graph_svg`), sans dépendance à tkinter. La section de rapport `documents_graph` réutilise ces fonctions : image SVG en HTML, tableaux en DOCX et XLSX.
+
+[Source] SP_REQTRACK_FR_0915_a, SP_REQTRACK_FR_0916_a, SP_REQTRACK_FR_1009_a
+

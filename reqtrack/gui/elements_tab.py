@@ -1,7 +1,8 @@
 """Onglet Éléments (SDD_REQTRACK_FR_0470_a).
 
 Arbre document → éléments, rempli à l'ouverture de chaque document (réactivité sur les grands
-projets) ; filtre regex différé de 300 ms et filtre de dérivation ; détail en lecture seule.
+projets) ; filtre regex différé de 300 ms (identifiant, titre, texte, section) et filtre de
+dérivation ; section et révisions en colonnes ; détail en lecture seule.
 """
 from __future__ import annotations
 
@@ -28,6 +29,11 @@ def element_detail(result, element: Element) -> str:
     g = result.graph
     lines = [f"{element.doc}:{element.id} — {element.title}",
              tr("gui.detail.location", location=element.location.label() or "—")]
+    if element.section:
+        lines.append(tr("gui.detail.section", section=element.section))
+    if element.revisions:
+        lines.append(tr("gui.detail.revisions", count=element.revisions,
+                        authors=", ".join(element.revision_authors) or "?"))
     if element.derivation is not None:
         line = tr("gui.detail.derivation", derivation=element.derivation.value)
         dt = g.doc_type(element.doc)
@@ -101,7 +107,10 @@ class ElementsTab(Tab):
                                          ("location", tr("report.col.location"), 85),
                                          ("refs", tr("gui.col.refs"), 40),
                                          ("derivation", tr("report.col.derivation"), 110),
-                                         ("vstatus", tr("report.col.vstatus"), 110)], show="tree headings", height=25)
+                                         ("vstatus", tr("report.col.vstatus"), 110),
+                                         ("section", tr("report.col.section"), 180),
+                                         ("revisions", tr("report.col.revisions"), 70)],
+                                  show="tree headings", height=25)
         self.view.tree.heading("#0", text=tr("report.col.id"))
         self.view.tree.column("#0", width=230)
         panes.add(self.view, weight=3)
@@ -157,7 +166,7 @@ class ElementsTab(Tab):
             return False
         if self.pattern is None:
             return True
-        return any(self.pattern.search(s) for s in (e.id, e.title, e.text))
+        return any(self.pattern.search(s) for s in (e.id, e.title, e.text, e.section))
 
     def visible_elements(self, alias: str) -> list[Element]:
         return [e for e in self.result.graph.elements(alias) if self.matches(e)]
@@ -215,7 +224,8 @@ class ElementsTab(Tab):
                 tags.append("verified")
             iid = tree.insert(parent, "end", text=e.id, tags=tuple(tags), values=(
                 e.title, e.location.label(), len(e.references),
-                e.derivation.value if e.derivation is not None else "", status.label if status is not None else ""))
+                e.derivation.value if e.derivation is not None else "", status.label if status is not None else "",
+                e.section, e.revisions or ""))
             self.key_of[iid] = e.key
             self.iid_of[e.key] = iid
         self.populated.add(alias)

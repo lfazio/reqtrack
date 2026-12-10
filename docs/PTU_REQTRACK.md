@@ -14,7 +14,7 @@ Ce plan décrit les tests unitaires de REQTRACK, qui vérifient chaque exigence 
 
 ## 2. Environnement
 
-Python 3.10 et 3.12, pytest, pytest-cov, reportlab (génération de PDF), Xvfb pour les cas portant sur l'IHM. Les fichiers de test sont générés dans des répertoires temporaires par les fixtures de `tests/conftest.py`.
+Python 3.12, pytest, pytest-cov, reportlab (génération de PDF), Xvfb pour les cas portant sur l'IHM. Les fichiers de test sont générés dans des répertoires temporaires par les fixtures de `tests/conftest.py`.
 
 ## 3. Cas de test
 
@@ -521,3 +521,63 @@ Python 3.10 et 3.12, pytest, pytest-cov, reportlab (génération de PDF), Xvfb p
 [Procédure] Analyser un mini-projet dont deux rapports modifient un plan (bloc exact, bloc à l'indice antérieur, bloc inconnu, cas complété deux fois, attribut masqué) ; réappliquer les modificateurs ; reconstruire le graphe sans le second rapport ; contrôler la V&V, les vérifications sur les blocs, un cas sans bloc, la validation des quatre déclarations invalides et l'aller-retour YAML de `modifies` ; dans l'IHM, éditer les documents (colonne, dialogue, refus de lien, renommage, suppression), lire le détail d'un cas, l'onglet Éléments et la boîte du cycle en V.
 
 [Résultat attendu] Statuts `resolved`, `obsolete`, `unknown` et avertissements correspondants ; surcouche du dernier bloc sans altération des attributs capturés, hors égalité et sérialisation, identique après réapplication ; résultat retenu par date ; vérifications appliquées aux blocs ; erreurs de validation sur les clés attendues ; `modifies` conservé ; affichages IHM conformes.
+[Test] TU_REQTRACK_0430_a : Texte des paragraphes DOCX et révisions
+
+[Source] SDD_REQTRACK_FR_0570_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py` ; paragraphes construits en XML WordprocessingML ; DOCX des essais et de l'exemple, lus sans modification.
+
+[Procédure] Calculer le texte, en versions `final` et `original`, de paragraphes comportant des passages, tabulations, sauts de ligne, liens, contrôles de contenu, champs simples, insertions, suppressions et déplacements, avec et sans auteur ni date ; comparer le texte calculé et `Paragraph.text` sur tous les DOCX sans révision ; extraire un DOCX révisé avec l'option `revisions` absente, `final`, `original` et invalide.
+
+[Résultat attendu] Texte conforme à chaque version ; révisions de nature, auteur, date et étendue attendues, étendue nulle pour une révision exclue ; texte identique à `Paragraph.text` sans révision ; version `final` par défaut ; option invalide refusée à la validation du type.
+
+[Test] TU_REQTRACK_0440_a : Titres et sections
+
+[Source] SDD_REQTRACK_FR_0580_a, SDD_REQTRACK_FR_0590_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py` ; DOCX à styles de titre français et anglais et à niveaux hiérarchiques ; PDF à signets ; Markdown à titres.
+
+[Procédure] Construire un texte avec titres et révisions par `TextBuilder` ; extraire les titres des DOCX (styles, niveaux hiérarchiques, numérotation automatique) et des signets PDF (pypdf puis repli pdfminer) ; choisir les titres d'un type sans règle, avec expression (`level`, `number`, `hashes`), avec motif de style et avec niveau maximal ; calculer la section de positions avant, dans et après des titres imbriqués ; capturer des éléments, relire et réécrire le cache ; analyser un projet comportant un DOCX révisé.
+
+[Résultat attendu] Positions absolues et ordonnées ; titres et niveaux attendus pour chaque format et chaque règle ; chemin « numéro intitulé › … » correct, vide avant le premier titre ; section et révisions de chaque élément conservées par le cache ; anomalie `doc_revisions` d'information avec nombre, auteurs et version ; règle de structure invalide refusée à la validation.
+
+[Test] TU_REQTRACK_0450_a : Données de la vue d'ensemble
+
+[Source] SDD_REQTRACK_FR_0600_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py` ; mini-projets analysés en chaîne, en losange, avec cycle et avec document modificateur.
+
+[Procédure] Calculer `dashboard_data` ; calculer `graph_layout` avec et sans résultat d'analyse ; produire `graph_svg` pour des alias comportant `<&>"` et relire le SVG comme XML.
+
+[Résultat attendu] Décomptes égaux à ceux du résultat d'analyse ; niveaux par plus long chemin, cycle rompu sans erreur, modificateur placé sous le document modifié ; ordre des couches réduisant les croisements du losange ; arêtes pointillées pour les modificateurs ; SVG bien formé, textes échappés, sans ressource externe.
+
+[Test] TU_REQTRACK_0460_a : Section graphe des documents, colonnes section et révisions
+
+[Source] SDD_REQTRACK_FR_0620_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py` ; mini-projet analysé comportant un modificateur, des sections et des révisions.
+
+[Procédure] Construire la section `documents_graph` et la rendre dans les trois formats ; construire une section `elements` avec les colonnes `section` et `revisions` et le filtre `section_regex` ; relire les fichiers produits.
+
+[Résultat attendu] Tableaux des liens et des modificateurs complets ; figure SVG présente dans le HTML seulement ; colonnes renseignées ; filtre appliqué ; expression invalide signalée par `spec_errors`.
+
+[Test] TU_REQTRACK_0470_a : Onglets Tableau de bord et Graphe des documents
+
+[Source] SDD_REQTRACK_FR_0610_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py` ; affichage virtuel ; mini-projet analysé.
+
+[Procédure] Afficher le tableau de bord avant et après l'analyse ; activer chaque zone cliquable ; afficher le graphe, cliquer un nœud puis une arête, glisser un nœud, enregistrer et relire les préférences, demander la disposition automatique ; lire la colonne Section et le détail d'un élément révisé.
+
+[Résultat attendu] Valeurs affichées égales à `dashboard_data` ; chaque clic ouvre l'onglet attendu avec la sélection ou le filtre attendu ; position du nœud déplacé conservée puis oubliée ; section et révisions affichées.
+

@@ -16,6 +16,7 @@ from .model import ReportData, clean_text
 
 STATUS_CLASS = {"ok": "st-ok", "ko": "st-ko", "warn": "st-warn", None: "st-none"}
 
+SVG_NS = "http://www.w3.org/2000/svg"
 CSS = """
 :root { --ok:#c6efce; --ko:#ffc7ce; --warn:#ffeb9c; --head:#1f3864; --line:#c9ced6; }
 * { box-sizing: border-box; }
@@ -24,6 +25,8 @@ body { font-family: "Segoe UI", "DejaVu Sans", Arial, sans-serif; font-size: 14p
 header { display: flex; align-items: center; gap: 24px; border-bottom: 3px solid var(--head);
          padding-bottom: 12px; margin-bottom: 16px; }
 header img { max-height: 72px; max-width: 220px; }
+figure.graph { margin: 12px 0 20px; overflow-x: auto; }
+figure.graph svg { max-width: 100%; height: auto; }
 h1 { color: var(--head); margin: 0 0 6px 0; font-size: 26px; }
 h2 { color: var(--head); border-bottom: 1px solid var(--line); padding-bottom: 4px; margin-top: 32px; }
 h3 { color: #2f5496; font-size: 16px; margin: 20px 0 8px 0; }
@@ -76,6 +79,11 @@ def html_string(data: ReportData) -> str:
         out.append(f'<section id="s{i}" class="{cls}">')
         out.append(f"<h2>{e(section.title)}</h2>")
         out += [f"<p>{e(p)}</p>" for p in section.paragraphs]
+        if section.figure:
+            # image produite par core.overview.graph_svg : textes déjà échappés, aucune ressource externe
+            # (en HTML5, un SVG en ligne n'a pas besoin de déclarer son espace de noms)
+            figure = section.figure.replace(f' xmlns="{SVG_NS}"', "", 1)
+            out.append(f'<figure class="graph">{figure}</figure>')
         for j, table in enumerate(section.tables, 1):
             if table.title:
                 out.append(f'<h3 id="s{i}t{j}">{e(table.title)}</h3>')

@@ -17,7 +17,7 @@ pytest.importorskip("tkinter")
 
 from reqtrack import system                                                      # noqa: E402
 from reqtrack.compat import read_text, yaml_load                                  # noqa: E402
-from reqtrack.core.model import CheckSpec, DocumentRef                            # noqa: E402
+from reqtrack.core.model import CheckSpec                            # noqa: E402
 from reqtrack.core.project_io import load_project                                 # noqa: E402
 from reqtrack.i18n import tr                                                      # noqa: E402
 

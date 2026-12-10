@@ -20,7 +20,7 @@ from reqtrack.extractors import extract
 from reqtrack import reports
 from reqtrack.reports import builders
 
-from vtools import analyse_file, cli, codes, make_project, write
+from vtools import analyse_file, cli, codes, write
 
 
 def _dt(name: str, data: dict) -> DocType:

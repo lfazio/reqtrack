@@ -89,6 +89,8 @@ def demo_tour(app, project: Path) -> None:
     analyse(app)
     app.select_tab("project")
     shot(app, "01_projet")
+    app.select_tab("dashboard")
+    shot(app, "24_tableau_de_bord")
 
     tab = app.tab("project")
     dialog = tab.document_dialog(app.project.document("ESSAIS"), modal=False)
@@ -126,6 +128,8 @@ def demo_tour(app, project: Path) -> None:
     app.select_tab("elements")
     app.tab("elements").select(("CONC", "CPT_020"))
     shot(app, "08_elements")
+    app.tab("elements").select(("SPEC", "EXF-002"))
+    shot(app, "25_element_revise")
 
     coverage = app.tab("coverage")
     app.select_tab("coverage")
@@ -201,23 +205,27 @@ def docs_tour(app, project: Path) -> None:
     shot(app, "12_cycle_v_docs")
     app.select_tab("project")
     shot(app, "22_projet_docs")
+    app.select_tab("graph")
+    shot(app, "26_graphe_docs")
 
 
-def html_report(project: Path) -> None:
-    """Rapport de synthèse HTML produit sur la copie de la documentation, rendu par Playwright."""
-    name = "23_rapport_html"
+def html_report(project: Path, name: str = "23_rapport_html", report: str = "synthese_vv",
+                selector: str = "") -> None:
+    """Rapport HTML produit sur la copie de la documentation, rendu par Playwright : la page, ou
+    l'élément ``selector`` seul (par exemple la figure du graphe des documents)."""
     if WANTED and name not in WANTED:
         return
     from reqtrack.core.analysis import analyse as run
     from reqtrack.core.project_io import load_project
     result = run(load_project(project), use_cache=False)
-    html = generate_report(result, preset("synthese_vv"), WORK / "synthese_vv.html")
+    html = generate_report(result, preset(report), WORK / f"{report}.html")
+    target = f"(await p.$('{selector}'))" if selector else "p"
     script = (
         "const { chromium } = require('playwright');"
         "(async () => { const b = await chromium.launch();"
         "const p = await b.newPage({ viewport: { width: 1100, height: 900 }, deviceScaleFactor: 1 });"
         f"await p.goto('file://{html.as_posix()}');"
-        f"await p.screenshot({{ path: '{(OUT / (name + '.png')).as_posix()}' }});"
+        f"await {target}.screenshot({{ path: '{(OUT / (name + '.png')).as_posix()}' }});"
         "await b.close(); })();")
     try:
         subprocess.run(["node", "-e", script], check=True, timeout=120)
@@ -243,6 +251,7 @@ def main() -> int:
         del app
         gc.collect()                         # variables Tk libérées par le fil principal
     html_report(docs)
+    html_report(docs, "27_graphe_rapport", "synthese_couverture", "figure.graph svg")
     shutil.rmtree(WORK, ignore_errors=True)
     return 0
 

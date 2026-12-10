@@ -7,7 +7,6 @@ from __future__ import annotations
 import shutil
 import time
 
-import pytest
 
 from reqtrack.compat import read_text, yaml_load
 from reqtrack.core.model import DocType

@@ -228,7 +228,7 @@ def test_TU_REQTRACK_0340_a_presets(capsys):
             blocks[current] = []
     assert blocks["impact"] == ["sections : impact", "paramètres : element"]
     assert blocks["comparaison"] == ["sections : diff", "paramètres : snapshot"]
-    assert blocks["synthese_couverture"] == ["sections : summary, coverage, derived"]
+    assert blocks["synthese_couverture"] == ["sections : summary, coverage, documents_graph, derived"]
 
 
 def test_TU_REQTRACK_0340_a_init(capsys, tmp_path):

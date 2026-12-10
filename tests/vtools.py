@@ -71,18 +71,50 @@ def declared_documents(project_path: Path) -> list[Path]:
     return [p.resolve_path(d) for d in p.documents]
 
 
+# Mini-projet V (UP → DOWN → TST → RES) : documents Markdown par alias (type, texte) et liens.
+MINI_DOCS = {
+    "UP": ("REQ", """
+        [R] A_1_a : Alpha
+        Le système doit faire alpha.
+        [J] T
+        [R] A_2_a : Beta
+        [J] I
+        [R] A_3_a : Gamma
+        [J] T
+        """),
+    "DOWN": ("REQ", """
+        [R] B_1_a : Un
+        [S] A_1_a
+        [R] B_2_a : Deux
+        [S] A_2_a, A_1_a
+        [R] B_3_a : Trois
+        [S] Dérivée
+        [D] Raison de la dérivation
+        """),
+    "TST": ("TEST", """
+        [T] T_1_a : Test un
+        [S] B_1_a
+        [M] T
+        [T] T_2_a : Test deux
+        [S] B_2_a
+        [M] I
+        """),
+    "RES": ("RES", """
+        [X] T_1_a : OK
+        [Date] 2026-01-01
+        [X] T_2_a : KO
+        """),
+}
+MINI_LINKS = [("DOWN", "UP", "couvre"), ("TST", "DOWN", "vérifie"), ("RES", "TST", "résultat")]
+
+
 def spy_open(monkeypatch, spy) -> None:
     """Remplace ``open`` par ``spy`` partout où les bibliothèques et l'outil ouvrent des fichiers :
-    ``builtins.open``, ``io.open`` et, sous Python 3.10, la référence propre de pathlib
-    (``pathlib._normal_accessor.open``, utilisée par ``Path.read_text``/``read_bytes``)."""
+    ``builtins.open`` et ``io.open`` (pathlib passe par ``io.open``)."""
     import builtins
     import io
-    import pathlib
     monkeypatch.setattr(builtins, "open", spy)
     monkeypatch.setattr(io, "open", spy)
-    accessor = getattr(pathlib, "_normal_accessor", None)
-    if accessor is not None and hasattr(accessor, "open"):     # pragma: no cover - Python 3.10
-        monkeypatch.setattr(accessor, "open", spy, raising=False)
 
 
 def pump_until(app, condition, timeout: float = 120.0) -> float:
@@ -252,3 +284,98 @@ def read_xlsx(path):
     return {"wb": wb, "summary": first.title,
             "header": [str(c.value) for row in first.iter_rows() for c in row if c.value is not None],
             "images": len(getattr(first, "_images", [])), "rows": [ws.max_row - 1 for ws in wb.worksheets[1:]]}
+
+
+# --------------------------------------------------------------------------- DOCX en révision
+REVISION_TAGS = {"ins": ("ins", "t"), "del": ("del", "delText"), "moveFrom": ("moveFrom", "t"),
+                 "moveTo": ("moveTo", "t")}
+
+
+def revised_docx(path: Path, paragraphs: list, date: str = "2026-12-01T10:00:00Z") -> Path:
+    """Crée un DOCX à modifications suivies non acceptées.
+
+    ``paragraphs`` : liste de ``(style, contenu)`` ; ``contenu`` est un texte, ou une liste de
+    morceaux ``texte`` ou ``(nature, texte, auteur)`` avec nature ``ins``, ``del``, ``moveFrom`` ou
+    ``moveTo``. Un style absent du modèle est créé (style de paragraphe basé sur Normal)."""
+    import docx
+    from docx.enum.style import WD_STYLE_TYPE
+    from docx.oxml import parse_xml
+    from docx.oxml.ns import nsdecls
+    from xml.sax.saxutils import escape, quoteattr
+
+    doc = docx.Document()
+    names = {s.name for s in doc.styles}
+    ident = 0
+    for style, content in paragraphs:
+        if style and style not in names:
+            doc.styles.add_style(style, WD_STYLE_TYPE.PARAGRAPH).base_style = doc.styles["Normal"]
+            names.add(style)
+        par = doc.add_paragraph(style=style or None)
+        for part in [content] if isinstance(content, str) else content:
+            if isinstance(part, str):
+                par.add_run(part)
+                continue
+            kind, text, author = part
+            tag, text_tag = REVISION_TAGS[kind]
+            ident += 1
+            par._p.append(parse_xml(
+                f'<w:{tag} {nsdecls("w")} w:id="{ident}" w:author={quoteattr(author)} w:date="{date}">'
+                f'<w:r><w:{text_tag} xml:space="preserve">{escape(text)}</w:{text_tag}></w:r></w:{tag}>'))
+    doc.save(path)
+    return path
+
+
+def docx_revision_count(path: Path) -> int:
+    """Nombre de révisions (insertions, suppressions, déplacements) d'un DOCX, lu sans l'outil."""
+    import zipfile
+    with zipfile.ZipFile(path) as z:
+        xml = z.read("word/document.xml").decode("utf-8")
+    return len(re.findall(r"<w:(?:ins|del|moveFrom|moveTo)\b", xml))
+
+
+def bookmarked_pdf(path: Path, pages: list) -> Path:
+    """Crée un PDF à signets : ``pages`` = liste de ``(lignes, [(intitulé du signet, niveau), …])``,
+    niveaux à partir de 0 (reportlab) ; chaque signet désigne sa page."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+    c = canvas.Canvas(str(path), pagesize=A4)
+    _width, height = A4
+    for n, (lines, marks) in enumerate(pages):
+        for i, line in enumerate(lines):
+            c.drawString(50, height - 50 - 16 * i, line)
+        for j, (title, level) in enumerate(marks):
+            key = f"p{n}m{j}"
+            c.bookmarkPage(key)
+            c.addOutlineEntry(title, key, level=level)
+        c.showPage()
+    c.save()
+    return path
+
+
+# --------------------------------------------------------------------------- souris sur un canevas
+def visible(canvas, x: float, y: float) -> tuple[int, int]:
+    """Fait défiler le canevas pour montrer (x, y) et renvoie la position dans la fenêtre."""
+    region = [float(v) for v in str(canvas.cget("scrollregion")).split()] or [0, 0, 1, 1]
+    height = canvas.winfo_height()
+    if not canvas.canvasy(0) <= y <= canvas.canvasy(height) - 10 and region[3] > height:
+        canvas.yview_moveto(max(y - height / 2, 0) / region[3])
+        canvas.update()
+    return int(x - canvas.canvasx(0)), int(y - canvas.canvasy(0))
+
+
+def mouse_click(canvas, x: float, y: float) -> None:
+    wx, wy = visible(canvas, x, y)
+    canvas.event_generate("<Motion>", x=wx, y=wy)
+    canvas.event_generate("<ButtonPress-1>", x=wx, y=wy)
+    canvas.event_generate("<ButtonRelease-1>", x=wx, y=wy)
+    canvas.update()
+
+
+def mouse_drag(canvas, x: float, y: float, dx: float, dy: float, steps: int = 6) -> None:
+    wx, wy = visible(canvas, x, y)
+    canvas.event_generate("<ButtonPress-1>", x=wx, y=wy)
+    for i in range(1, steps + 1):
+        canvas.event_generate("<B1-Motion>", x=int(wx + dx * i / steps), y=int(wy + dy * i / steps))
+        canvas.update()
+    canvas.event_generate("<ButtonRelease-1>", x=int(wx + dx), y=int(wy + dy))
+    canvas.update()

@@ -44,7 +44,7 @@ def _read_xlsx(path):
     return sections, [ws.max_row - 1 for ws in wb.worksheets[1:]], wb
 
 
-def test_TI_REQTRACK_0070_a_every_preset_every_format(docs_result, tmp_path, logo_png):
+def test_TI_REQTRACK_0070_a_every_preset_every_format(docs_result, tmp_path, logo_png, expected_docs):
     before = sha256_tree(DOCS, "*")
     snap = save_snapshot(docs_result, tmp_path / "instantane.yaml")
     params = {"impact": {"element": "SRS:SP_REQTRACK_FR_0301_a"}, "comparaison": {"snapshot": str(snap)}}
@@ -71,8 +71,9 @@ def test_TI_REQTRACK_0070_a_every_preset_every_format(docs_result, tmp_path, log
     synth = build_report(docs_result, PRESETS["synthese_couverture"], now=NOW)
     coverage = synth.sections[1].tables[0]
     assert len(coverage.rows) == len(docs_result.project.links) == 7 and {r[-1] for r in coverage.rows} == {"100.0"}
-    counts = {r[0]: r[1:] for r in synth.sections[2].tables[0].rows}
-    assert "BU" not in counts and counts["SDD"] == ["64", "1", "0", "0", "0", "65"]
+    counts = {r[0]: r[1:] for r in next(s for s in synth.sections if s.kind == "derived").tables[0].rows}
+    sdd = expected_docs["elements"]["SDD"]                      # une exigence dérivée justifiée
+    assert "BU" not in counts and counts["SDD"] == [str(sdd - 1), "1", "0", "0", "0", str(sdd)]
     derived = build_report(docs_result, PRESETS["derivees"], now=NOW).sections[0].tables[1]
     assert [r[1] for r in derived.rows] == ["SDD_REQTRACK_NFR_0080_a"]
     assert sha256_tree(DOCS, "*") == before

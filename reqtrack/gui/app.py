@@ -22,7 +22,9 @@ from ..i18n import tr
 from ..log import LOG_FILE, logger, setup_logging
 from .checks_tab import ChecksTab
 from .coverage_tab import CoverageTab
+from .dashboard_tab import DashboardTab
 from .elements_tab import ElementsTab
+from .graph_tab import GraphTab
 from .impact_tab import ImpactTab
 from .issues_tab import IssuesTab
 from .matrix_tab import MatrixTab
@@ -33,8 +35,8 @@ from .vcycle_tab import VCycleTab
 from .widgets import PAD, Dialogs, FormDialog
 from .worker import AnalysisWorker, TaskWorker
 
-TAB_CLASSES = (ProjectTab, ChecksTab, ElementsTab, CoverageTab, MatrixTab, VCycleTab, IssuesTab, ImpactTab,
-               RegexTab, ReportsTab)
+TAB_CLASSES = (ProjectTab, DashboardTab, ChecksTab, ElementsTab, CoverageTab, MatrixTab, VCycleTab, GraphTab,
+               IssuesTab, ImpactTab, RegexTab, ReportsTab)
 PROJECT_TYPES = (("REQTRACK", "*.rqtk.yaml *.yaml *.yml"), ("*", "*"))
 YAML_TYPES = (("YAML", "*.yaml *.yml"), ("*", "*"))
 DEFAULT_SIZE = (1280, 800)
@@ -213,6 +215,19 @@ class App(tk.Tk):
         self.select_tab("impact")
         self.tab("impact").show(key)
 
+    def show_coverage(self, label: str) -> None:
+        self.select_tab("coverage")
+        self.tab("coverage").show_link(label)
+
+    def show_matrix(self, label: str) -> None:
+        self.select_tab("matrix")
+        self.tab("matrix").show_link(label)
+
+    def show_issues(self, severity: str | None = None) -> None:
+        """Onglet Anomalies, limité à une sévérité si elle est donnée."""
+        self.select_tab("issues")
+        self.tab("issues").set_filters(severities=[severity] if severity else ["error", "warning", "info"])
+
     # ================================================================== projet
     def set_project(self, project: Project) -> None:
         self.project = project
@@ -316,6 +331,9 @@ class App(tk.Tk):
             self.recent_menu.add_command(label=item, command=lambda p=item: self.open_project(p))
         if not self.prefs.recent_projects:
             self.recent_menu.add_command(label=tr("gui.recent.none"), state="disabled")
+
+    def save_preferences(self) -> None:
+        self._save_prefs()
 
     def _save_prefs(self) -> None:
         try:

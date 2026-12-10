@@ -72,7 +72,7 @@ L'utilisateur a besoin que la configuration du projet et toutes les métadonnée
 
 [Besoin] BU_REQTRACK_0014 : Portabilité
 
-L'utilisateur a besoin d'utiliser l'outil sous Windows, Linux et macOS avec Python 3.10 ou supérieur et un nombre limité de bibliothèques tierces.
+L'utilisateur a besoin d'utiliser l'outil sous Windows, Linux et macOS avec Python 3.12 ou supérieur et un nombre limité de bibliothèques tierces.
 
 [Besoin] BU_REQTRACK_0015 : Performances
 
@@ -105,3 +105,24 @@ Les documents sont la base de données des exigences : ils constituent l'unique 
 [Besoin] BU_REQTRACK_0022 : Rapports de test complétant les plans
 
 L'utilisateur a besoin de déclarer qu'un rapport de test complète un plan de test : le rapport ne porte que les résultats des cas définis dans le plan (verdict, justification), sans en répéter les références ni le contenu, et ces résultats sont attribués aux cas du plan pour l'analyse de vérification.
+[Besoin] BU_REQTRACK_0023 : Documents Word en cours de révision
+
+L'utilisateur a besoin d'analyser des documents Word qui comportent des modifications suivies non encore acceptées. Le texte analysé est celui du document révisé ou, à son choix, celui d'origine. Les éléments touchés par une révision en attente lui sont signalés.
+
+[Besoin] BU_REQTRACK_0024 : Structure des documents
+
+L'utilisateur a besoin de connaître la place de chaque élément dans le plan de son document. Les titres et sous-titres des documents Word, PDF et Markdown sont reconnus, et chaque élément est rattaché à la section qui le contient.
+
+[Besoin] BU_REQTRACK_0025 : Vue d'ensemble du projet
+
+L'utilisateur a besoin d'un tableau de bord simplifié qui donne d'un coup d'œil l'état du projet :
+- nombre de documents et d'éléments ;
+- couverture de chaque lien ;
+- état de vérification des exigences ;
+- anomalies ;
+- documents en cours de révision.
+
+[Besoin] BU_REQTRACK_0026 : Représentation graphique des documents
+
+L'utilisateur a besoin d'une vue graphique des documents du projet et des liens qui les relient, documents modificateurs compris, avec le taux de couverture de chaque lien. Cette vue est disponible dans l'interface et dans les rapports.
+

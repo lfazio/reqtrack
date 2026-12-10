@@ -2,9 +2,11 @@
 conventions d'identifiants différents, décrits par ``demo.rqtk.yaml`` (essai TA_REQTRACK_0002_a).
 
 - ``specification.docx`` : exigences fonctionnelles ``EXF-NNN`` dans un tableau et exigences non
-  fonctionnelles ``ENF-NNN`` en paragraphes de style « Exigence » ;
+  fonctionnelles ``ENF-NNN`` en paragraphes de style « Exigence », sous des titres de niveaux 1 et 2 ;
+  deux modifications suivies non acceptées (EXF-002, ENF-003) ;
 - ``conception.pdf`` : éléments de conception ``CPT_NNN`` (en-tête et pied de page sur chaque page,
-  une exigence à cheval sur deux pages) citant la spécification par ``Couvre :`` ;
+  une exigence à cheval sur deux pages) sous des titres numérotés repris en signets, citant la
+  spécification par ``Couvre :`` ;
 - ``essais.md`` : cas d'essai ``ESSAI-NN`` citant la conception par ``Vérifie :`` ;
 - ``essais_junit.xml`` : résultats JUnit, l'identifiant du cas étant porté par une propriété.
 
@@ -13,6 +15,7 @@ Usage : ``python examples/build_demo.py [RÉPERTOIRE] [--force]`` (par défaut `
 from __future__ import annotations
 
 import argparse
+import itertools
 import sys
 from pathlib import Path
 
@@ -30,6 +33,16 @@ NON_FUNCTIONAL = [
     ("ENF-002", "Temps de réponse", "Toute commande opérateur est prise en compte en moins de 2 secondes.", "normale"),
     ("ENF-003", "Traçabilité des actions", "Chaque action opérateur est journalisée avec son auteur et sa date.", "normale"),
 ]
+NF_SECTIONS = {"ENF-001": "2.1 Performances", "ENF-003": "2.2 Sécurité"}
+# Modifications suivies non acceptées : (identifiant, texte conservé, texte supprimé, texte inséré, auteur, date)
+REVISIONS = {
+    "EXF-002": ("Le système signale tout dépassement des seuils haut et bas configurés", "", " par l'opérateur",
+                "A. Martin", "2026-11-20T09:30:00Z"),
+    "ENF-003": ("Chaque action opérateur est journalisée avec son auteur", " et sa date", ", sa date et le poste utilisé",
+                "B. Leroy", "2026-11-24T14:05:00Z"),
+}
+DESIGN_SECTIONS = {"CPT_010": "1 Acquisition et alarmes", "CPT_030": "2 Données et commande",
+                   "CPT_050": "3 Sûreté de fonctionnement"}
 DESIGN = [
     ("CPT_010", "Module d'acquisition", "EXF-001", ["Le module interroge les automates par Modbus TCP et horodate chaque mesure."]),
     ("CPT_020", "Moteur d'alarmes", "EXF-002, ENF-002", ["Les seuils sont évalués à chaque nouvelle mesure ; une alarme est",
@@ -69,24 +82,27 @@ settings:
 
 doc_types:
   # Spécification Word : exigences EXF dans un tableau, ENF en paragraphes de style « Exigence ».
-  # style_prefix préfixe chaque paragraphe par [[nom du style]].
+  # style_prefix préfixe chaque paragraphe par [[nom du style]] ; revisions: final analyse le texte
+  # tel qu'il sera une fois les modifications suivies acceptées (original : texte d'origine).
   SPECIFICATION_WORD:
     role: exigence
     extractor: docx
-    extractor_options: {style_prefix: true}
+    extractor_options: {style_prefix: true, revisions: final}
     element:
       start: '^\\[\\[[^\\]]+\\]\\]\\s*(?P<id>E[XN]F-\\d{3})\\s*:\\s*(?P<title>.+?)\\s*$'
       end: '^(?=\\[\\[Heading)'
     attributes:
       - {name: priorite, pattern: 'Priorité\\s*:\\s*(?P<value>\\w+)'}
 
-  # Conception PDF : en-tête et numéros de page retirés par ignore_lines.
+  # Conception PDF : en-tête et numéros de page retirés par ignore_lines ; un titre numéroté
+  # termine l'élément qui le précède (les signets du PDF donnent les sections).
   CONCEPTION_PDF:
     role: exigence
     extractor: pdf
     ignore_lines: ['Supervision des stations de pompage — .*', 'Page \\d+/\\d+']
     element:
       start: '^(?P<id>CPT_\\d{3})\\s+—\\s+(?P<title>.+?)\\s*$'
+      end: '^(?=\\d+\\s+\\S)'
     references:
       - {name: couvre, pattern: '^Couvre\\s*:\\s*(?P<refs>.+)$', item_pattern: 'E[XN]F-\\d{3}', kind: couvre}
 
@@ -148,6 +164,29 @@ reports:
 """
 
 
+REVISION_IDS = itertools.count(1)          # identifiants uniques des révisions du document
+
+
+def tracked(paragraph, kept: str, deleted: str, inserted: str, author: str, date: str, end: str = ".") -> None:
+    """Paragraphe comportant une suppression et une insertion suivies (non acceptées)."""
+    from docx.oxml import parse_xml
+    from docx.oxml.ns import nsdecls
+    from xml.sax.saxutils import escape, quoteattr
+
+    def run(tag: str, text: str) -> str:
+        return f'<w:r><w:{tag} xml:space="preserve">{escape(text)}</w:{tag}></w:r>'
+
+    paragraph.add_run(kept)
+    attrs = f'w:author={quoteattr(author)} w:date={quoteattr(date)}'
+    if deleted:
+        paragraph._p.append(parse_xml(f'<w:del {nsdecls("w")} w:id="{next(REVISION_IDS)}" {attrs}>'
+                                      f'{run("delText", deleted)}</w:del>'))
+    if inserted:
+        paragraph._p.append(parse_xml(f'<w:ins {nsdecls("w")} w:id="{next(REVISION_IDS)}" {attrs}>'
+                                      f'{run("t", inserted)}</w:ins>'))
+    paragraph.add_run(end)
+
+
 def write_docx(path: Path) -> None:
     import docx
     from docx.enum.style import WD_STYLE_TYPE
@@ -164,11 +203,20 @@ def write_docx(path: Path) -> None:
         cell.text = text
     for ident, title, text, prio in FUNCTIONAL:
         cells = table.add_row().cells
-        cells[0].text, cells[1].text, cells[2].text = f"{ident} : {title}", text, f"Priorité : {prio}"
+        cells[0].text, cells[2].text = f"{ident} : {title}", f"Priorité : {prio}"
+        if ident in REVISIONS:
+            tracked(cells[1].paragraphs[0], *REVISIONS[ident])
+        else:
+            cells[1].text = text
     doc.add_paragraph("2. Exigences non fonctionnelles", style="Heading 1")
     for ident, title, text, prio in NON_FUNCTIONAL:
+        if ident in NF_SECTIONS:
+            doc.add_paragraph(NF_SECTIONS[ident], style="Heading 2")
         doc.add_paragraph(f"{ident} : {title}", style="Exigence")
-        doc.add_paragraph(text)
+        if ident in REVISIONS:
+            tracked(doc.add_paragraph(), *REVISIONS[ident])
+        else:
+            doc.add_paragraph(text)
         doc.add_paragraph(f"Priorité : {prio}")
     doc.add_paragraph("3. Glossaire", style="Heading 1")
     doc.add_paragraph("Automate : contrôleur programmable piloté par la supervision.")
@@ -187,11 +235,14 @@ def write_pdf(path: Path) -> None:
             font = "DejaVu"
     lines: list[str] = ["Dossier de conception", ""]
     for ident, title, refs, body in DESIGN:
+        if ident in DESIGN_SECTIONS:
+            lines.append(DESIGN_SECTIONS[ident])
         lines += [f"{ident} — {title}", *body, f"Couvre : {refs}", ""]
-    per_page = 14                               # CPT_040 commence en bas de la page 1
+    per_page = 19                               # CPT_040 commence en bas de la page 1
     pages = [lines[i:i + per_page] for i in range(0, len(lines), per_page)]
     c = canvas.Canvas(str(path), pagesize=A4)
     _, height = A4
+    sections = set(DESIGN_SECTIONS.values())
     for n, page in enumerate(pages, start=1):
         c.setFont(font, 8)
         c.drawString(50, height - 40, HEADER)
@@ -199,6 +250,10 @@ def write_pdf(path: Path) -> None:
         c.setFont(font, 11)
         y = height - 80
         for line in page:
+            if line in sections:                # signet de la section, au niveau de son titre
+                key = f"s{len(sections)}_{line.split()[0]}"
+                c.bookmarkPage(key, fit="XYZ", left=0, top=y + 14)
+                c.addOutlineEntry(line, key, level=0)
             c.drawString(50, y, line)
             y -= 18
         c.showPage()

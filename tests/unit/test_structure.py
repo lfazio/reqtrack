@@ -36,7 +36,7 @@ def test_TU_REQTRACK_0060_a_platform_checks_only_in_system():
 
 def test_TU_REQTRACK_0060_a_packaging():
     text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert 'requires-python = ">=3.10"' in text
+    assert 'requires-python = ">=3.12"' in text
     assert 'reqtrack = "reqtrack.cli:main"' in text
     for sub in ("core", "extractors"):
         assert (PKG / sub / "__init__.py").is_file()
@@ -90,11 +90,11 @@ def test_TU_REQTRACK_0060_a_campaign_portability_merge(tmp_path, capsys):
     import json
     import pytest
     rc = _campaign()
-    volets = [(p, v) for p in ("linux", "win32", "darwin") for v in ("3.10", "3.12")]
+    volets = [(p, v) for p in ("linux", "win32", "darwin") for v in ("3.12",)]
     names = {pv: f"{rc.PORTABILITY}[{pv[0]}-{pv[1]}]" for pv in volets}
     ci = tmp_path / "ci"
     for os_name, platform_id in rc.CI_OS.items():          # un artefact par poste, chacun son volet
-        for python in ("3.10", "3.12"):
+        for python in ("3.12",):
             cases = [(names[pv], "passed" if pv == (platform_id, python) else "skipped") for pv in volets]
             cases.append(("test_TU_REQTRACK_0010_a_ok", "passed"))
             if (platform_id, python) == ("win32", "3.12"):
@@ -114,29 +114,28 @@ def test_TU_REQTRACK_0060_a_campaign_portability_merge(tmp_path, capsys):
                    [(names[pv], "failed" if pv == ("linux", "3.12") else "skipped") for pv in volets]
                    + [("test_TA_REQTRACK_0001_a_ok", "passed")])
     merged = rc.merge_portability(local, runs)
-    assert len(merged) == 5 and not any("linux-3.12" in line for line in merged)
-    assert rc.junit_counts(local) == {"tests": 7, "failures": 2, "errors": 0, "skipped": 0}
+    assert len(merged) == 2 and not any("linux-3.12" in line for line in merged)
+    assert rc.junit_counts(local) == {"tests": 4, "failures": 2, "errors": 0, "skipped": 0}
     note = rc.portability_note(info, runs)
     assert "exécution 4242 du 2026-12-10 sur le commit 01bc46b" in note
-    assert "Windows 3.12 : 8 essais, 1 en échec" in note and "Linux 3.10 12.5 ms" in note
-    assert [r["label"] for r in runs] == ["Linux 3.10", "Linux 3.12", "Windows 3.10", "Windows 3.12",
-                                          "macOS 3.10", "macOS 3.12"]
+    assert "Windows 3.12 : 5 essais, 1 en échec" in note and "Linux 3.12 12.5 ms" in note
+    assert [r["label"] for r in runs] == ["Linux 3.12", "Windows 3.12", "macOS 3.12"]
     # résumé écrit dans le journal d'un poste puis relu depuis le journal de l'exécution
-    xml = ci / "junit-ubuntu-latest-3.10" / "junit.xml"
+    xml = ci / "junit-ubuntu-latest-3.12" / "junit.xml"
     line = rc.summary_line(xml)
     assert line.startswith("REQTRACK-JUNIT {") and line.isascii() and "\n" not in line
     assert rc.summaries_from_log(line) == [rc.junit_summary(xml, *rc.current_platform())]
 
     def logged(job, summary):
         return f"essais ({job})\tSynthèse JUnit\t2026-12-10T09:00:00.1Z REQTRACK-JUNIT {json.dumps(summary)}\r\n"
-    log = (logged("ubuntu-latest, 3.10", rc.junit_summary(xml, "linux", "3.10"))
+    log = (logged("ubuntu-latest, 3.12", rc.junit_summary(xml, "linux", "3.12"))
            + logged("macos-latest, 3.12", rc.junit_summary(tmp_path / "absent.xml", "darwin", "3.12"))
            + 'essais (macos-latest, 3.12)\tEssais\t2026-12-10T09:00:00.3Z E   assert x.startswith("REQTRACK-JUNIT {") '
              'and "{y}"\n'                                     # sortie d'essai citant le motif : ignorée
            + "essais (windows-latest, 3.12)\tEssais\t2026-12-10T09:00:00.4Z REQTRACK-JUNIT {\"x\": 1}\n")
     summaries = rc.summaries_from_log(log)
-    assert [(s["platform"], s["python"]) for s in summaries] == [("darwin", "3.12"), ("linux", "3.10")]
-    assert summaries[1] == rc.junit_summary(xml, "linux", "3.10") and summaries[1]["own"] == "passed"
+    assert [(s["platform"], s["python"]) for s in summaries] == [("darwin", "3.12"), ("linux", "3.12")]
+    assert summaries[1] == rc.junit_summary(xml, "linux", "3.12") and summaries[1]["own"] == "passed"
     missing = rc.run_record(summaries[0])
     assert missing["state"] == "failed" and missing["message"] == "rapport JUnit absent sur macOS avec Python 3.12"
     # ligne de commande : --resume-junit écrit la ligne ; un répertoire sans rapport est refusé

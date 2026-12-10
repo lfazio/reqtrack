@@ -54,7 +54,7 @@ Aucune installation, aucun droit d'administrateur ni accès réseau n'est néces
 
 ### 2.2 Avec Python
 
-Python 3.10 ou plus récent est requis, avec tkinter pour l'interface graphique (paquet
+Python 3.12 ou plus récent est requis, avec tkinter pour l'interface graphique (paquet
 `python3-tk` sous Debian et Ubuntu ; fourni par l'installeur python.org sous Windows et macOS).
 
 ```bash
@@ -184,7 +184,36 @@ le plus rapide de mettre au point un type.
 
 Le bouton OK reste refusé tant qu'une expression est invalide ou qu'un nom manque.
 
-### 4.4 Enregistrer
+### 4.4 Titres, sections et documents Word révisés
+
+REQTRACK reconnaît les titres de chaque document et rattache chaque élément à sa **section** :
+le chemin des titres qui l'englobent, par exemple « 2 Exigences non fonctionnelles › 2.2
+Sécurité ». Aucun réglage n'est nécessaire dans les cas courants :
+
+- **Word** : styles « Titre 1 », « Titre 2 »… (« Heading 1 »… dans un modèle anglais) et tout
+  paragraphe doté d'un niveau hiérarchique ; le numéro est celui de la numérotation automatique
+  de Word, ou celui qui commence le titre ;
+- **Markdown** : lignes `#`, `##`… en dehors des blocs de code ;
+- **PDF** : signets du document.
+
+Les options de l'extracteur ajustent ce comportement : `heading_styles` (expression sur le nom
+de style), `markdown_headings: false`, `bookmarks: false`. Un type peut aussi déclarer sa propre
+expression de titre et un niveau maximal, dans le fichier projet :
+
+```yaml
+structure:
+  heading: '^(?P<number>\d+(?:\.\d+)*)\s+(?P<title>\S.*)$'
+  max_level: 2
+```
+
+Un document Word peut contenir des **modifications suivies** non encore acceptées. REQTRACK
+ne les accepte ni ne les refuse : il lit le texte tel qu'il sera une fois les modifications
+acceptées (option `revisions: final`, par défaut), ou le texte d'origine (`revisions:
+original`). Dans l'exemple, la spécification Word contient trois révisions de deux auteurs ;
+l'analyse le signale par une anomalie d'information, et chaque exigence touchée indique le
+nombre et les auteurs de ses révisions (section 7.2).
+
+### 4.5 Enregistrer
 
 « Enregistrer » (Ctrl+S) écrit le fichier projet YAML, et seulement lui. Un astérisque dans le
 titre de la fenêtre signale des modifications non enregistrées. Une confirmation est demandée
@@ -248,7 +277,24 @@ Les documents non modifiés depuis l'analyse précédente sont relus depuis le c
 (`.reqtrack_cache` à côté du projet). La case « Sans cache » force la relecture de tous les
 documents. À la fin, seul l'onglet visible est rafraîchi ; les autres le sont à leur affichage.
 
-### 7.1 Éléments
+### 7.1 Tableau de bord
+
+Le tableau de bord donne la vue rapide du projet :
+
+- en tête, six indicateurs : documents, éléments, couverture des liens, exigences vérifiées,
+  anomalies et éléments dérivés ;
+- la couverture de chaque lien, en barres ;
+- l'état de vérification de chaque document d'exigences, en barres empilées (vérifiées, en
+  échec, non exécutées, non testées) ;
+- l'avancement des documents modificateurs (cas complétés par leurs rapports de test) ;
+- les anomalies par sévérité et les documents Word en cours de révision.
+
+Chaque indicateur se clique : une barre de lien ouvre l'onglet Couverture sur ce lien, un
+document ouvre ses éléments, une sévérité ouvre les anomalies de cette sévérité.
+
+![Tableau de bord de l'exemple : couverture, vérification, anomalies et document révisé](captures/24_tableau_de_bord.png)
+
+### 7.2 Éléments
 
 L'arbre présente les éléments par document, avec :
 
@@ -256,16 +302,22 @@ L'arbre présente les éléments par document, avec :
 - le nombre de références ;
 - la dérivation ;
 - le statut de vérification : vert pour vérifié, rouge pour échec, noir pour non exécuté ou
-  non testé.
+  non testé ;
+- la section et le nombre de révisions non acceptées (section 4.4).
 
-Les filtres en haut de l'onglet agissent sur l'identifiant, le titre et le texte (expression
-régulière) et sur la dérivation. Le panneau de droite détaille l'élément sélectionné : texte,
+Les filtres en haut de l'onglet agissent sur l'identifiant, le titre, le texte et la section
+(expression régulière) et sur la dérivation. Le panneau de droite détaille l'élément sélectionné : texte,
 attributs, références amont avec leur statut, éléments aval. Un clic droit propose « Ouvrir le
 document » et « Impact ».
 
 ![Onglet Éléments : détail du composant CPT_020](captures/08_elements.png)
 
-### 7.2 Couverture
+Le détail d'une exigence touchée par une modification suivie indique sa section, le nombre et
+les auteurs de ses révisions ; son texte est celui de la version analysée.
+
+![Onglet Éléments : exigence EXF-002, modifiée par A. Martin](captures/25_element_revise.png)
+
+### 7.3 Couverture
 
 Pour chaque lien, l'onglet donne le taux de couverture, puis chaque élément amont : vert s'il
 est couvert, rouge s'il ne l'est pas. En dépliant un élément, on voit les éléments aval qui le
@@ -274,7 +326,7 @@ couverts » réduit la liste aux manques.
 
 ![Onglet Couverture : l'essai ESSAI-06 n'a pas de résultat](captures/09_couverture.png)
 
-### 7.3 Matrice
+### 7.4 Matrice
 
 La matrice croise les éléments amont (lignes) et aval (colonnes) du lien choisi. Une croix
 marque chaque citation. Le survol d'une case affiche les deux éléments, et un double-clic
@@ -283,7 +335,7 @@ seules les cases visibles sont dessinées, ce qui garde la matrice fluide sur de
 
 ![Onglet Matrice : conception × spécification](captures/10_matrice.png)
 
-### 7.4 Cycle en V
+### 7.5 Cycle en V
 
 Le schéma place :
 
@@ -303,7 +355,21 @@ plan (section 10.2). La flèche violette en pointillés les relie au plan qu'ils
 
 ![Cycle en V de la documentation de REQTRACK : douze documents, rapports modificateurs](captures/12_cycle_v_docs.png)
 
-### 7.5 Anomalies
+### 7.6 Graphe des documents
+
+Le graphe montre les documents et leurs liens : l'amont en haut, l'aval en dessous. Chaque
+document indique son type, son nombre d'éléments et sa couverture par l'aval ; sa couleur suit
+cette couverture (vert : complète, jaune : au moins 80 %, rouge : en dessous). Chaque flèche va
+du document aval vers le document amont et porte la nature du lien et son taux ; une flèche en
+pointillés relie un rapport de test (document modificateur) au plan qu'il complète.
+
+Un clic sur un document ouvre ses éléments, un clic sur une flèche ouvre la matrice du lien.
+Les documents se déplacent à la souris ; leur position est conservée pour le projet, jusqu'au
+bouton « Disposition automatique ».
+
+![Graphe des documents de REQTRACK : sept liens et quatre rapports modificateurs](captures/26_graphe_docs.png)
+
+### 7.7 Anomalies
 
 L'onglet liste les anomalies de l'analyse : références inconnues, doublons, éléments non
 couverts, cas sans résultat, résultats obsolètes, vérifications en échec… Pour chacune, il
@@ -347,7 +413,7 @@ XLSX) est celui du rapport, ou se déduit de l'extension du fichier.
 
 | Rapport type | Contenu |
 |---|---|
-| `synthese_couverture` | Documents analysés, couverture par lien, décompte des dérivées. |
+| `synthese_couverture` | Documents analysés, couverture par lien, graphe des documents, décompte des dérivées. |
 | `matrice_tracabilite` | Matrice de chaque lien. |
 | `non_couverts` | Éléments amont non couverts. |
 | `anomalies` | Anomalies par sévérité. |
@@ -358,6 +424,12 @@ XLSX) est celui du rapport, ou se déduit de l'extension du fichier.
 | `derivees` | Exigences dérivées et leurs justifications. |
 | `impact` | Analyse d'impact d'un élément. |
 | `comparaison` | Comparaison avec un instantané. |
+
+La section « Graphe des documents » (`documents_graph`) donne le tableau des liens et celui
+des documents modificateurs ; en HTML, elle montre aussi le graphe. Les listes d'éléments
+proposent les colonnes « Section » et « Révisions » et un filtre sur la section.
+
+![Graphe des documents dans la synthèse de couverture HTML](captures/27_graphe_rapport.png)
 
 ### 9.1 Assistant de rapport
 

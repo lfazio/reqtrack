@@ -3,7 +3,7 @@
 Usage : python packaging/build_exe.py [--skip-checks]
 
 Prérequis : ``pip install -e . pyinstaller`` dans l'environnement Python qui sert à construire
-(Python 3.10 ou plus, avec tkinter). Sous Windows, le résultat est ``dist/reqtrack/`` contenant
+(Python 3.12 ou plus, avec tkinter). Sous Windows, le résultat est ``dist/reqtrack/`` contenant
 ``reqtrack-gui.exe`` (interface graphique, sans console) et ``reqtrack.exe`` (ligne de commande),
 et l'archive ``dist/reqtrack-<version>-windows-<architecture>.zip`` à distribuer.
 

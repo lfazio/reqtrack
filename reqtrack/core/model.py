@@ -78,14 +78,85 @@ class Location:
         return cls(data.get("page"), data.get("paragraph"), data.get("line"), data.get("style"))
 
 
+REVISION_KINDS = ("insertion", "suppression", "déplacement")
+SECTION_SEPARATOR = " › "
+
+
+@dataclass(frozen=True)
+class Heading:
+    """Titre reconnu dans le texte analysé (SDD_REQTRACK_FR_0580_a) : position, niveau (1 = plus
+    haut), numéro et intitulé."""
+
+    offset: int
+    level: int
+    number: str = ""
+    title: str = ""
+
+    def label(self) -> str:
+        return " ".join(p for p in (self.number, self.title) if p)
+
+
+DEFAULT_HEADING_STYLES = r"^(?:Heading|Titre)\s*(?P<level>\d)$"
+MARKDOWN_HEADING = re.compile(r"^ {0,3}(?P<hashes>#{1,6})[ \t]+(?P<title>.+?)[ \t]*#*[ \t]*$")
+MARKDOWN_FENCE = re.compile(r"^ {0,3}(```|~~~)")
+NUMBERED_HEADING = re.compile(r"^(?P<number>\d+(?:\.\d+)*)\.?[ \t]+(?P<title>\S.*)$")
+
+
+def split_number(text: str) -> tuple[str, str]:
+    """« 3.2 Modèle » → (« 3.2 », « Modèle ») ; sans numéro : (« », texte aux blancs réduits)."""
+    text = " ".join(text.split())
+    m = NUMBERED_HEADING.match(text)
+    return (m.group("number"), m.group("title")) if m else ("", text)
+
+
+def markdown_headings(lines) -> list[tuple[int, Heading]]:
+    """(indice de ligne, titre de position relative nulle) pour chaque titre ``#`` Markdown, hors
+    blocs de code délimités par ``` ou ~~~."""
+    found: list[tuple[int, Heading]] = []
+    fence = ""
+    for i, line in enumerate(lines):
+        m = MARKDOWN_FENCE.match(line)
+        if m:
+            if not fence:
+                fence = m.group(1)
+            elif m.group(1) == fence:
+                fence = ""
+            continue
+        if fence:
+            continue
+        m = MARKDOWN_HEADING.match(line)
+        if m:
+            number, title = split_number(m.group("title"))
+            found.append((i, Heading(0, len(m.group("hashes")), number, title)))
+    return found
+
+
+@dataclass(frozen=True)
+class Revision:
+    """Modification suivie non acceptée (SDD_REQTRACK_FR_0570_a) : nature, auteur, date et étendue
+    dans le texte analysé ; l'étendue est nulle pour un passage exclu de la version analysée."""
+
+    kind: str
+    author: str = ""
+    date: str = ""
+    start: int = 0
+    end: int = 0
+
+    def shifted(self, delta: int) -> "Revision":
+        return Revision(self.kind, self.author, self.date, self.start + delta, self.end + delta)
+
+
 @dataclass
 class TextSource:
-    """Texte extrait d'un document et table des segments (position de début → localisation)."""
+    """Texte extrait d'un document et table des segments (position de début → localisation),
+    avec les titres et les révisions qu'a reconnus l'extracteur, ordonnés par position."""
 
     text: str
     offsets: list[int] = field(default_factory=list)
     locations: list[Location] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    headings: list[Heading] = field(default_factory=list)
+    revisions: list[Revision] = field(default_factory=list)
 
     def locate(self, pos: int) -> Location:
         if not self.offsets:
@@ -103,16 +174,33 @@ class TextBuilder:
         self._locations: list[Location] = []
         self._pos = 0
         self.warnings: list[str] = []
+        self.headings: list[Heading] = []
+        self.revisions: list[Revision] = []
 
-    def add(self, text: str, location: Location) -> None:
+    @property
+    def pos(self) -> int:
+        """Position du prochain segment dans le texte construit."""
+        return self._pos
+
+    def add(self, text: str, location: Location, revisions=(), heading: Heading | None = None) -> None:
+        """Ajoute un segment ; ``revisions`` et ``heading`` sont positionnés relativement au segment.
+
+        Les positions sont calculées sur le texte reçu : un segment qui porte des révisions ne doit
+        pas contenir de retour chariot (les extracteurs DOCX n'en produisent pas)."""
         text = text.replace("\r\n", "\n").replace("\r", "\n")
         self._offsets.append(self._pos)
         self._locations.append(location)
         self._parts.append(text + "\n")
+        if heading is not None:
+            self.headings.append(Heading(self._pos + heading.offset, heading.level, heading.number,
+                                         heading.title))
+        self.revisions.extend(r.shifted(self._pos) for r in revisions)
         self._pos += len(text) + 1
 
     def build(self) -> TextSource:
-        return TextSource("".join(self._parts), self._offsets, self._locations, list(self.warnings))
+        return TextSource("".join(self._parts), self._offsets, self._locations, list(self.warnings),
+                          sorted(self.headings, key=lambda h: h.offset),
+                          sorted(self.revisions, key=lambda r: (r.start, r.end)))
 
 
 # --------------------------------------------------------------------------- règles
@@ -257,6 +345,33 @@ class DerivedRule:
 
 
 @dataclass
+class StructureRule:
+    """Reconnaissance des titres propre à un type de document (SDD_REQTRACK_FR_0590_a).
+
+    ``heading`` remplace les titres fournis par l'extracteur ; groupes facultatifs ``level``,
+    ``number``, ``hashes`` et ``title``. Les titres de niveau supérieur à ``max_level`` sont ignorés."""
+
+    heading: RegexSpec | None = None
+    max_level: int = 6
+
+    def to_dict(self) -> dict:
+        out: dict = {}
+        if self.heading:
+            out["heading"] = self.heading.to_dict()
+        if self.max_level != 6:
+            out["max_level"] = self.max_level
+        return out
+
+    @classmethod
+    def from_dict(cls, data: Any, path: str) -> "StructureRule":
+        data = _mapping(data, path)
+        level = _get(data, "max_level", path, int, required=False, default=6)
+        if isinstance(level, bool) or not 1 <= level <= 9:
+            raise ProjectError(tr("project.type", expected="1..9"), f"{path}.max_level")
+        return cls(_opt_spec(data, "heading", path), level)
+
+
+@dataclass
 class DocType:
     """Type de document : rôle, options d'extraction et règles de capture."""
 
@@ -275,6 +390,7 @@ class DocType:
     verdict_map: dict[str, str] = field(default_factory=dict)
     date_attribute: str | None = None
     derived: DerivedRule | None = None
+    structure: StructureRule | None = None
 
     def to_dict(self) -> dict:
         out: dict = {"role": self.role}
@@ -303,6 +419,8 @@ class DocType:
             out["date_attribute"] = self.date_attribute
         if self.derived:
             out["derived"] = self.derived.to_dict()
+        if self.structure:
+            out["structure"] = self.structure.to_dict()
         return out
 
     @classmethod
@@ -314,6 +432,7 @@ class DocType:
         attrs = _get(data, "attributes", path, list, required=False, default=[])
         ignores = _get(data, "ignore_lines", path, list, required=False, default=[])
         derived = data.get("derived")
+        structure = data.get("structure")
         return cls(
             name=name,
             role=_get(data, "role", path, required=False, default="exigence"),
@@ -331,6 +450,7 @@ class DocType:
                          _get(data, "verdict_map", path, dict, required=False, default={}).items()},
             date_attribute=_get(data, "date_attribute", path, required=False),
             derived=None if derived is None else DerivedRule.from_dict(derived, f"{path}.derived"),
+            structure=None if structure is None else StructureRule.from_dict(structure, f"{path}.structure"),
         )
 
 
@@ -482,6 +602,9 @@ class Element:
     attributes: dict[str, list[str]] = field(default_factory=dict)
     derivation: Derivation | None = None
     derived_marker: bool = False
+    section: str = ""                      # chemin des titres englobants (SDD_REQTRACK_FR_0590_a)
+    revisions: int = 0                     # révisions non acceptées touchant l'élément
+    revision_authors: list[str] = field(default_factory=list)
     # Attributs apportés par les documents modificateurs (surcouche calculée à l'analyse, jamais
     # enregistrée dans le cache ni dans les instantanés) : ils masquent les attributs propres de même nom.
     overlay: dict[str, list[str]] = field(default_factory=dict, compare=False, repr=False)
@@ -508,7 +631,10 @@ class Element:
                 "location": self.location.to_dict(), "start": self.start, "end": self.end,
                 "references": [r.to_dict() for r in self.references],
                 "attributes": {k: list(v) for k, v in self.attributes.items()},
-                "derived_marker": self.derived_marker}
+                "derived_marker": self.derived_marker,
+                **({"section": self.section} if self.section else {}),
+                **({"revisions": self.revisions, "revision_authors": list(self.revision_authors)}
+                   if self.revisions else {})}
 
     @classmethod
     def from_dict(cls, doc: str, data: dict) -> "Element":
@@ -516,4 +642,5 @@ class Element:
                    Location.from_dict(data.get("location")), data.get("start", 0), data.get("end", 0),
                    [Reference.from_dict(r) for r in data.get("references", [])],
                    {k: list(v) for k, v in (data.get("attributes") or {}).items()},
-                   None, bool(data.get("derived_marker", False)))
+                   None, bool(data.get("derived_marker", False)), str(data.get("section") or ""),
+                   int(data.get("revisions") or 0), [str(a) for a in data.get("revision_authors") or []])

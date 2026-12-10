@@ -3,10 +3,10 @@
 | Référence | RTI_REQTRACK |
 |---|---|
 | Version | 1.0 (indice a) |
-| Date | 2026-12-09 |
+| Date | 2026-12-10 |
 | Plan exécuté | PTI_REQTRACK |
 | Niveau vérifié | SDS_REQTRACK |
-| Version du logiciel | 0.1.0 |
+| Version du logiciel | 0.2.0 |
 | Statut | Campagne exécutée |
 
 ## 1. Objet
@@ -15,13 +15,13 @@ Ce rapport consigne les résultats de l'exécution du plan PTI_REQTRACK. Il est 
 
 ## 2. Synthèse
 
-Rapport généré par REQTRACK à partir de « junit_integration.xml » le 2026-12-09.
+Rapport généré par REQTRACK à partir de « junit_integration.xml » le 2026-12-10.
 
-Version testée : 0.1.0. Campagne du 2026-12-09 : 21 essais pytest du répertoire `tests/integration` (21 réussis, 0 en échec, 0 non exécutés), Python 3.12.3 sous Linux. Un cas est PASS si tous ses essais réussissent, FAIL sinon (échec ou essai non exécuté), avec la justification.
+Version testée : 0.2.0. Campagne du 2026-12-10 : 23 essais pytest du répertoire `tests/integration` (23 réussis, 0 en échec, 0 non exécutés), Python 3.12.3 sous Linux. Un cas est PASS si tous ses essais réussissent, FAIL sinon (échec ou essai non exécuté), avec la justification.
 
 | Cas | PASS | FAIL |
 |---|---|---|
-| 14 | 14 | 0 |
+| 16 | 16 | 0 |
 
 ## 3. Résultats
 
@@ -78,5 +78,13 @@ Version testée : 0.1.0. Campagne du 2026-12-09 : 21 essais pytest du répertoir
 [Resultat] PASS
 
 [Test] TI_REQTRACK_0140_a : Boucle JUnit vers rapport modificateur
+
+[Resultat] PASS
+
+[Test] TI_REQTRACK_0150_a : Révisions et structure dans l'analyse
+
+[Resultat] PASS
+
+[Test] TI_REQTRACK_0160_a : Tableau de bord, graphe et rapport
 
 [Resultat] PASS

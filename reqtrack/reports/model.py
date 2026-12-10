@@ -43,13 +43,14 @@ class Filters:
     coverage: str = "all"
     vstatus: list[str] = field(default_factory=list)
     derivation: list[str] = field(default_factory=list)
+    section_regex: str = ""
 
     def empty(self) -> bool:
         return self == Filters()
 
     def to_dict(self) -> dict:
         out: dict[str, Any] = {}
-        for key in ("id_regex", "title_regex", "text_regex"):
+        for key in ("id_regex", "title_regex", "text_regex", "section_regex"):
             if getattr(self, key):
                 out[key] = getattr(self, key)
         if self.attributes:
@@ -76,6 +77,7 @@ class Filters:
             coverage=_get(data, "coverage", path, required=False, default="all"),
             vstatus=_str_list(data, "vstatus", path),
             derivation=_str_list(data, "derivation", path),
+            section_regex=_get(data, "section_regex", path, required=False, default=""),
         )
 
 
@@ -208,6 +210,7 @@ class Section:
     paragraphs: list[str] = field(default_factory=list)
     tables: list[Table] = field(default_factory=list)
     landscape: bool = False
+    figure: str = ""            # image SVG insérée par le rendu HTML (graphe des documents)
 
 
 @dataclass
