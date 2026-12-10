@@ -1,0 +1,486 @@
+# REQTRACK — Notice d'utilisation
+
+| Champ | Valeur |
+|---|---|
+| Document | NOTICE_REQTRACK |
+| Version du logiciel | 0.1.0 |
+| Date | 2026-12-10 |
+| Public | Utilisateurs de REQTRACK : rédacteurs d'exigences, responsables de la traçabilité et des essais |
+
+Cette notice décrit l'utilisation de REQTRACK pas à pas, sur l'exemple fourni avec l'outil
+(`examples/demo`) puis sur la documentation de REQTRACK elle-même (`docs/`). Le fichier
+`README.md` du dépôt complète cette notice : il détaille le format YAML du projet et le guide
+des expressions régulières.
+
+## 1. Présentation
+
+REQTRACK établit la traçabilité entre des documents d'ingénierie (expression de besoin,
+spécifications, conception, plans et rapports d'essais) écrits en Word (DOCX), en PDF, en
+Markdown ou produits par un outil de test (JUnit XML). Il capture les éléments de chaque
+document (exigences, cas de test, résultats) à l'aide d'expressions régulières que vous
+définissez, relie les documents entre eux, puis calcule la couverture, les anomalies, l'impact
+d'une modification et le statut de vérification de chaque exigence. Il produit enfin des
+rapports HTML, DOCX ou XLSX.
+
+**Les documents sont la base de données.** REQTRACK les lit et ne les modifie jamais : il
+n'écrit que le fichier projet (`.rqtk.yaml`), son cache d'analyse, les instantanés, les rapports
+et les conversions que vous demandez. Toute écriture vers un document déclaré du projet est
+refusée.
+
+Vocabulaire :
+
+| Terme | Sens |
+|---|---|
+| Projet | Fichier YAML qui décrit les documents, leurs types, les liens et les vérifications. |
+| Type de document | Règles de capture d'une famille de documents : rôle, extracteur, expressions. |
+| Élément | Exigence, cas de test ou résultat capturé dans un document. |
+| Lien | Relation entre deux documents : le document **aval** cite les éléments du document **amont**. |
+| Vérification | Règle de contrôle (attribut obligatoire, valeurs permises, justification des dérivées…). |
+| Document modificateur | Rapport de test qui complète les cas d'un plan par leurs résultats. |
+
+## 2. Installation
+
+### 2.1 Sous Windows, sans Python
+
+Décompressez l'archive `reqtrack-<version>-windows-<architecture>.zip` dans un répertoire de
+votre choix. Elle contient :
+
+- `reqtrack-gui.exe` : l'interface graphique (double-clic, ou fichier `.rqtk.yaml` déposé sur
+  l'exécutable) ;
+- `reqtrack.exe` : la ligne de commande, à utiliser dans une invite de commandes ;
+- le répertoire `_internal`, qui doit rester à côté des deux exécutables.
+
+Aucune installation, aucun droit d'administrateur ni accès réseau n'est nécessaire.
+
+### 2.2 Avec Python
+
+Python 3.10 ou plus récent est requis, avec tkinter pour l'interface graphique (paquet
+`python3-tk` sous Debian et Ubuntu ; fourni par l'installeur python.org sous Windows et macOS).
+
+```bash
+python3 -m venv .venv
+```
+
+```bash
+source .venv/bin/activate
+```
+
+```bash
+pip install -e .
+```
+
+L'installation fournit les commandes `reqtrack` et `reqtrack-gui`.
+
+### 2.3 Premier lancement
+
+```bash
+reqtrack-gui examples/demo/demo.rqtk.yaml
+```
+
+Les préférences (projets récents, taille de la fenêtre, dernier répertoire) et le journal
+`reqtrack.log` sont rangés dans le répertoire de configuration de l'utilisateur :
+`%APPDATA%\reqtrack` sous Windows, `~/Library/Application Support/reqtrack` sous macOS,
+`~/.config/reqtrack` sous Linux.
+
+## 3. Prise en main avec l'exemple
+
+Le projet `examples/demo/demo.rqtk.yaml` supervise des stations de pompage. Il réunit quatre
+documents, chacun avec sa propre convention :
+
+- une spécification Word (`specification.docx`) : exigences `EXF-nnn` dans un tableau et
+  `ENF-nnn` en paragraphes de style « Exigence » ;
+- un dossier de conception PDF (`conception.pdf`) : composants `CPT_nnn`, qui citent les
+  exigences par une ligne `Couvre :` ;
+- un plan d'essais Markdown (`essais.md`) : cas `ESSAI-nn` qui citent les composants par une
+  ligne `Vérifie :` ;
+- les résultats d'une campagne JUnit (`essais_junit.xml`).
+
+Ouvrez le projet (menu Fichier, Ouvrir, ou Ctrl+O), puis lancez l'analyse avec le bouton
+« Lancer l'analyse » ou la touche F5.
+
+![Fenêtre principale : onglet Projet de l'exemple après analyse](captures/01_projet.png)
+
+La fenêtre comprend :
+
+- une barre d'outils : Nouveau, Ouvrir, Enregistrer, Lancer l'analyse, Annuler l'analyse, et
+  la case « Sans cache » ;
+- dix onglets ;
+- une barre d'état : message, résumé de la dernière analyse (éléments, erreurs, avertissements,
+  informations) et barre de progression.
+
+L'analyse s'exécute en arrière-plan sur une copie du projet. L'interface reste utilisable et
+le projet modifiable pendant ce temps.
+
+## 4. Décrire un projet
+
+### 4.1 Documents
+
+L'onglet Projet présente :
+
+- les informations du projet : nom, version, description, propagation des statuts de
+  vérification vers l'amont ;
+- les documents ;
+- les liens ;
+- les types de documents.
+
+Pour chaque document, le tableau donne le nombre d'éléments capturés et l'état de la dernière
+analyse. Les boutons ont les effets suivants :
+
+- « Ajouter » et « Modifier… » ouvrent le dialogue ci-dessous ;
+- « Ouvrir » ouvre le document dans l'application associée du système, en lecture ;
+- « Voir les éléments » affiche ses éléments dans l'onglet Éléments.
+
+![Dialogue d'un document](captures/02_dialogue_document.png)
+
+L'alias est le nom court du document dans le projet (par exemple `SPEC`). Le chemin est
+enregistré relativement au fichier projet. La liste « Document modifié » ne sert qu'aux rapports
+de test déclarés comme modificateurs (section 10.2).
+
+### 4.2 Liens
+
+Un lien s'ajoute en choisissant le document aval, la nature du lien (`couvre`, `vérifie`,
+`résultat` ou une nature libre) et le document amont, puis en cliquant sur « Ajouter ». Le
+document aval est celui qui **cite** : la conception (aval) couvre la spécification (amont), le
+plan d'essais (aval) vérifie la conception (amont).
+
+### 4.3 Types de documents
+
+Un type de document regroupe les règles de capture communes à plusieurs documents. « Nouveau »,
+« Modifier… » et « Dupliquer » ouvrent l'éditeur. « Importer… » et « Exporter… » échangent des
+types entre projets ; un nom déjà utilisé est renommé à l'import.
+
+La page **Général** porte les champs suivants :
+
+- le rôle : `exigence`, `test` ou `résultat` ;
+- l'extracteur : déduit de l'extension si vide, ou `docx`, `pdf`, `md`, `txt`, `junit` ;
+- les options de l'extracteur, par exemple `{style_prefix: true}` pour préfixer chaque
+  paragraphe Word par `[[nom du style]]` ;
+- les expressions de début et de fin d'élément, de zone, de révision et de marqueur
+  d'exigence dérivée ;
+- les attributs de justification, de verdict et de date, et la table des verdicts ;
+- la liste des **lignes ignorées** (en-têtes et pieds de page d'un PDF, par exemple).
+
+![Éditeur de type, page Général : type CONCEPTION_PDF et ses lignes ignorées](captures/03_type_general.png)
+
+Le voyant placé devant chaque expression est vert si elle est valide, gris si elle est vide, et
+rouge en cas d'erreur, avec le message et la position de l'erreur. Les cases I, M, D, V et A
+activent les options `IGNORECASE`, `MULTILINE`, `DOTALL`, `VERBOSE` et `ASCII`.
+
+La page **Références et attributs** décrit :
+
+- les références vers l'amont : expression avec le groupe `refs`, et « Élément de liste » pour
+  découper une liste d'identifiants ;
+- les attributs : expression avec le groupe `value`, valeurs multiples et séparateur.
+
+Le bouton « Appliquer » enregistre la règle sélectionnée.
+
+![Éditeur de type, page Références et attributs](captures/04_type_regles.png)
+
+La page **Essai** applique le type, tel qu'il est saisi, à un document choisi. Elle affiche les
+éléments capturés avec leur localisation, leurs références et leurs attributs. C'est le moyen
+le plus rapide de mettre au point un type.
+
+![Éditeur de type, page Essai : six composants capturés dans le PDF](captures/05_type_essai.png)
+
+Le bouton OK reste refusé tant qu'une expression est invalide ou qu'un nom manque.
+
+### 4.4 Enregistrer
+
+« Enregistrer » (Ctrl+S) écrit le fichier projet YAML, et seulement lui. Un astérisque dans le
+titre de la fenêtre signale des modifications non enregistrées. Une confirmation est demandée
+avant de quitter ou d'ouvrir un autre projet.
+
+## 5. Mettre au point les expressions : le testeur regex
+
+L'onglet Testeur regex affiche un texte et surligne en direct les correspondances d'une
+expression : en jaune pour la correspondance entière, et dans une couleur propre à chaque groupe
+nommé. La liste du bas donne pour chaque correspondance :
+
+- sa position (ligne:colonne) ;
+- son texte ;
+- la valeur de chaque groupe.
+
+![Testeur regex sur la spécification Word, extraite comme le type SPECIFICATION_WORD](captures/06_testeur_regex.png)
+
+« Charger un document » lit un fichier en lecture seule. Avec « Extraire comme », il est extrait
+avec l'extracteur et les options d'un type du projet, c'est-à-dire tel que l'analyse le verra
+(ici, avec les préfixes de style Word). « Copier vers un type » recopie l'expression dans une
+règle d'un type de document.
+
+Les groupes nommés reconnus par REQTRACK sont :
+
+- `id` : identifiant de l'élément, obligatoire dans l'expression de début ;
+- `title` : titre ;
+- `ref` ou `refs` : références vers l'amont ;
+- `value` : valeur d'un attribut ;
+- `base` et `rev` : expression de révision.
+
+Le guide des expressions régulières du README donne des exemples complets.
+
+## 6. Vérifications
+
+L'onglet Vérifications liste les règles de contrôle du projet. Chaque règle a :
+
+- un nom ;
+- une sorte de vérification ;
+- une sévérité : `error`, `warning` ou `info` ;
+- les documents concernés ; aucune sélection vaut tous les documents.
+
+Le formulaire des paramètres s'adapte à la sorte choisie.
+
+![Onglet Vérifications : valeurs permises de l'attribut priorité](captures/07_verifications.png)
+
+| Vérification | Contrôle |
+|---|---|
+| `id_pattern` | L'identifiant correspond entièrement à une expression. |
+| `attribute_required` | L'attribut est présent et non vide, éventuellement sous condition (justification exigée si le verdict est FAIL). |
+| `attribute_pattern` | Chaque valeur de l'attribut correspond entièrement à une expression. |
+| `attribute_values` | Chaque valeur de l'attribut appartient à une liste. |
+| `reference_required` | L'élément référence au moins un élément amont. |
+| `derived_justified` | Un élément sans référence est déclaré dérivé et justifié. |
+| `derived_consistency` | Un élément déclaré dérivé ne référence pas d'élément amont. |
+| `attribute_consistency` | Les valeurs de l'attribut sont cohérentes avec celles de l'élément amont (par exemple méthode d'essai et justification). |
+
+## 7. Analyser et explorer les résultats
+
+F5 lance l'analyse, « Annuler l'analyse » l'interrompt en conservant les résultats précédents.
+Les documents non modifiés depuis l'analyse précédente sont relus depuis le cache
+(`.reqtrack_cache` à côté du projet). La case « Sans cache » force la relecture de tous les
+documents. À la fin, seul l'onglet visible est rafraîchi ; les autres le sont à leur affichage.
+
+### 7.1 Éléments
+
+L'arbre présente les éléments par document, avec :
+
+- l'identifiant, le titre et la localisation (paragraphe, page et ligne, ou ligne) ;
+- le nombre de références ;
+- la dérivation ;
+- le statut de vérification : vert pour vérifié, rouge pour échec, noir pour non exécuté ou
+  non testé.
+
+Les filtres en haut de l'onglet agissent sur l'identifiant, le titre et le texte (expression
+régulière) et sur la dérivation. Le panneau de droite détaille l'élément sélectionné : texte,
+attributs, références amont avec leur statut, éléments aval. Un clic droit propose « Ouvrir le
+document » et « Impact ».
+
+![Onglet Éléments : détail du composant CPT_020](captures/08_elements.png)
+
+### 7.2 Couverture
+
+Pour chaque lien, l'onglet donne le taux de couverture, puis chaque élément amont : vert s'il
+est couvert, rouge s'il ne l'est pas. En dépliant un élément, on voit les éléments aval qui le
+citent. Les éléments dérivés apparaissent en violet. La case « Uniquement les éléments non
+couverts » réduit la liste aux manques.
+
+![Onglet Couverture : l'essai ESSAI-06 n'a pas de résultat](captures/09_couverture.png)
+
+### 7.3 Matrice
+
+La matrice croise les éléments amont (lignes) et aval (colonnes) du lien choisi. Une croix
+marque chaque citation. Le survol d'une case affiche les deux éléments, et un double-clic
+sélectionne l'élément dans l'onglet Éléments. Les en-têtes restent visibles au défilement, et
+seules les cases visibles sont dessinées, ce qui garde la matrice fluide sur de gros projets.
+
+![Onglet Matrice : conception × spécification](captures/10_matrice.png)
+
+### 7.4 Cycle en V
+
+Le schéma place :
+
+- les documents d'exigences à gauche, par niveau ;
+- les plans de test à droite, à la hauteur du niveau qu'ils vérifient ;
+- les rapports de résultats à droite des plans.
+
+Chaque boîte indique le nombre d'éléments, le taux de couverture et le taux de vérification,
+ou le décompte OK / KO / NE / NA pour un rapport. Sa couleur suit le plus faible de ses taux :
+vert à 100 %, jaune à partir de 80 %, rouge en dessous. Les exigences dérivées, justifiées ou
+non, sont comptées en violet. Un clic sur une boîte ouvre ses éléments.
+
+![Cycle en V de l'exemple : résultats reliés au plan par un lien « résultat »](captures/11_cycle_v_demo.png)
+
+Sur la documentation de REQTRACK, les rapports de test sont des documents modificateurs de leur
+plan (section 10.2). La flèche violette en pointillés les relie au plan qu'ils complètent.
+
+![Cycle en V de la documentation de REQTRACK : douze documents, rapports modificateurs](captures/12_cycle_v_docs.png)
+
+### 7.5 Anomalies
+
+L'onglet liste les anomalies de l'analyse : références inconnues, doublons, éléments non
+couverts, cas sans résultat, résultats obsolètes, vérifications en échec… Pour chacune, il
+donne la sévérité, le code, le document, l'élément, le message et la localisation. Les cases de
+sévérité et la liste des documents filtrent la liste. Un clic sur un en-tête la trie, et un
+double-clic sélectionne l'élément.
+
+![Onglet Anomalies : un cas de test sans résultat](captures/13_anomalies.png)
+
+## 8. Impact et évolutions
+
+L'onglet Impact part d'un élément (saisie avec complétion, ou « Impact » depuis l'onglet
+Éléments). Il affiche l'arbre de ses éléments amont et aval, sur une profondeur réglable
+(0 = illimitée).
+
+![Onglet Impact : ce qui dépend de l'exigence EXF-002](captures/14_impact.png)
+
+Pour suivre une évolution des documents :
+
+1. Enregistrez un instantané : menu Outils, « Enregistrer un instantané… ». Il mémorise le
+   titre, l'empreinte du texte, les attributs et les références de chaque élément.
+2. Les documents évoluent. Ici, le plan d'essais (une copie) a reçu un nouvel essai et un titre
+   modifié.
+3. Relancez l'analyse, puis comparez avec l'instantané : bouton « Comparer » de l'onglet
+   Impact, ou menu Outils.
+
+La comparaison liste les éléments ajoutés, supprimés et modifiés, avec les champs qui ont
+changé, puis les éléments impactés, c'est-à-dire en aval d'un élément modifié.
+
+![Comparaison avec un instantané : un essai ajouté, un essai modifié, un résultat impacté](captures/15_comparaison.png)
+
+## 9. Rapports
+
+L'onglet Rapports présente les rapports types et les rapports définis dans le projet.
+« Générer… » demande le fichier de sortie, ainsi que l'élément ou l'instantané pour les
+rapports d'impact et de comparaison. La génération se fait en arrière-plan, et le rapport
+s'ouvre ensuite si la case « Ouvrir après génération » est cochée. Le format (HTML, DOCX ou
+XLSX) est celui du rapport, ou se déduit de l'extension du fichier.
+
+![Onglet Rapports](captures/16_rapports.png)
+
+| Rapport type | Contenu |
+|---|---|
+| `synthese_couverture` | Documents analysés, couverture par lien, décompte des dérivées. |
+| `matrice_tracabilite` | Matrice de chaque lien. |
+| `non_couverts` | Éléments amont non couverts. |
+| `anomalies` | Anomalies par sévérité. |
+| `liste_elements` | Tous les éléments. |
+| `matrice_verification` | Exigence → test → méthode → résultat → verdict → statut. |
+| `synthese_vv` | Statuts de vérification par document d'exigences et taux de réussite des plans. |
+| `tests_ko` | Tests en échec ou non exécutés. |
+| `derivees` | Exigences dérivées et leurs justifications. |
+| `impact` | Analyse d'impact d'un élément. |
+| `comparaison` | Comparaison avec un instantané. |
+
+### 9.1 Assistant de rapport
+
+« Nouveau » (ou menu Rapports, « Assistant de rapport… ») construit un rapport personnalisé en
+quatre étapes.
+
+1. En-tête : nom, titre, auteur, logo, format et fichier de sortie.
+
+   ![Assistant, étape 1 : en-tête](captures/17_assistant_1.png)
+
+2. Sections : choix et ordre des sections parmi les douze types disponibles.
+
+   ![Assistant, étape 2 : sections](captures/18_assistant_2.png)
+
+3. Configuration de chaque section : titre, documents, liens, colonnes (dont les attributs
+   `attr:<nom>`), tri, filtres (expressions sur l'identifiant, le titre, le texte et les
+   attributs ; couverture ; statut V&V ; dérivation) et options.
+
+   ![Assistant, étape 3 : liste des essais de méthode T](captures/19_assistant_3.png)
+
+4. Récapitulatif : le YAML du rapport, tel qu'il sera enregistré dans le projet, et un aperçu
+   HTML ouvert dans le navigateur.
+
+   ![Assistant, étape 4 : récapitulatif YAML](captures/20_assistant_4.png)
+
+« Terminer » ajoute le rapport au projet ; il reste modifiable, duplicable et supprimable
+depuis l'onglet Rapports. Voici un rapport HTML produit sur la documentation de REQTRACK :
+
+![Rapport HTML « Synthèse V&V par niveau »](captures/23_rapport_html.png)
+
+Les rapports DOCX ombrent les lignes selon leur statut et passent les matrices en paysage. Les
+classeurs XLSX ont une feuille par tableau, avec filtres automatiques et volets figés.
+
+## 10. Résultats de tests
+
+### 10.1 Rapport JUnit vers rapport Markdown
+
+Le menu Outils, « JUnit XML → rapport Markdown… » convertit le rapport JUnit d'un outil de
+test (pytest, Maven, CTest…) en rapport de test lisible et capturable. L'expression
+« Identifiants des cas de test » retrouve les identifiants des cas dans les noms et les
+propriétés des cas JUnit. Pour chaque identifiant, le rapport produit contient :
+
+```text
+[Test] ESSAI-03 : Purge de l'historique
+
+[Resultat] FAIL
+
+[Justification] Échec : purge incomplète (essais.supervision::test_purge)
+```
+
+Un identifiant est `PASS` si tous ses cas JUnit ont réussi. Il est `FAIL` dès qu'un cas a
+échoué, est en erreur ou n'a pas été exécuté ; la justification reprend alors les messages des
+cas. Les titres sont repris des plans de test du projet analysé. Le fichier de sortie ne peut
+pas être un document du projet, et il n'est remplacé que si la case « Remplacer le fichier
+existant » est cochée.
+
+![Conversion JUnit → Markdown](captures/21_junit.png)
+
+### 10.2 Rapports de test, documents modificateurs des plans
+
+Le rapport ainsi produit se déclare dans le projet comme document de rôle `résultat`, de
+préférence **modificateur** du plan qu'il complète : liste « Document modifié » du dialogue de
+document, ou clé `modifies` du YAML. Seuls les résultats y sont capturés.
+
+- Chaque bloc du rapport (`[Test]`, `[Resultat]`, `[Justification]`) complète le cas de même
+  identifiant du plan.
+- Les attributs du bloc (`verdict`, `justification`) s'ajoutent à ceux du cas, sans modifier
+  ceux du plan.
+- Un rapport modificateur n'a pas besoin de lien.
+
+![Onglet Projet de la documentation de REQTRACK : colonne « Modifie »](captures/22_projet_docs.png)
+
+Le statut de vérification des exigences se calcule ensuite à partir de ces résultats, puis se
+propage vers l'amont : SDD → SDS → SRS → besoin. Ce statut vaut :
+
+- vérifiée ;
+- en échec ;
+- non exécutée ;
+- non testée.
+
+Dans l'onglet Éléments, le détail d'un cas liste les blocs « Complété par ».
+
+L'exemple `examples/demo` illustre l'autre mode : les résultats JUnit y sont capturés
+directement et reliés au plan par un lien `résultat`.
+
+## 11. Ligne de commande
+
+Toutes les fonctions d'analyse et de rapport existent en ligne de commande, pour
+l'intégration continue :
+
+| Commande | Rôle |
+|---|---|
+| `reqtrack analyse PROJET [--no-cache] [--fail-on error\|warning\|info\|never]` | Couverture par lien, documents modificateurs et anomalies. |
+| `reqtrack report PROJET --preset NOM -o SORTIE [--param clé=valeur]` | Rapport type ; `--spec FICHIER` ou `--name NOM` pour un rapport personnalisé. |
+| `reqtrack presets` | Liste des rapports types. |
+| `reqtrack init FICHIER` | Modèle de projet commenté. |
+| `reqtrack junit2md XML -o SORTIE --id-pattern REGEX --project PROJET` | Conversion JUnit → rapport Markdown. |
+| `reqtrack snapshot PROJET -o FICHIER` | Instantané. |
+| `reqtrack diff PROJET INSTANTANÉ` | Comparaison avec un instantané. |
+| `reqtrack gui [PROJET]` | Interface graphique. |
+
+Codes de sortie :
+
+- 0 : succès ;
+- 1 : au moins une anomalie atteint le seuil `--fail-on` ;
+- 2 : erreur de projet ou d'utilisation.
+
+Par exemple, l'étape suivante d'une chaîne d'intégration continue échoue dès qu'une anomalie
+d'erreur apparaît :
+
+```bash
+reqtrack analyse projet.rqtk.yaml --fail-on error
+```
+
+## 12. Dépannage
+
+| Symptôme | Cause et solution |
+|---|---|
+| « écriture refusée : ce fichier est un document source du projet… » | La sortie demandée (rapport, conversion, instantané) est un document déclaré du projet, ou d'un projet voisin. Choisissez un autre fichier : REQTRACK ne modifie jamais les documents. |
+| Aucun élément capturé dans un document | Ouvrez le type de document, page Essai, ou le testeur regex avec « Extraire comme » : le texte affiché est celui que voient les expressions. Vérifiez les options (`style_prefix` pour Word), les lignes ignorées et l'option `MULTILINE` pour `^` et `$`. |
+| Voyant rouge devant une expression | Expression invalide : le message indique l'erreur et sa position. Le type ne peut pas être validé tant qu'elle n'est pas corrigée. |
+| PDF lu sans texte | Le PDF est une image numérisée : il doit d'abord passer par une reconnaissance de caractères (OCR), hors de REQTRACK. |
+| « Le module … est requis » ou « Aucun moteur PDF disponible » | Une bibliothèque optionnelle manque. Installez-la avec la commande `pip` indiquée ; seul le format concerné est indisponible. |
+| Résultats qui ne reflètent pas une modification | Le cache est invalidé par la date et la taille de chaque document, et par ses règles de capture. En cas de doute, cochez « Sans cache ». |
+| Référence inconnue ou résultat obsolète | Un identifiant cité n'existe pas, ou cite un indice de révision antérieur (`_a` alors que l'élément est à `_b`). Corrigez le document source ou mettez à jour le résultat. |
+| Diagnostic détaillé | Menu Aide, « Ouvrir le journal » (`reqtrack.log` dans le répertoire de configuration) ; option `--verbose` en ligne de commande. |

@@ -77,7 +77,7 @@ Les erreurs sont représentées par une hiérarchie d'exceptions propre à l'out
 
 [Exigence] AL_REQTRACK_NFR_0070_a : Tests et documentation
 
-Le dépôt comprend un répertoire `tests` (pytest) dont chaque test porte dans son nom l'identifiant du cas de test TU ou TI qu'il réalise, un fichier README décrivant installation et usage, un guide des règles d'expressions régulières et la documentation d'ingénierie dans `docs`, accompagnée d'un projet REQTRACK l'analysant.
+Le dépôt comprend un répertoire `tests` (pytest) dont chaque test porte dans son nom l'identifiant du cas de test TU ou TI qu'il réalise, un fichier README décrivant installation et usage, un guide des règles d'expressions régulières, une notice d'utilisation illustrée de captures d'écran (`docs/notice`, en Markdown et en Word) et la documentation d'ingénierie dans `docs`, accompagnée d'un projet REQTRACK l'analysant.
 
 [Source] SP_REQTRACK_NFR_0100_a, SP_REQTRACK_NFR_0120_a
 

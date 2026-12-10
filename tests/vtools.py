@@ -215,6 +215,36 @@ def read_docx(path):
             "rows": [len(t.rows) - 1 for t in doc.tables[1:]], "images": len(doc.inline_shapes)}
 
 
+NOTICE = ROOT / "docs" / "notice" / "NOTICE_REQTRACK.md"
+NOTICE_SECTIONS = ("Présentation", "Installation", "Prise en main avec l'exemple", "Décrire un projet",
+                   "Mettre au point les expressions", "Vérifications", "Analyser et explorer les résultats",
+                   "Impact et évolutions", "Rapports", "Résultats de tests", "Ligne de commande", "Dépannage")
+NOTICE_IMAGE = re.compile(r"^[ \t]*!\[(?P<caption>[^\]]*)\]\((?P<src>[^)\s]+)\)[ \t]*$", re.M)
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+
+
+def check_notice() -> list[Path]:
+    """Notice d'utilisation : sections attendues, chaque image citée présente (PNG légendé),
+    aucune capture orpheline, DOCX contenant toutes les images. Renvoie les images citées."""
+    text = NOTICE.read_text(encoding="utf-8")
+    headings = [re.sub(r"^\d+\.\s*", "", h) for h in re.findall(r"^## (.+)$", text, re.M)]
+    for wanted in NOTICE_SECTIONS:
+        assert any(h.startswith(wanted) for h in headings), wanted
+    assert "jamais" in text and "lecture seule" in text
+    cited = NOTICE_IMAGE.findall(text)
+    assert len(cited) >= 20
+    images = [(NOTICE.parent / src).resolve() for _, src in cited]
+    for (caption, src), path in zip(cited, images):
+        assert caption.strip(), src
+        assert path.is_file(), src
+        with path.open("rb") as fh:
+            assert fh.read(8) == PNG_MAGIC, src
+    captures = {p.resolve() for p in (NOTICE.parent / "captures").glob("*.png")}
+    assert captures == set(images), sorted(p.name for p in captures ^ set(images))
+    assert read_docx(NOTICE.with_suffix(".docx"))["images"] == len(images)
+    return images
+
+
 def read_xlsx(path):
     import openpyxl
     wb = openpyxl.load_workbook(path)

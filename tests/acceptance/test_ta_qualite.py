@@ -17,7 +17,7 @@ from reqtrack.core.project_io import load_project
 from reqtrack.i18n import tr
 from reqtrack.reports import PRESETS, generate_report, preset
 
-from vtools import ROOT, cli, declared_documents, fingerprints, open_and_analyse, pump_until, read_html, tree_listing
+from vtools import ROOT, check_notice, cli, declared_documents, fingerprints, open_and_analyse, pump_until, read_html, tree_listing
 
 PLATFORMS = {"linux": "Linux", "win32": "Windows", "darwin": "macOS"}
 PYTHONS = ("3.10", "3.12")
@@ -70,6 +70,9 @@ def test_TA_REQTRACK_0011_a_quality_review(unit_campaign, docs_copy):
         assert wanted in headings, wanted
     guide = readme.split("## Guide des expressions régulières", 1)[1].split("\n## ", 1)[0]
     assert len(guide.splitlines()) > 40 and "(?P<id>" in guide and "(?P<refs>" in guide
+    # notice d'utilisation illustrée, citée par le README
+    assert "docs/notice/NOTICE_REQTRACK.md" in readme
+    assert len(check_notice()) >= 20
     # 2. campagne pytest réussie, couverture du cœur ≥ 80 %
     assert unit_campaign["returncode"] == 0, unit_campaign["output"]
     assert unit_campaign["core_percent"] >= 80.0

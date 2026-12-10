@@ -1,0 +1,251 @@
+"""Produit les captures d'écran de la notice d'utilisation (docs/notice/captures/*.png).
+
+Usage (affichage virtuel sous Linux) :
+    xvfb-run -a -s "-screen 0 1440x900x24" .venv/bin/python docs/notice/make_screenshots.py [nom ...]
+
+L'interface est pilotée sur des COPIES temporaires de ``examples/demo`` et de ``docs/`` : les
+documents d'origine ne sont ni ouverts en écriture ni modifiés. Seul le répertoire des captures
+est écrit. Avec des noms en argument, seules les captures correspondantes sont refaites.
+La capture du rapport HTML utilise Playwright (Node.js) s'il est disponible.
+"""
+from __future__ import annotations
+
+import gc
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = Path(__file__).resolve().parent / "captures"
+sys.path.insert(0, str(ROOT))
+
+from PIL import ImageGrab                                        # noqa: E402
+
+from reqtrack.gui.app import App                                # noqa: E402
+from reqtrack.gui.report_wizard import ReportWizard             # noqa: E402
+from reqtrack.reports import generate_report, preset            # noqa: E402
+
+WANTED = set(sys.argv[1:])
+WORK = Path(tempfile.gettempdir()) / "reqtrack_notice"      # chemin fixe : captures reproductibles
+GEOMETRY = "1280x800+0+0"
+
+
+def copy_demo() -> Path:
+    target = WORK / "demo"
+    shutil.copytree(ROOT / "examples" / "demo", target)
+    return target / "demo.rqtk.yaml"
+
+
+def copy_docs() -> Path:
+    target = WORK / "docs"
+    target.mkdir()
+    for path in (ROOT / "docs").glob("*_REQTRACK.md"):
+        shutil.copy2(path, target / path.name)
+    shutil.copy2(ROOT / "docs" / "reqtrack_docs.rqtk.yaml", target)
+    return target / "reqtrack_docs.rqtk.yaml"
+
+
+def settle(window, delay: float = 0.3) -> None:
+    for _ in range(3):
+        window.update_idletasks()
+        window.update()
+        time.sleep(delay / 3)
+
+
+def shot(window, name: str) -> None:
+    """Capture de la fenêtre ``window`` (application ou dialogue) dans captures/<name>.png."""
+    if WANTED and name not in WANTED:
+        return
+    settle(window)
+    x, y = window.winfo_rootx(), window.winfo_rooty()
+    box = (x, y, x + window.winfo_width(), y + window.winfo_height())
+    image = ImageGrab.grab(bbox=box, xdisplay=os.environ.get("DISPLAY"))
+    OUT.mkdir(parents=True, exist_ok=True)
+    image.save(OUT / f"{name}.png", optimize=True)
+    print(f"{name}.png  {image.width}x{image.height}")
+
+
+def wait(app, condition, timeout: float = 60.0) -> None:
+    end = time.monotonic() + timeout
+    while not condition():
+        if time.monotonic() > end:
+            raise TimeoutError("l'interface n'a pas terminé à temps")
+        app.update()
+        time.sleep(0.01)
+    settle(app, 0.1)
+
+
+def analyse(app) -> None:
+    app.run_analysis()
+    wait(app, lambda: not app.analysing and app.result is not None)
+
+
+def demo_tour(app, project: Path) -> None:
+    app.open_project(project)
+    analyse(app)
+    app.select_tab("project")
+    shot(app, "01_projet")
+
+    tab = app.tab("project")
+    dialog = tab.document_dialog(app.project.document("ESSAIS"), modal=False)
+    shot(dialog, "02_dialogue_document")
+    dialog.cancel()
+
+    editor = tab.type_editor("CONCEPTION_PDF", modal=False)
+    editor.ignore_lines.view.tree.selection_set("1")
+    shot(editor, "03_type_general")
+    editor.pages.select(1)
+    editor.references.view.tree.selection_set("0")
+    shot(editor, "04_type_regles")
+    editor.try_document(project.parent / "conception.pdf")
+    wait(app, lambda: editor.trial_worker is None or editor.trial_worker.finished)
+    settle(editor, 0.5)
+    shot(editor, "05_type_essai")
+    editor.cancel()
+
+    regex = app.tab("regex")
+    app.select_tab("regex")
+    regex.as_type.set("SPECIFICATION_WORD")
+    dt = app.project.doc_types["SPECIFICATION_WORD"]
+    regex.load_document(project.parent / "specification.docx", dt.extractor, dt.extractor_options)
+    wait(app, lambda: bool(regex.get_text().strip()))
+    regex.set_pattern(dt.element.start.pattern, dt.element.start.flags)
+    settle(app, 0.6)
+    regex.update_matches()
+    shot(app, "06_testeur_regex")
+
+    checks = app.tab("checks")
+    app.select_tab("checks")
+    checks.select(0)
+    shot(app, "07_verifications")
+
+    app.select_tab("elements")
+    app.tab("elements").select(("CONC", "CPT_020"))
+    shot(app, "08_elements")
+
+    coverage = app.tab("coverage")
+    app.select_tab("coverage")
+    for label in ("CONC>SPEC", "RESULTATS>ESSAIS"):
+        coverage.populate(label)
+        coverage.view.tree.item(coverage.link_iid[label], open=True)
+    shot(app, "09_couverture")
+
+    app.select_tab("matrix")
+    app.tab("matrix").show_link("CONC>SPEC")
+    shot(app, "10_matrice")
+
+    app.select_tab("vcycle")
+    shot(app, "11_cycle_v_demo")
+
+    app.select_tab("issues")
+    shot(app, "13_anomalies")
+
+    app.select_tab("impact")
+    app.tab("impact").show(("SPEC", "EXF-002"))
+    shot(app, "14_impact")
+
+    # Comparaison : instantané, puis évolution d'une COPIE du plan d'essais et nouvelle analyse
+    snapshot = WORK / "instantane.yaml"
+    app.take_snapshot(snapshot)
+    essais = project.parent / "essais.md"
+    text = essais.read_text(encoding="utf-8")
+    text = text.replace("## ESSAI-02 : Alarme de seuil haut", "## ESSAI-02 : Alarme de seuil haut et bas")
+    text += "\n## ESSAI-07 : Reprise après coupure secteur\n\nVérifie : CPT_050\n\nMéthode : T\n"
+    essais.write_text(text, encoding="utf-8")
+    analyse(app)
+    app.select_tab("impact")
+    app.tab("impact").compare(snapshot)
+    shot(app, "15_comparaison")
+
+    reports = app.tab("reports")
+    app.select_tab("reports")
+    reports.select("synthese_couverture")
+    shot(app, "16_rapports")
+
+    wizard = ReportWizard(app, app.project, app.result, modal=False)
+    wizard.set_header(name="revue_essais", title="Revue des essais", author="Équipe essais", format="xlsx",
+                      output="revue_essais.xlsx")
+    shot(wizard, "17_assistant_1")
+    wizard.add_section("coverage", title="Couverture")
+    wizard.add_section("elements", title="Essais de type T", documents=["ESSAIS"],
+                       columns=["id", "title", "attr:methode", "vstatus"], filters={"attributes": {"methode": "T"}})
+    wizard.add_section("failed_tests", title="Essais à reprendre")
+    wizard.go_to(1)
+    shot(wizard, "18_assistant_2")
+    wizard.go_to(2)
+    wizard.show_section(1)
+    shot(wizard, "19_assistant_3")
+    wizard.go_to(3)
+    shot(wizard, "20_assistant_4")
+    wizard.cancel()
+
+    dialog = app.junit_dialog(modal=False)
+    dialog.vars["xml"].set(str(project.parent / "essais_junit.xml"))
+    dialog.vars["output"].set(str(WORK / "RT_ESSAIS.md"))
+    dialog.regex["id_pattern"].set(r"ESSAI-\d{2}")
+    dialog.vars["title"].set("Rapport d'essais de la supervision")
+    dialog.vars["version"].set("1.0.0")
+    shot(dialog, "21_junit")
+    dialog.cancel()
+
+
+def docs_tour(app, project: Path) -> None:
+    app.geometry("1420x860+0+0")             # douze documents : cycle en V plus large
+    app.open_project(project)
+    analyse(app)
+    app.select_tab("vcycle")
+    shot(app, "12_cycle_v_docs")
+    app.select_tab("project")
+    shot(app, "22_projet_docs")
+
+
+def html_report(project: Path) -> None:
+    """Rapport de synthèse HTML produit sur la copie de la documentation, rendu par Playwright."""
+    name = "23_rapport_html"
+    if WANTED and name not in WANTED:
+        return
+    from reqtrack.core.analysis import analyse as run
+    from reqtrack.core.project_io import load_project
+    result = run(load_project(project), use_cache=False)
+    html = generate_report(result, preset("synthese_vv"), WORK / "synthese_vv.html")
+    script = (
+        "const { chromium } = require('playwright');"
+        "(async () => { const b = await chromium.launch();"
+        "const p = await b.newPage({ viewport: { width: 1100, height: 900 }, deviceScaleFactor: 1 });"
+        f"await p.goto('file://{html.as_posix()}');"
+        f"await p.screenshot({{ path: '{(OUT / (name + '.png')).as_posix()}' }});"
+        "await b.close(); })();")
+    try:
+        subprocess.run(["node", "-e", script], check=True, timeout=120)
+        print(f"{name}.png")
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"{name}.png non produite (Playwright indisponible : {exc})")
+
+
+def main() -> int:
+    shutil.rmtree(WORK, ignore_errors=True)
+    WORK.mkdir(parents=True)
+    prefs = WORK / "preferences"
+    os.environ["XDG_CONFIG_HOME"] = str(prefs)
+    demo, docs = copy_demo(), copy_docs()
+    app = App(prefs_dir=prefs, auto_analyse=False)
+    app.geometry(GEOMETRY)
+    settle(app)
+    try:
+        demo_tour(app, demo)
+        docs_tour(app, docs)
+    finally:
+        app.destroy()
+        del app
+        gc.collect()                         # variables Tk libérées par le fil principal
+    html_report(docs)
+    shutil.rmtree(WORK, ignore_errors=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -13,7 +13,7 @@ import pytest
 
 from reqtrack.compat import read_text, yaml_load
 
-from vtools import ROOT
+from vtools import ROOT, check_notice
 
 PKG = ROOT / "reqtrack"
 THIRD_PARTY = {"docx", "pdfplumber", "pypdf", "openpyxl", "yaml", "PIL"}
@@ -143,6 +143,8 @@ def _documentation():
     for word in ("(?P<id>", "title", "refs", "item_pattern", "value", "MULTILINE", "(?="):
         assert word in guide, word
     assert "jamais" in readme and "lecture seule" in readme
+    assert "docs/notice/NOTICE_REQTRACK.md" in readme
+    check_notice()                     # notice illustrée : sections et captures citées
 
 
 def test_TV_REQTRACK_0350_a_inspection(tmp_path, unit_campaign):

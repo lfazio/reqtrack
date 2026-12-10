@@ -24,6 +24,11 @@ Une interface graphique **tkinter** et une ligne de commande donnent accès aux 
 Aucun format d'exigence n'est codé en dur. Les types de documents, les règles de capture, les
 liens, les vérifications, les rapports personnalisés et les préférences sont décrits en YAML.
 
+**Notice d'utilisation illustrée** : [`docs/notice/NOTICE_REQTRACK.md`](docs/notice/NOTICE_REQTRACK.md)
+(version Word : `docs/notice/NOTICE_REQTRACK.docx`). Elle suit pas à pas l'exemple fourni, avec une
+capture d'écran de chaque vue. Ce README sert de référence (formats YAML, guide des expressions
+régulières, ligne de commande).
+
 ---
 
 ## Sommaire
@@ -441,6 +446,19 @@ puis bilan V&V (`docs/bilan_vv.yaml`) en HTML, DOCX et XLSX dans `build/`. Avec
 xvfb-run -a python docs/run_campaign.py --update-docs
 ```
 
+Les captures de la notice sont produites par `docs/notice/make_screenshots.py`, qui pilote
+l'interface sur des copies de `examples/demo` et de `docs/` dans un répertoire temporaire.
+Le script peut ne refaire que les captures nommées. `docs/build_docx.py` produit ensuite les
+versions Word, images et légendes comprises :
+
+```bash
+xvfb-run -a -s "-screen 0 1440x900x24" python docs/notice/make_screenshots.py
+```
+
+```bash
+python docs/build_docx.py
+```
+
 Organisation du code :
 
 ```text
@@ -452,6 +470,7 @@ reqtrack/
   cli.py       ligne de commande
   guard.py     garde d'écriture (documents protégés, écritures atomiques)
 docs/          documentation d'ingénierie (cycle en V) et projet REQTRACK correspondant
+docs/notice/   notice d'utilisation illustrée et script de ses captures d'écran
 tests/         essais unitaires (TU), d'intégration (TI), de validation (TV) et d'acceptation (TA)
 examples/      projet d'exemple (DOCX, PDF, Markdown, JUnit) et générateur du jeu volumineux
 ```
