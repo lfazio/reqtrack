@@ -10,6 +10,7 @@ import re
 import shutil
 import time
 from collections import Counter
+from pathlib import Path
 
 import pytest
 
@@ -21,10 +22,10 @@ from reqtrack.core.model import CheckSpec                            # noqa: E40
 from reqtrack.core.project_io import load_project                                 # noqa: E402
 from reqtrack.i18n import tr                                                      # noqa: E402
 
-from reqtrack.gui.widgets import DERIVED_COLOR                                  # noqa: E402
+from reqtrack.gui.widgets import DERIVED_COLOR, Dialogs                         # noqa: E402
 
-from vtools import (ROOT, DERIVED_CLASSES, derived_project, fingerprints, open_and_analyse,  # noqa: E402
-                    pump_until, write)
+from vtools import (ROOT, DERIVED_CLASSES, answer_file_dialog, confirm_form, derived_project,  # noqa: E402
+                    fingerprints, open_and_analyse, pump_until, write)
 
 MAX_EVENT_S = 0.2          # SP_REQTRACK_NFR_0040_a : interface réactive
 
@@ -182,9 +183,35 @@ def test_TV_REQTRACK_0280_a_project_type_and_check_editors(make_app, tmp_path, s
             screenshot(editor, "TV_0280_editeur_de_type")
         assert editor.ok() is True
         tab.add_type(editor.result)
-    # deux documents, un lien
-    tab.add_document(d / "besoins.md", alias="BES", doc_type="BESOIN")
-    tab.add_document(d / "spec.md", alias="SPEC", doc_type="SPEC")
+    # deux documents ajoutés par « Ajouter » et le sélecteur de fichier, puis le fichier du premier changé
+    # par « … » du dialogue de document ; sous X11, le sélecteur Tk réel est piloté comme par l'utilisateur
+    write(d / "archives" / "besoins.md", BES_DOC)
+    if app.tk.call("tk", "windowingsystem") == "x11":
+        scripted = app.dialogs
+
+        class SystemFiles(type(scripted)):                 # vrais sélecteurs de fichier, messages scriptés
+            ask_open_file = Dialogs.ask_open_file
+            ask_save_file = Dialogs.ask_save_file
+        app.dialogs = SystemFiles()
+        for chosen, alias, doc_type in ((d / "archives" / "besoins.md", "BES", "BESOIN"),
+                                        (d / "spec.md", "SPEC", "SPEC")):
+            seen = answer_file_dialog(app, chosen)
+            form = confirm_form(tab, {"alias": alias, "type": doc_type})
+            tab.on_add_document()
+            assert seen and seen[0]["title"] == tr("gui.project.add_document") and Path(seen[0]["dir"]) == d
+            assert tr("gui.files.documents") in seen[0]["filter"] and form and form[0]["path"] == str(chosen)
+        assert tab.project.document("BES").path == "archives/besoins.md"
+        tab.documents.tree.selection_set("BES")
+        seen = answer_file_dialog(app, d / "besoins.md")
+        form = confirm_form(tab, browse="path")
+        tab.on_edit_document()
+        assert seen and seen[0]["title"] == tr("report.col.path") and Path(seen[0]["dir"]) == d / "archives"
+        assert form and form[0]["path"] == str(d / "besoins.md")
+        app.dialogs = scripted                               # dialogues scriptés pour la suite
+    else:                     # sélecteurs natifs (Windows, macOS) : non pilotables, façade couverte par TU
+        tab.add_document(d / "besoins.md", alias="BES", doc_type="BESOIN")
+        tab.add_document(d / "spec.md", alias="SPEC", doc_type="SPEC")
+    assert [(x.alias, x.path) for x in tab.project.documents] == [("BES", "besoins.md"), ("SPEC", "spec.md")]
     tab.add_link("SPEC", "BES", "couvre")
     # une vérification
     checks = app.tab("checks")

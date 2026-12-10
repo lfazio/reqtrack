@@ -327,6 +327,14 @@ MESSAGES: dict[str, str] = {
     "gui.error.open": "Ouverture de « {path} » impossible :\n{error}",
     "gui.error.save": "Enregistrement de « {path} » impossible :\n{error}",
     "gui.error.analysis": "L'analyse a échoué :\n{error}",
+    "gui.error.internal": "Erreur inattendue de l'interface : {error}\nLe détail est consigné dans le journal.",
+    "gui.files.documents": "Documents pris en charge",
+    "gui.files.docx": "Word",
+    "gui.files.pdf": "PDF",
+    "gui.files.text": "Texte et Markdown",
+    "gui.files.junit": "JUnit XML",
+    "gui.files.markdown": "Markdown",
+    "gui.files.all": "Tous les fichiers",
     # Menus et commandes
     "gui.menu.file": "Fichier",
     "gui.menu.analysis": "Analyse",
@@ -380,6 +388,7 @@ MESSAGES: dict[str, str] = {
     "gui.tab.reports": "Rapports",
     # Boutons
     "gui.btn.add": "Ajouter",
+    "gui.project.add_document": "Ajouter un document",
     "gui.btn.new": "Nouveau",
     "gui.btn.edit": "Modifier…",
     "gui.btn.remove": "Supprimer",

@@ -15,8 +15,11 @@ from reqtrack.core.model import (DEFAULT_FLAGS, AttributeRule, CheckSpec, Refere
 from reqtrack.core.project_io import validate_project                        # noqa: E402
 from reqtrack.gui.doctype_editor import flow_mapping, inline_mapping  # noqa: E402
 from reqtrack.gui.project_tab import portable_path, unique_name              # noqa: E402
-from reqtrack.gui.widgets import (GREY, KO_COLOR, OK_COLOR, FormDialog, ParamDialog,  # noqa: E402
-                                  ParamForm, RegexField, regex_error, split_list)
+from reqtrack.extractors import supported_extensions                         # noqa: E402
+from reqtrack.gui.app import JUNIT_TYPES, MARKDOWN_TYPES                     # noqa: E402
+from reqtrack.gui.report_wizard import LOGO_TYPES, OUTPUT_TYPES              # noqa: E402
+from reqtrack.gui.widgets import (GREY, KO_COLOR, OK_COLOR, Dialogs, FormDialog, ParamDialog,  # noqa: E402
+                                  ParamForm, RegexField, document_filetypes, regex_error, split_list)
 from reqtrack.i18n import tr                                                 # noqa: E402
 
 
@@ -428,3 +431,117 @@ def test_TU_REQTRACK_0360_a_project_modifier_documents(mini_app):
     assert dialog.ok() is False and "lui-même" in dialog.error_label.cget("text")
     dialog.set("modifies", "DOWN")
     assert dialog.ok() is True and dialog.result["modifies"] == "DOWN"
+
+
+# --------------------------------------------------------------------------- sélecteurs de fichier
+@pytest.fixture
+def tcl_file_dialogs(tk_root):
+    """Sélecteurs système remplacés, au niveau des commandes Tcl ``tk_getOpenFile`` et ``tk_getSaveFile``,
+    par des enregistreurs : la façade ``Dialogs`` et tkinter s'exécutent réellement, sous Linux, Windows
+    et macOS. Les commandes d'origine sont restaurées à la fin."""
+    calls: list[tuple[str, dict]] = []
+    answers: list[str] = []
+    for name in ("tk_getOpenFile", "tk_getSaveFile"):
+        tk_root.tk.call("rename", name, f"_reqtrack_{name}")
+
+        def fake(*args, _name=name):
+            calls.append((_name, dict(zip(args[::2], args[1::2]))))
+            return answers.pop(0) if answers else ""
+        tk_root.createcommand(name, fake)
+    yield tk_root, calls, answers
+    for name in ("tk_getOpenFile", "tk_getSaveFile"):
+        tk_root.deletecommand(name)
+        tk_root.tk.call("rename", f"_reqtrack_{name}", name)
+
+
+def test_TU_REQTRACK_0360_a_system_file_dialogs(tcl_file_dialogs, tmp_path):
+    root, calls, answers = tcl_file_dialogs
+    dialogs = Dialogs()
+    # sans filtre ni dossier (cas des documents avant correction : TypeError dans tkinter) : options omises
+    answers.append(str(tmp_path / "a.md"))
+    assert dialogs.ask_open_file(root) == str(tmp_path / "a.md")
+    name, opts = calls[-1]
+    assert name == "tk_getOpenFile" and not {"-filetypes", "-initialdir"} & set(opts)
+    # filtre, dossier et titre transmis ; abandon → chaîne vide
+    assert dialogs.ask_open_file(root, "Choisir", document_filetypes(), str(tmp_path)) == ""
+    name, opts = calls[-1]
+    assert opts["-title"] == "Choisir" and opts["-initialdir"] == str(tmp_path) and "*.docx" in opts["-filetypes"]
+    answers.append(str(tmp_path / "r.html"))
+    assert dialogs.ask_save_file(root) == str(tmp_path / "r.html")
+    name, opts = calls[-1]
+    assert name == "tk_getSaveFile" and not {"-filetypes", "-initialdir", "-initialfile", "-defaultextension"} & set(opts)
+    dialogs.ask_save_file(root, "Enregistrer", (("YAML", "*.yaml"),), str(tmp_path), "p.yaml", ".yaml")
+    name, opts = calls[-1]
+    assert (opts["-initialfile"], opts["-defaultextension"], opts["-initialdir"]) == ("p.yaml", ".yaml", str(tmp_path))
+    assert "*.yaml" in opts["-filetypes"]
+
+
+def test_TU_REQTRACK_0360_a_document_filetypes():
+    types = document_filetypes()
+    patterns = {f"*{ext}" for ext in supported_extensions()}
+    assert types[0][0] == tr("gui.files.documents") and set(types[0][1].split()) == patterns
+    assert {p for _label, pats in types[1:-1] for p in pats.split()} == patterns       # un filtre par extracteur
+    assert (tr("gui.files.docx"), "*.docx") in types and (tr("gui.files.pdf"), "*.pdf") in types
+    assert types[-1] == (tr("gui.files.all"), "*")
+
+
+def _browse_button(form, key):
+    row = list(form.vars).index(key)
+    return next(w for w in form.body.grid_slaves(row=row, column=2) if isinstance(w, ttk.Button))
+
+
+def test_TU_REQTRACK_0360_a_file_choosers(mini_app, tk_root):
+    app, tab = mini_app, mini_app.tab("project")
+    base, calls, docs = app.project.base_dir, mini_app.dialogs.calls, document_filetypes()
+    # « Ajouter » : documents pris en charge, depuis le dossier du projet
+    app.dialogs.open_files = [""]
+    tab.on_add_document()
+    assert calls[-1] == {"kind": "open", "title": tr("gui.project.add_document"), "filetypes": docs,
+                         "initialdir": str(base)}
+    # « … » du dialogue de document : libellé du champ, dossier du fichier courant, filtre des documents
+    (base / "annexes").mkdir()
+    chosen = base / "annexes" / "plan.md"
+    chosen.write_text("# Plan\n", encoding="utf-8")
+    dialog = tab.document_dialog(app.project.document("UP"), modal=False)
+    app.dialogs.open_files = [str(chosen)]
+    _browse_button(dialog, "path").invoke()
+    assert calls[-1] == {"kind": "open", "title": tr("report.col.path"), "filetypes": docs, "initialdir": str(base)}
+    assert dialog.values()["path"] == str(chosen)
+    app.dialogs.open_files = [""]
+    _browse_button(dialog, "path").invoke()                            # abandon : valeur conservée
+    assert calls[-1]["initialdir"] == str(base / "annexes") and dialog.values()["path"] == str(chosen)
+    assert dialog.ok() is True
+    assert tab.update_document("UP", path=dialog.result["path"]).path == "annexes/plan.md"   # relatif au projet
+    assert dialog.start_dir("absent/x.md") == str(base) and FormDialog(tk_root, "x", [], modal=False).start_dir("") == ""
+    # dialogue JUnit → Markdown : fichier XML à lire, Markdown à produire
+    junit = app.junit_dialog(modal=False)
+    app.dialogs.open_files, app.dialogs.save_files = [""], [str(base / "rtu.md")]
+    _browse_button(junit, "xml").invoke()
+    assert calls[-1] == {"kind": "open", "title": tr("gui.junit.xml"), "filetypes": list(JUNIT_TYPES),
+                         "initialdir": str(base)}
+    _browse_button(junit, "output").invoke()
+    assert calls[-1]["kind"] == "save" and calls[-1]["filetypes"] == list(MARKDOWN_TYPES)
+    assert junit.values()["output"] == str(base / "rtu.md")
+    junit.cancel()
+    # essai d'un type, testeur regex : documents pris en charge, depuis le dossier du projet
+    editor = tab.type_editor("REQ", modal=False)
+    app.dialogs.open_files = [""]
+    assert editor.try_document() is False
+    assert calls[-1] == {"kind": "open", "title": tr("gui.type.try"), "filetypes": docs, "initialdir": str(base)}
+    editor.destroy()
+    app.dialogs.open_files = [""]
+    app.tab("regex").on_load()
+    assert calls[-1] == {"kind": "open", "title": tr("gui.regex.load"), "filetypes": docs, "initialdir": str(base)}
+    # paramètre de type chemin : titre = libellé du paramètre
+    form = ParamForm(tk_root, [ParamSpec("snapshot", "path", False, label="Instantané")], dialogs=app.dialogs)
+    app.dialogs.open_files = [str(base / "s.yaml")]
+    next(w for w in form.grid_slaves(column=2) if isinstance(w, ttk.Button)).invoke()
+    assert calls[-1]["title"] == "Instantané" and form.values()["snapshot"] == str(base / "s.yaml")
+    # assistant de rapport : logo (image) et sortie (rapport), depuis le dossier du projet
+    wizard = app.tab("reports").wizard(modal=False)
+    app.dialogs.open_files, app.dialogs.save_files = [str(base / "logo.png")], [""]
+    assert wizard.browse("logo", "Logo") == str(base / "logo.png")
+    assert calls[-1] == {"kind": "open", "title": "Logo", "filetypes": list(LOGO_TYPES), "initialdir": str(base)}
+    assert wizard.browse("output", "Sortie") == ""
+    assert calls[-1]["kind"] == "save" and calls[-1]["filetypes"] == list(OUTPUT_TYPES)
+    wizard.destroy()

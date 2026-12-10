@@ -18,7 +18,8 @@ from ..core.model import AttributeRule, DerivedRule, ReferenceRule
 from ..extractors import extract
 from ..i18n import tr
 from .base import Tab
-from .widgets import KO_COLOR, PAD, Debouncer, FormDialog, RegexField, ScrolledTree, link_scroll
+from .widgets import (KO_COLOR, PAD, Debouncer, FormDialog, RegexField, ScrolledTree, document_filetypes,
+                      link_scroll)
 
 DELAY = 300
 LIMIT = 2000
@@ -219,7 +220,8 @@ class RegexTab(Tab):
 
     def on_load(self) -> None:
         """Charge un document ; si un type est choisi, avec son extracteur et ses options d'extraction."""
-        path = self.app.dialogs.ask_open_file(self, tr("gui.regex.load"), (), str(self.project.base_dir))
+        path = self.app.dialogs.ask_open_file(self, tr("gui.regex.load"), document_filetypes(),
+                                             str(self.project.base_dir))
         if path:
             dt = self.project.doc_types.get(self.as_type.get())
             self.load_document(path, dt.extractor if dt else None, dt.extractor_options if dt else None)

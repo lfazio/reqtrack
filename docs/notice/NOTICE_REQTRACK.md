@@ -133,7 +133,11 @@ analyse. Les boutons ont les effets suivants :
 ![Dialogue d'un document](captures/02_dialogue_document.png)
 
 L'alias est le nom court du document dans le projet (par exemple `SPEC`). Le chemin est
-enregistré relativement au fichier projet. La liste « Document modifié » ne sert qu'aux rapports
+enregistré relativement au fichier projet. Le sélecteur de fichier, ouvert par « Ajouter » ou
+par le bouton « … » du chemin, montre d'abord les documents pris en charge (Word, PDF, texte
+et Markdown, JUnit XML, et les formats ajoutés par des modules d'extension). Le filtre « Tous
+les fichiers » permet de choisir un autre fichier. Il s'ouvre sur le dossier du projet, ou sur
+celui du fichier déjà choisi. La liste « Document modifié » ne sert qu'aux rapports
 de test déclarés comme modificateurs (section 10.2).
 
 ### 4.2 Liens
@@ -555,4 +559,5 @@ reqtrack analyse projet.rqtk.yaml --fail-on error
 | « Le module … est requis » ou « Aucun moteur PDF disponible » | Une bibliothèque optionnelle manque. Installez-la avec la commande `pip` indiquée ; seul le format concerné est indisponible. |
 | Résultats qui ne reflètent pas une modification | Le cache est invalidé par la date et la taille de chaque document, et par ses règles de capture. En cas de doute, cochez « Sans cache ». |
 | Référence inconnue ou résultat obsolète | Un identifiant cité n'existe pas, ou cite un indice de révision antérieur (`_a` alors que l'élément est à `_b`). Corrigez le document source ou mettez à jour le résultat. |
+| « Erreur inattendue de l'interface » | Une action de l'interface a échoué. Le message résume l'erreur ; sa trace complète est dans le journal. Joignez ce journal à votre signalement. |
 | Diagnostic détaillé | Menu Aide, « Ouvrir le journal » (`reqtrack.log` dans le répertoire de configuration) ; option `--verbose` en ligne de commande. |

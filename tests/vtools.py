@@ -117,6 +117,66 @@ def spy_open(monkeypatch, spy) -> None:
     monkeypatch.setattr(io, "open", spy)
 
 
+
+# --------------------------------------------------------------------------- sélecteur de fichier Tk réel
+TK_FILE_DIALOG_DATA = "::tk::dialog::file::__tk_filedialog"
+
+
+def answer_file_dialog(widget, path, timeout: float = 10.0) -> list[dict]:
+    """Répond au sélecteur de fichier Tk réel (X11, implémenté en Tcl) dès qu'il s'affiche : saisit
+    ``path`` et valide, comme l'utilisateur. Retourne une liste complétée, à l'ouverture, du titre,
+    du dossier initial et du filtre affichés par le sélecteur."""
+    seen: list[dict] = []
+    deadline = time.monotonic() + timeout
+
+    def poll():
+        names = [n for n in widget.tk.splitlist(widget.tk.eval("info commands *.__tk_filedialog"))
+                 if int(widget.tk.call("winfo", "exists", n)) and int(widget.tk.call("winfo", "ismapped", n))]
+        if not names:
+            if time.monotonic() < deadline:
+                widget.after(50, poll)
+            return
+        fd = names[0]
+        seen.append({"title": str(widget.tk.call("wm", "title", fd)),
+                     "dir": str(widget.tk.eval(f"set {TK_FILE_DIALOG_DATA}(selectPath)")),
+                     "filter": str(widget.tk.eval(f"set {TK_FILE_DIALOG_DATA}(filterType)"))})
+        widget.tk.call(f"{fd}.contents.f2.ent", "delete", 0, "end")
+        widget.tk.call(f"{fd}.contents.f2.ent", "insert", 0, str(path))
+        widget.tk.call(f"{fd}.contents.f2.ok", "invoke")
+
+    widget.after(50, poll)
+    return seen
+
+
+def confirm_form(parent, values: dict | None = None, browse: str | None = None, timeout: float = 10.0) -> list:
+    """Remplit puis valide le prochain ``FormDialog`` modal ouvert sous ``parent`` ; ``browse`` : clé d'un
+    champ fichier dont le bouton « … » est d'abord actionné. Retourne une liste complétée des valeurs
+    du formulaire au moment de sa validation."""
+    from tkinter import ttk
+
+    from reqtrack.gui.widgets import FormDialog
+    done: list = []
+    deadline = time.monotonic() + timeout
+
+    def poll():
+        forms = [w for w in parent.winfo_children() if isinstance(w, FormDialog) and w.winfo_ismapped()]
+        if not forms:
+            if time.monotonic() < deadline:
+                parent.after(50, poll)
+            return
+        form = forms[0]
+        for key, value in (values or {}).items():
+            form.set(key, value)
+        if browse is not None:                # formulaire sans champ regex : rang du champ = rang de la clé
+            row = list(form.vars).index(browse)
+            button = next(w for w in form.body.grid_slaves(row=row, column=2) if isinstance(w, ttk.Button))
+            button.invoke()
+        done.append(form.values())
+        form.ok()
+
+    parent.after(50, poll)
+    return done
+
 def pump_until(app, condition, timeout: float = 120.0) -> float:
     """Traite les événements de l'IHM jusqu'à ``condition()`` ; retourne la pire durée d'un ``update``."""
     worst, t_end = 0.0, time.monotonic() + timeout

@@ -292,6 +292,7 @@ class FakeDialogs:
         self.errors: list[str] = []
         self.infos: list[str] = []
         self.asked: list[str] = []
+        self.calls: list[dict] = []          # sélecteurs de fichier : titre, filtre et dossier demandés
 
     @staticmethod
     def _next(queue: list, default):
@@ -299,10 +300,14 @@ class FakeDialogs:
 
     def ask_open_file(self, parent, title="", filetypes=(), initialdir=""):
         self.asked.append(f"open:{title}")
+        self.calls.append({"kind": "open", "title": title, "filetypes": list(filetypes),
+                           "initialdir": str(initialdir or "")})
         return self._next(self.open_files, "")
 
     def ask_save_file(self, parent, title="", filetypes=(), initialdir="", initialfile="", defaultextension=""):
         self.asked.append(f"save:{title}")
+        self.calls.append({"kind": "save", "title": title, "filetypes": list(filetypes),
+                           "initialdir": str(initialdir or "")})
         return self._next(self.save_files, "")
 
     def ask_yes_no_cancel(self, parent, title, message):

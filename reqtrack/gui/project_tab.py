@@ -16,7 +16,7 @@ from ..core.model import LINK_KINDS, DocType, DocumentRef, Link
 from ..i18n import tr
 from .base import Tab
 from .doctype_editor import DocTypeEditor
-from .widgets import PAD, FormDialog, ScrolledTree
+from .widgets import PAD, FormDialog, ScrolledTree, document_filetypes
 
 
 def portable_path(path: str | Path, base: Path) -> str:
@@ -345,7 +345,7 @@ class ProjectTab(Tab):
     def document_dialog(self, doc: DocumentRef | None = None, path: str = "", modal: bool = True) -> FormDialog:
         fields = (("alias", tr("gui.col.alias"), "entry"),
                   ("type", tr("report.col.type"), "readonly", list(self.project.doc_types)),
-                  ("path", tr("report.col.path"), "file"),
+                  ("path", tr("report.col.path"), "file", document_filetypes()),
                   ("description", tr("gui.project.description"), "entry"),
                   ("modifies", tr("gui.project.modifies"), "readonly",
                    [""] + [d.alias for d in self.project.documents if doc is None or d.alias != doc.alias]))
@@ -359,14 +359,16 @@ class ProjectTab(Tab):
         current = doc.alias if doc else None
         dialog = FormDialog(self, tr("gui.project.document"), fields, values, self.app.dialogs,
                             lambda v: self._check_document(v["alias"], v["type"], v["path"], current,
-                                                           v.get("modifies") or ""), modal)
+                                                           v.get("modifies") or ""), modal,
+                            base_dir=self.project.base_dir)
         return dialog
 
     def on_add_document(self) -> None:
         if not self.project.doc_types:
             self.app.error(tr("gui.project.no_type"))
             return
-        path = self.app.dialogs.ask_open_file(self, tr("gui.btn.add"), (), str(self.project.base_dir))
+        path = self.app.dialogs.ask_open_file(self, tr("gui.project.add_document"), document_filetypes(),
+                                             str(self.project.base_dir))
         if not path:
             return
         values = self.document_dialog(path=path).show()

@@ -434,9 +434,9 @@ Python 3.12, pytest, pytest-cov, reportlab (génération de PDF), Xvfb pour les 
 
 [Prérequis] Fixtures de `tests/conftest.py`.
 
-[Procédure] Sous Xvfb, instancier `App`, vérifier menus et barre d'état ; exécuter `AnalysisWorker` avec un analyseur factice émettant progression, fin, erreur ; annuler.
+[Procédure] Sous Xvfb, instancier `App`, vérifier menus et barre d'état ; exécuter `AnalysisWorker` avec un analyseur factice émettant progression, fin, erreur ; annuler ; invoquer un bouton dont le rappel lève une exception, puis recommencer avec un affichage d'erreur lui-même défaillant.
 
-[Résultat attendu] Messages reçus dans l'ordre par `_poll` ; barre de progression et état mis à jour ; annulation transmise.
+[Résultat attendu] Messages reçus dans l'ordre par `_poll` ; barre de progression et état mis à jour ; annulation transmise ; l'exception du rappel est journalisée avec sa trace et affichée par le message « Erreur inattendue de l'interface », et un affichage défaillant est seulement journalisé.
 
 [Test] TU_REQTRACK_0360_a : Éditeurs
 
@@ -446,9 +446,9 @@ Python 3.12, pytest, pytest-cov, reportlab (génération de PDF), Xvfb pour les 
 
 [Prérequis] Fixtures de `tests/conftest.py`.
 
-[Procédure] Sous Xvfb, ajouter et supprimer documents, liens, types et vérifications par les méthodes des onglets ; saisir des expressions valides et invalides dans `RegexField` ; valider l'éditeur.
+[Procédure] Sous Xvfb, ajouter et supprimer documents, liens, types et vérifications par les méthodes des onglets ; saisir des expressions valides et invalides dans `RegexField` ; valider l'éditeur. Appeler la façade réelle `Dialogs` avec les commandes Tcl `tk_getOpenFile` et `tk_getSaveFile` remplacées par des enregistreurs, sans puis avec filtre et dossier ; actionner chaque sélecteur de fichier (« Ajouter » et « … » des documents, JUnit → Markdown, essai d'un type, chargement du testeur regex, paramètre chemin, logo et sortie de l'assistant).
 
-[Résultat attendu] Modèle de projet mis à jour ; voyant et message conformes ; validation refusée si expression invalide.
+[Résultat attendu] Modèle de projet mis à jour ; voyant et message conformes ; validation refusée si expression invalide ; aucune option vide transmise au sélecteur, un abandon rend une chaîne vide ; chaque sélecteur reçoit son titre, son dossier initial (dossier du projet ou du fichier courant) et son filtre, celui des documents couvrant toutes les extensions des extracteurs enregistrés et « Tous les fichiers » ; le chemin choisi est enregistré relatif au projet.
 
 [Test] TU_REQTRACK_0370_a : Vues d'analyse
 

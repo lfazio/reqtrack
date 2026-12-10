@@ -11,12 +11,13 @@ from __future__ import annotations
 
 import re
 import tkinter as tk
+from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import Callable, Iterable
 
 from ..core.checks import ParamSpec
 from ..core.model import DEFAULT_FLAGS, FLAG_NAMES, RegexSpec
-from ..i18n import tr
+from ..i18n import MESSAGES, tr
 from ..reports.builders import natural_key
 
 PAD = 4
@@ -27,18 +28,42 @@ GREY = "#757575"
 
 
 # --------------------------------------------------------------------------- dialogues système
+def _file_options(parent, title: str, filetypes=(), **options) -> dict:
+    """Options d'un sélecteur de fichier, sans les valeurs vides : tkinter refuse ``filetypes=None``
+    (``TypeError`` dans ``_fixoptions``), et un dossier ou un nom vide n'a pas de sens."""
+    out = {"parent": parent, "title": title or ""}
+    if filetypes:
+        out["filetypes"] = [tuple(ft) for ft in filetypes]
+    out.update({k: str(v) for k, v in options.items() if v})
+    return out
+
+
+def document_filetypes() -> list[tuple[str, str]]:
+    """Filtre des documents à parcourir, d'après les extracteurs enregistrés (extensions comprises) :
+    tous les formats pris en charge, un filtre par extracteur, puis tous les fichiers."""
+    from ..extractors import supported_extensions
+    by_extractor: dict[str, list[str]] = {}
+    for ext, name in supported_extensions().items():
+        by_extractor.setdefault(name, []).append(f"*{ext}")
+    every = " ".join(p for patterns in by_extractor.values() for p in patterns)
+    out = [(tr("gui.files.documents"), every)]
+    for name, patterns in by_extractor.items():
+        out.append((MESSAGES.get(f"gui.files.{name}", name), " ".join(patterns)))
+    out.append((tr("gui.files.all"), "*"))
+    return out
+
+
 class Dialogs:
     """Façade des boîtes de dialogue ; les essais la remplacent par une version scriptée."""
 
     def ask_open_file(self, parent, title: str = "", filetypes=(), initialdir: str = "") -> str:
-        return filedialog.askopenfilename(parent=parent, title=title, filetypes=list(filetypes) or None,
-                                          initialdir=initialdir or None) or ""
+        return filedialog.askopenfilename(**_file_options(parent, title, filetypes, initialdir=initialdir)) or ""
 
     def ask_save_file(self, parent, title: str = "", filetypes=(), initialdir: str = "", initialfile: str = "",
                       defaultextension: str = "") -> str:
-        return filedialog.asksaveasfilename(parent=parent, title=title, filetypes=list(filetypes) or None,
-                                            initialdir=initialdir or None, initialfile=initialfile or None,
-                                            defaultextension=defaultextension or None) or ""
+        return filedialog.asksaveasfilename(**_file_options(
+            parent, title, filetypes, initialdir=initialdir, initialfile=initialfile,
+            defaultextension=defaultextension)) or ""
 
     def ask_yes_no_cancel(self, parent, title: str, message: str) -> bool | None:
         return messagebox.askyesnocancel(title, message, parent=parent)
@@ -321,7 +346,8 @@ class ParamForm(ttk.Frame):
                 self.vars[param.name] = var
                 if param.kind == "path":
                     ttk.Button(self, text="…", width=3,
-                               command=lambda v=var: v.set(self.dialogs.ask_open_file(self) or v.get())
+                               command=lambda v=var, t=param.label or param.name:
+                               v.set(self.dialogs.ask_open_file(self, t) or v.get())
                                ).grid(row=row, column=2)
 
     def set_value(self, name: str, value) -> None:
@@ -435,14 +461,16 @@ class ModalDialog(tk.Toplevel):
 
 class FormDialog(ModalDialog):
     """Formulaire simple : ``fields`` = [(clé, libellé, nature, choix)], nature parmi
-    entry | combo | readonly | check | file | savefile | regex."""
+    entry | combo | readonly | check | file | savefile | regex. Pour file et savefile, le 4ᵉ élément
+    est le filtre du sélecteur ; ``base_dir`` résout un chemin relatif et sert de dossier initial."""
 
     def __init__(self, master, title: str, fields: Iterable[tuple], values: dict | None = None,
                  dialogs: Dialogs | None = None, validator: Callable[[dict], None] | None = None,
-                 modal: bool = True) -> None:
+                 modal: bool = True, base_dir=None) -> None:
         super().__init__(master, title, modal)
         self.dialogs = dialogs or Dialogs()
         self.validator = validator
+        self.base_dir = base_dir
         self.vars: dict[str, tk.Variable] = {}
         self.regex: dict[str, RegexField] = {}
         values = dict(values or {})
@@ -469,10 +497,34 @@ class FormDialog(ModalDialog):
                 else:
                     ttk.Entry(self.body, textvariable=var, width=50).grid(row=row, column=1, sticky="ew")
                 if kind in ("file", "savefile"):
-                    ask = self.dialogs.ask_open_file if kind == "file" else self.dialogs.ask_save_file
                     ttk.Button(self.body, text="…", width=3,
-                               command=lambda v=var, a=ask: v.set(a(self) or v.get())).grid(row=row, column=2)
+                               command=lambda k=key, n=kind, t=label, f=choices: self.browse(k, n, t, f)
+                               ).grid(row=row, column=2)
             self.vars[key] = var
+
+    def start_dir(self, value: str) -> str:
+        """Dossier initial du sélecteur : celui du fichier saisi (résolu par rapport à ``base_dir``)
+        s'il existe, sinon ``base_dir``."""
+        base = Path(self.base_dir) if self.base_dir else None
+        if value.strip():
+            current = Path(value).expanduser()
+            if not current.is_absolute() and base is not None:
+                current = base / current
+            if current.parent.is_dir():
+                return str(current.parent)
+        return str(base) if base is not None else ""
+
+    def browse(self, key: str, kind: str = "file", title: str = "", filetypes=()) -> str:
+        """Bouton « … » : choisit un fichier ; un abandon conserve la valeur saisie."""
+        var = self.vars[key]
+        initial = self.start_dir(var.get())
+        if kind == "file":
+            path = self.dialogs.ask_open_file(self, title, filetypes, initial)
+        else:
+            path = self.dialogs.ask_save_file(self, title, filetypes, initial)
+        if path:
+            var.set(path)
+        return var.get()
 
     def set(self, key: str, value) -> None:
         if key in self.regex:

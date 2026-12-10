@@ -16,7 +16,7 @@ from ..core.model import (LINK_KINDS, ROLES, AttributeRule, DerivedRule, DocType
 from ..extractors import extract
 from ..extractors.base import extractor_names
 from ..i18n import tr
-from .widgets import PAD, Dialogs, ModalDialog, RegexField, ScrolledTree, regex_error
+from .widgets import PAD, Dialogs, ModalDialog, RegexField, ScrolledTree, document_filetypes, regex_error
 from .worker import TaskWorker
 
 
@@ -391,7 +391,7 @@ class DocTypeEditor(ModalDialog):
     def try_document(self, path=None) -> bool:
         if path is None:
             base = str(self.project.base_dir) if self.project is not None else ""
-            path = self.dialogs.ask_open_file(self, tr("gui.type.try"), (), base)
+            path = self.dialogs.ask_open_file(self, tr("gui.type.try"), document_filetypes(), base)
             if not path:
                 return False
         try:

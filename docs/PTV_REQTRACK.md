@@ -502,11 +502,11 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 
 [Procédure]
 
-1. Ajouter deux documents, un type par document, un lien et une vérification par l'IHM.
+1. Ajouter deux documents par le bouton « Ajouter » et son sélecteur de fichier, puis changer le fichier d'un document par « … » ; ajouter un type par document, un lien et une vérification par l'IHM.
 2. Saisir une expression invalide dans l'éditeur de type puis la corriger ; essayer le type sur un document.
 3. Enregistrer et relire le YAML.
 
-[Résultat attendu] Toutes les opérations sont réalisables sans éditer le YAML ; l'expression invalide est signalée immédiatement et bloque la validation ; l'essai affiche les éléments capturés.
+[Résultat attendu] Toutes les opérations sont réalisables sans éditer le YAML ; le sélecteur de fichier s'ouvre sur le dossier du projet (ou celui du fichier courant pour « … »), filtré sur les documents pris en charge, et le chemin choisi est enregistré relatif au projet ; l'expression invalide est signalée immédiatement et bloque la validation ; l'essai affiche les éléments capturés.
 
 [Test] TV_REQTRACK_0290_a : Vues d'analyse
 

@@ -6,7 +6,7 @@
 | Date | 2026-12-10 |
 | Plan exécuté | PTV_REQTRACK |
 | Niveau vérifié | SRS_REQTRACK |
-| Version du logiciel | 0.2.0 |
+| Version du logiciel | 0.2.1 |
 | Statut | Campagne exécutée |
 
 ## 1. Objet
@@ -17,7 +17,7 @@ Ce rapport consigne les résultats de l'exécution du plan PTV_REQTRACK. Il est 
 
 Rapport généré par REQTRACK à partir de « junit_validation.xml » le 2026-12-10.
 
-Version testée : 0.2.0. Campagne du 2026-12-10 : 52 essais pytest du répertoire `tests/validation` (52 réussis, 0 en échec, 0 non exécutés), Python 3.12.3 sous Linux. Un cas est PASS si tous ses essais réussissent, FAIL sinon (échec ou essai non exécuté), avec la justification.
+Version testée : 0.2.1. Campagne du 2026-12-10 : 52 essais pytest du répertoire `tests/validation` (52 réussis, 0 en échec, 0 non exécutés), Python 3.12.3 sous Linux. Un cas est PASS si tous ses essais réussissent, FAIL sinon (échec ou essai non exécuté), avec la justification.
 
 | Cas | PASS | FAIL |
 |---|---|---|

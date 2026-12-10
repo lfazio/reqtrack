@@ -424,3 +424,29 @@ def test_TU_REQTRACK_0350_a_no_untranslated_label(mini_app):
     walk(app)
     assert len(texts) > 200
     assert [t for t in texts if unknown.search(t)] == []
+
+
+def test_TU_REQTRACK_0350_a_callback_errors_shown_and_logged(make_app, caplog):
+    """Une exception dans un rappel de l'interface n'est plus silencieuse : trace au journal, message affiché."""
+    import logging
+    import tkinter as tk
+    from tkinter import ttk
+    app = make_app()
+
+    def boom():
+        raise RuntimeError("panne simulée")
+    button = ttk.Button(app, command=boom)
+    with caplog.at_level(logging.ERROR, logger="reqtrack"):
+        button.invoke()                    # Tk transmet l'exception du rappel à report_callback_exception
+    assert app.dialogs.errors[-1] == tr("gui.error.internal", error="RuntimeError : panne simulée")
+    record = next(r for r in caplog.records if r.levelno == logging.ERROR)
+    assert record.exc_info[0] is RuntimeError and "panne simulée" in caplog.text
+    # le message ne peut pas être affiché : la trace reste au journal, sans nouvelle exception
+    def broken(*_args):
+        raise tk.TclError("affichage impossible")
+    app.dialogs.show_error = broken
+    caplog.clear()
+    with caplog.at_level(logging.ERROR, logger="reqtrack"):
+        button.invoke()
+    assert [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR] == [
+        "erreur inattendue de l'interface", "message d'erreur non affiché"]

@@ -24,6 +24,8 @@ from ..reports.model import COVERAGE_FILTERS, Filters, ReportSpec, SectionSpec
 from .widgets import KO_COLOR, PAD, Dialogs, ParamForm, RegexField, link_scroll, set_text, split_list
 
 STEPS = 4
+LOGO_TYPES = (("Images", "*.png *.jpg *.jpeg *.gif"), ("*", "*"))
+OUTPUT_TYPES = (("HTML, DOCX, XLSX", "*.html *.docx *.xlsx"), ("*", "*"))
 
 
 def parse_attributes(text: str) -> dict[str, str]:
@@ -81,6 +83,18 @@ class ReportWizard(tk.Toplevel):
         self.go_to(0)
 
     # ================================================================== étape 1
+    def browse(self, key: str, title: str = "") -> str:
+        """« … » du logo (image à ouvrir) ou de la sortie (rapport à produire), depuis le dossier du projet."""
+        var = self.header[key]
+        base = str(self.project.base_dir) if self.project is not None else ""
+        if key == "logo":
+            path = self.dialogs.ask_open_file(self, title, LOGO_TYPES, base)
+        else:
+            path = self.dialogs.ask_save_file(self, title, OUTPUT_TYPES, base)
+        if path:
+            var.set(path)
+        return var.get()
+
     def _step_header(self, spec: ReportSpec) -> ttk.Frame:
         frame = ttk.Frame(self.container)
         frame.columnconfigure(1, weight=1)
@@ -95,10 +109,8 @@ class ReportWizard(tk.Toplevel):
                 continue
             ttk.Entry(frame, textvariable=self.header[key], width=60).grid(row=row, column=1, sticky="ew")
             if key in ("logo", "output"):
-                ask = self.dialogs.ask_open_file if key == "logo" else self.dialogs.ask_save_file
                 ttk.Button(frame, text="…", width=3,
-                           command=lambda v=self.header[key], a=ask: v.set(a(self) or v.get())
-                           ).grid(row=row, column=2, padx=PAD)
+                           command=lambda k=key, t=text: self.browse(k, t)).grid(row=row, column=2, padx=PAD)
         ttk.Label(frame, text=tr("gui.wizard.output_help"), foreground="#555").grid(row=6, column=1, sticky="w")
         return frame
 

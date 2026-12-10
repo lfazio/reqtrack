@@ -39,6 +39,8 @@ TAB_CLASSES = (ProjectTab, DashboardTab, ChecksTab, ElementsTab, CoverageTab, Ma
                IssuesTab, ImpactTab, RegexTab, ReportsTab)
 PROJECT_TYPES = (("REQTRACK", "*.rqtk.yaml *.yaml *.yml"), ("*", "*"))
 YAML_TYPES = (("YAML", "*.yaml *.yml"), ("*", "*"))
+JUNIT_TYPES = (("JUnit XML", "*.xml"), ("*", "*"))
+MARKDOWN_TYPES = (("Markdown", "*.md"), ("*", "*"))
 DEFAULT_SIZE = (1280, 800)
 MIN_SIZE = (900, 600)
 
@@ -506,7 +508,8 @@ class App(tk.Tk):
 
     def junit_dialog(self, modal: bool = True) -> FormDialog:
         """Conversion JUnit → Markdown ; les documents du projet restent protégés."""
-        fields = (("xml", tr("gui.junit.xml"), "file"), ("output", tr("gui.junit.output"), "savefile"),
+        fields = (("xml", tr("gui.junit.xml"), "file", JUNIT_TYPES),
+                  ("output", tr("gui.junit.output"), "savefile", MARKDOWN_TYPES),
                   ("id_pattern", tr("gui.junit.id_pattern"), "regex"), ("title", tr("gui.junit.title"), "entry"),
                   ("version", tr("gui.junit.version"), "entry"), ("date", tr("gui.junit.date"), "entry"),
                   ("force", tr("gui.junit.force"), "check"))
@@ -516,7 +519,7 @@ class App(tk.Tk):
                 raise ValueError(tr("gui.junit.missing"))
 
         dialog = FormDialog(self, tr("gui.cmd.junit"), fields, {"id_pattern": r"T[UIVA]_\w+_\d{4}_[a-z]"},
-                            self.dialogs, check, modal=modal)
+                            self.dialogs, check, modal=modal, base_dir=self.project.base_dir)
         dialog.bind("<Destroy>", lambda e: self._junit_run(dialog) if e.widget is dialog else None, add="+")
         if modal:
             dialog.show()
@@ -551,6 +554,16 @@ class App(tk.Tk):
         logger.warning("IHM : %s", message)
         self.set_status(message.splitlines()[0] if message else "")
         self.dialogs.show_error(self, tr("gui.error"), message)
+
+    def report_callback_exception(self, exc, val, tb) -> None:
+        """Exception levée par un rappel de l'interface (bouton, menu, minuterie) : sa trace complète
+        va au journal et un message l'annonce. Sans cela, elle n'est écrite que sur la console,
+        absente de l'exécutable fenêtré, et l'action semble sans effet."""
+        logger.error("erreur inattendue de l'interface", exc_info=(exc, val, tb))
+        try:
+            self.error(tr("gui.error.internal", error=f"{exc.__name__} : {val}"))
+        except Exception:                 # l'affichage lui-même a échoué : la trace est déjà au journal
+            logger.exception("message d'erreur non affiché")
 
 
 def main(argv: list[str] | None = None) -> int:
