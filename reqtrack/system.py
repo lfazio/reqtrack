@@ -4,6 +4,7 @@ C'est le seul module autorisé à tester la plate-forme.
 """
 from __future__ import annotations
 
+import logging
 import os
 import subprocess
 import sys
@@ -45,23 +46,39 @@ def lower_thread_priority() -> bool:
     - macOS : classe de qualité de service « utility » ;
     - Windows : priorité « en dessous de la normale » ;
     - Linux : politesse augmentée du fil seul, par son identifiant natif.
-    Ailleurs, et en cas d'échec, rien n'est changé. Renvoie vrai si la priorité a été abaissée."""
+    Ailleurs, et en cas d'échec (motif journalisé), rien n'est changé. Renvoie vrai si la
+    priorité a été abaissée."""
+    try:
+        _lower_priority()
+    except (OSError, AttributeError, ValueError) as exc:
+        logging.getLogger("reqtrack").debug("priorité du fil inchangée : %s", exc)
+        return False
+    return True
+
+
+def _lower_priority() -> None:
+    """Abaisse la priorité du fil appelant ; lève ``OSError`` avec le motif en cas d'échec."""
     import ctypes
     import threading
-    try:
-        if sys.platform == "darwin":
-            libsystem = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
-            func = libsystem.pthread_set_qos_class_self_np
-            func.argtypes, func.restype = (ctypes.c_uint, ctypes.c_int), ctypes.c_int
-            return func(QOS_CLASS_UTILITY, 0) == 0
-        if sys.platform.startswith("win"):
-            kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
-            return bool(kernel32.SetThreadPriority(kernel32.GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL))
-        if sys.platform.startswith("linux"):
-            tid = threading.get_native_id()
-            nice = os.getpriority(os.PRIO_PROCESS, tid)
-            os.setpriority(os.PRIO_PROCESS, tid, min(nice + LINUX_NICE_STEP, 19))
-            return True
-    except (OSError, AttributeError):
-        return False
-    return False
+    if sys.platform == "darwin":
+        libsystem = ctypes.CDLL("/usr/lib/libSystem.B.dylib", use_errno=True)
+        func = libsystem.pthread_set_qos_class_self_np
+        func.argtypes, func.restype = (ctypes.c_uint, ctypes.c_int), ctypes.c_int
+        code = func(QOS_CLASS_UTILITY, 0)
+        if code:
+            raise OSError(code, f"pthread_set_qos_class_self_np : {os.strerror(code)}")
+    elif sys.platform.startswith("win"):
+        from ctypes import wintypes
+        # Types déclarés : sans eux, le pseudo-descripteur du fil courant (-2) est tronqué à 32 bits.
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined]
+        kernel32.GetCurrentThread.restype = wintypes.HANDLE
+        kernel32.SetThreadPriority.argtypes = (wintypes.HANDLE, ctypes.c_int)
+        kernel32.SetThreadPriority.restype = wintypes.BOOL
+        if not kernel32.SetThreadPriority(kernel32.GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL):
+            raise ctypes.WinError(ctypes.get_last_error())  # type: ignore[attr-defined]
+    elif sys.platform.startswith("linux"):
+        tid = threading.get_native_id()
+        nice = os.getpriority(os.PRIO_PROCESS, tid)
+        os.setpriority(os.PRIO_PROCESS, tid, min(nice + LINUX_NICE_STEP, 19))
+    else:
+        raise OSError(f"système non pris en charge : {sys.platform}")
