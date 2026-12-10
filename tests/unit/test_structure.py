@@ -125,15 +125,18 @@ def test_TU_REQTRACK_0060_a_campaign_portability_merge(tmp_path, capsys):
     xml = ci / "junit-ubuntu-latest-3.10" / "junit.xml"
     line = rc.summary_line(xml)
     assert line.startswith("REQTRACK-JUNIT {") and line.isascii() and "\n" not in line
-    absent = rc.summary_line(tmp_path / "absent.xml")
-    log = (f"essais (ubuntu-latest, 3.10)\tSynthèse JUnit\t2026-12-10T09:00:00.1Z {line}\r\n"
-           "essais (macos-latest, 3.12)\tSynthèse JUnit\t2026-12-10T09:00:00.2Z "
-           + absent.replace(json.dumps(rc.current_platform()[0]), '"darwin"').replace(
-               f'"python": "{rc.current_platform()[1]}"', '"python": "3.12"') + "\n"
-           "essais (ubuntu-latest, 3.10)\tSynthèse JUnit\t##[group]Run python docs/run_campaign.py --resume-junit\n")
+    assert rc.summaries_from_log(line) == [rc.junit_summary(xml, *rc.current_platform())]
+
+    def logged(job, summary):
+        return f"essais ({job})\tSynthèse JUnit\t2026-12-10T09:00:00.1Z REQTRACK-JUNIT {json.dumps(summary)}\r\n"
+    log = (logged("ubuntu-latest, 3.10", rc.junit_summary(xml, "linux", "3.10"))
+           + logged("macos-latest, 3.12", rc.junit_summary(tmp_path / "absent.xml", "darwin", "3.12"))
+           + 'essais (macos-latest, 3.12)\tEssais\t2026-12-10T09:00:00.3Z E   assert x.startswith("REQTRACK-JUNIT {") '
+             'and "{y}"\n'                                     # sortie d'essai citant le motif : ignorée
+           + "essais (windows-latest, 3.12)\tEssais\t2026-12-10T09:00:00.4Z REQTRACK-JUNIT {\"x\": 1}\n")
     summaries = rc.summaries_from_log(log)
-    assert [(s["platform"], s["python"]) for s in summaries] == [("darwin", "3.12"), rc.current_platform()]
-    assert summaries[1] == rc.junit_summary(xml, *rc.current_platform())
+    assert [(s["platform"], s["python"]) for s in summaries] == [("darwin", "3.12"), ("linux", "3.10")]
+    assert summaries[1] == rc.junit_summary(xml, "linux", "3.10") and summaries[1]["own"] == "passed"
     missing = rc.run_record(summaries[0])
     assert missing["state"] == "failed" and missing["message"] == "rapport JUnit absent sur macOS avec Python 3.12"
     # ligne de commande : --resume-junit écrit la ligne ; un répertoire sans rapport est refusé

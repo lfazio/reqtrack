@@ -117,8 +117,12 @@ def summaries_from_log(text: str) -> list[dict]:
     """Résumés trouvés dans le journal d'une exécution du workflow, un par poste."""
     found = {}
     for match in SUMMARY_LINE.finditer(text):
-        summary = json.loads(match.group(1))
-        found[(summary["platform"], summary["python"])] = summary
+        try:                            # le motif peut aussi figurer dans une sortie d'essai citée
+            summary = json.loads(match.group(1))
+        except ValueError:
+            continue
+        if isinstance(summary, dict) and {"platform", "python"} <= summary.keys():
+            found[(summary["platform"], summary["python"])] = summary
     return [found[key] for key in sorted(found)]
 
 
