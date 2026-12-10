@@ -10,6 +10,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from .i18n import tr
+
 
 def open_file(path: str | Path) -> None:
     """Ouvre un fichier avec l'application associée du système."""
@@ -66,7 +68,8 @@ def _lower_priority() -> None:
         func.argtypes, func.restype = (ctypes.c_uint, ctypes.c_int), ctypes.c_int
         code = func(QOS_CLASS_UTILITY, 0)
         if code:
-            raise OSError(code, f"pthread_set_qos_class_self_np : {os.strerror(code)}")
+            raise OSError(code, tr("system.priority_failed", call="pthread_set_qos_class_self_np",
+                                     error=os.strerror(code)))
     elif sys.platform.startswith("win"):
         from ctypes import wintypes
         # Types déclarés : sans eux, le pseudo-descripteur du fil courant (-2) est tronqué à 32 bits.
@@ -81,4 +84,4 @@ def _lower_priority() -> None:
         nice = os.getpriority(os.PRIO_PROCESS, tid)
         os.setpriority(os.PRIO_PROCESS, tid, min(nice + LINUX_NICE_STEP, 19))
     else:
-        raise OSError(f"système non pris en charge : {sys.platform}")
+        raise OSError(tr("system.unsupported", platform=sys.platform))

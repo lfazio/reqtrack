@@ -27,6 +27,8 @@ MESSAGES: dict[str, str] = {
     "ext.unknown": "aucun extracteur pour l'extension « {ext} »",
     "ext.unknown_name": "extracteur « {name} » inconnu",
     "ext.failed": "lecture impossible : {error}",
+    "system.priority_failed": "{call} : {error}",
+    "system.unsupported": "système non pris en charge : {platform}",
     "ext.empty_page": "page {page} sans texte extractible",
     # Localisation
     "loc.page": "p. {page}",

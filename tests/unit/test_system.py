@@ -58,10 +58,11 @@ def test_TU_REQTRACK_0020_a_lower_thread_priority_current_platform():
         tid = threading.get_native_id()
         before = os.getpriority(os.PRIO_PROCESS, tid)
         return system._lower_priority(), before, os.getpriority(os.PRIO_PROCESS, tid)
-    main_before = os.getpriority(os.PRIO_PROCESS, threading.get_native_id()) if hasattr(os, "getpriority") else None
+    linux = sys.platform.startswith("linux")   # ailleurs, un identifiant de fil n'est pas un processus
+    main_before = os.getpriority(os.PRIO_PROCESS, threading.get_native_id()) if linux else None
     _none, before, after = _in_thread(probe)
     assert _in_thread(system.lower_thread_priority) is True
-    if sys.platform.startswith("linux"):
+    if linux:
         assert after == min(before + system.LINUX_NICE_STEP, 19)
         assert os.getpriority(os.PRIO_PROCESS, threading.get_native_id()) == main_before
 
