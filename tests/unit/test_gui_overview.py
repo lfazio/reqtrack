@@ -61,11 +61,13 @@ def test_TU_REQTRACK_0470_a_dashboard_before_analysis(make_app, mini_project_fil
     assert not tab.canvas.find_withtag("message") and tab.zones
 
 
-def test_TU_REQTRACK_0470_a_dashboard_values_and_zones(overview_app):
+def test_TU_REQTRACK_0470_a_dashboard_values_and_zones(overview_app, pump):
     app = overview_app
     app.select_tab("dashboard")
     app.update()
     tab, c = app.tab("dashboard"), app.tab("dashboard").canvas
+    # premier affichage : dessiné à la largeur du canevas, sans attendre le délai de regroupement
+    assert c.winfo_width() > 1 and tab._width == c.winfo_width() and not tab.resize.pending
     d = dashboard_data(app.result)
     assert tab.data == d and d.revised[0].alias == "UP"
     values = {k: text_of(c, f"value:{k}") for k in ("documents", "elements", "coverage", "verified", "issues", "derived")}
@@ -84,9 +86,14 @@ def test_TU_REQTRACK_0470_a_dashboard_values_and_zones(overview_app):
                           ("document", "DOWN"), ("document", "TST"), ("issues", "error"), ("issues", "warning"),
                           ("issues", "info")}
 
+    def current_zones():
+        return {(z.action, z.arg): z for z in tab.zones}
+
     def activate(key):
-        z = zones[key]
         app.select_tab("dashboard")
+        app.update()
+        # zones du dernier dessin : la fenêtre a pu changer de taille depuis le précédent
+        z = current_zones()[key]
         tab._on_motion(SimpleNamespace(x=(z.x1 + z.x2) / 2, y=(z.y1 + z.y2) / 2))
         assert c.cget("cursor") == "hand2"
         click(tab._on_click, (z.x1 + z.x2) / 2, (z.y1 + z.y2) / 2)
@@ -106,6 +113,18 @@ def test_TU_REQTRACK_0470_a_dashboard_values_and_zones(overview_app):
     issues = app.tab("issues")
     assert activate(("issues", "warning")) == "issues"
     assert {s: v.get() for s, v in issues.severity_vars.items()} == {"error": False, "warning": True, "info": False}
+    # fenêtre redimensionnée (sous Windows, l'affichage d'un onglet peut la redimensionner) : après le
+    # délai de regroupement, le tableau de bord est redessiné et ses zones suivent le nouveau dessin.
+    # Élargie : rétrécie, elle pourrait rester sous la largeur minimale du dessin (760 px).
+    app.select_tab("dashboard")
+    app.update()
+    before, width = current_zones()[("issues", "")], c.winfo_width()
+    app.geometry(f"{app.winfo_width() + 300}x{app.winfo_height()}")
+    pump(app, lambda: abs(tab._width - width) > 40, timeout=10)
+    after = current_zones()[("issues", "")]
+    assert (after.x1, after.x2) != (before.x1, before.x2)
+    # le centre de l'ancienne tuile est hors de la nouvelle : une zone relue avant le dessin serait fausse
+    assert not after.contains((before.x1 + before.x2) / 2, (before.y1 + before.y2) / 2)
     assert activate(("issues", "")) == "issues" and all(v.get() for v in issues.severity_vars.values())
     assert activate(("derived", "")) == "elements"
     assert elements.derivation_var.get() == Derivation.DERIVED_JUSTIFIED.value

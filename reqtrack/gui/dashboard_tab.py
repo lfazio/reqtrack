@@ -66,13 +66,22 @@ class DashboardTab(Tab):
         self.canvas.bind("<Button-1>", self._on_click)
         self.canvas.bind("<Motion>", self._on_motion)
         self.resize = Debouncer(self, 150, self._on_resize)
-        self.canvas.bind("<Configure>", lambda _e: self.resize.trigger())
+        self.canvas.bind("<Configure>", self._on_configure)
 
     # ------------------------------------------------------------------ données
     def refresh(self, result) -> None:
         super().refresh(result)
         self.data = dashboard_data(result) if result is not None else None
         self.draw()
+
+    def _on_configure(self, _event=None) -> None:
+        # Premier affichage : le dessin fait avant que le canevas ait sa taille (largeur 1, dessin à la
+        # largeur minimale) est refait aussitôt ; ensuite, les redimensionnements sont regroupés.
+        if self._width <= 1 and self.canvas.winfo_width() > 1:
+            self.resize.cancel()
+            self.draw()
+        else:
+            self.resize.trigger()
 
     def _on_resize(self) -> None:
         if abs(self.canvas.winfo_width() - self._width) > 40:

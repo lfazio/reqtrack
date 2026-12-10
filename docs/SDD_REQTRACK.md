@@ -566,7 +566,7 @@ Un clic sur un nœud ouvre l'onglet Éléments sur le document, un clic sur une 
 
 La colonne « Section » et le nombre de révisions s'ajoutent à l'onglet Éléments ; le filtre porte aussi sur la section. Le détail d'un élément indique sa section et ses révisions.
 
-Les cartes ouvrent l'onglet correspondant ; la carte des dérivés ouvre l'onglet Éléments filtré sur la dérivation. Le tableau de bord est redessiné 150 ms après un redimensionnement de plus de 40 px. Un appel différé (`Debouncer`) est annulé à la destruction de son widget.
+Les cartes ouvrent l'onglet correspondant ; la carte des dérivés ouvre l'onglet Éléments filtré sur la dérivation. Au premier affichage, le tableau de bord est redessiné dès que son canevas reçoit sa taille : le dessin fait à la sélection de l'onglet, avant cette taille, utilise la largeur minimale. Ensuite, il est redessiné 150 ms après un redimensionnement de plus de 40 px. Un appel différé (`Debouncer`) est annulé à la destruction de son widget.
 
 [Source] AL_REQTRACK_FR_0270_a, AL_REQTRACK_FR_0260_a, AL_REQTRACK_FR_0250_a
 
