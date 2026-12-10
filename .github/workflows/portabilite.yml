@@ -1,5 +1,5 @@
-# Campagne de portabilité (TA_REQTRACK_0008_a) : toute la suite d'essais sur Linux, Windows et
-# macOS avec Python 3.12. Chaque poste exécute le volet du cas qui lui correspond, puis
+# Campagne de portabilité (TA_REQTRACK_0008_a) : toute la suite d'essais sur Linux et Windows
+# avec Python 3.12. Chaque poste exécute le volet du cas qui lui correspond, puis
 # écrit le résumé de son rapport JUnit dans son journal. Les rapports complets sont conservés en
 # artefacts. Le résumé complète le rapport RTA (docs/run_campaign.py --portabilite <exécution>).
 name: Portabilité
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         python: ["3.12"]
     runs-on: ${{ matrix.os }}
     env:

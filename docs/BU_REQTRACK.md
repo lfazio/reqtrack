@@ -72,7 +72,7 @@ L'utilisateur a besoin que la configuration du projet et toutes les métadonnée
 
 [Besoin] BU_REQTRACK_0014 : Portabilité
 
-L'utilisateur a besoin d'utiliser l'outil sous Windows, Linux et macOS avec Python 3.12 ou supérieur et un nombre limité de bibliothèques tierces.
+L'utilisateur a besoin d'utiliser l'outil sous Windows et Linux avec Python 3.12 ou supérieur et un nombre limité de bibliothèques tierces.
 
 [Besoin] BU_REQTRACK_0015 : Performances
 

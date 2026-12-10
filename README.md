@@ -54,7 +54,7 @@ Prérequis :
 
 - Python **3.12 ou plus récent** ;
 - tkinter, pour l'interface graphique seulement. Sous Debian ou Ubuntu, installez le paquet
-  `python3-tk`. Sous Windows et macOS, tkinter est fourni avec l'installeur python.org.
+  `python3-tk`. Sous Windows, tkinter est fourni avec l'installeur python.org.
 
 ```bash
 python3 -m venv .venv
@@ -501,8 +501,8 @@ puis bilan V&V (`docs/bilan_vv.yaml`) en HTML, DOCX et XLSX dans `build/`. Avec
 xvfb-run -a python docs/run_campaign.py --update-docs
 ```
 
-Le cas de portabilité TA_REQTRACK_0008_a demande Linux, Windows et macOS avec Python 3.12. Le
-workflow GitHub Actions « Portabilité » exécute toute la suite sur ces trois postes. Chaque
+Le cas de portabilité TA_REQTRACK_0008_a demande Linux et Windows avec Python 3.12. Le
+workflow GitHub Actions « Portabilité » exécute toute la suite sur ces deux postes. Chaque
 poste écrit le résumé de son rapport JUnit dans son journal. `--portabilite` reporte ces verdicts
 dans le rapport RTA. Le script prend le numéro d'une exécution du workflow, dont il lit les
 journaux par `gh run view --log`, ou un répertoire d'artefacts téléchargés par `gh run download`.

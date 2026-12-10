@@ -19,7 +19,7 @@ from reqtrack.reports import PRESETS, generate_report, preset
 
 from vtools import ROOT, check_notice, cli, declared_documents, fingerprints, open_and_analyse, pump_until, read_html, tree_listing
 
-PLATFORMS = {"linux": "Linux", "win32": "Windows", "darwin": "macOS"}
+PLATFORMS = {"linux": "Linux", "win32": "Windows"}
 PYTHONS = ("3.12",)
 PARAMS = {"impact": {"element": "SRS:SP_REQTRACK_FR_0301_a"}}
 
@@ -55,7 +55,7 @@ def test_TA_REQTRACK_0008_a_portability(platform, python, docs_copy, tmp_path, e
         monkeypatch.setattr(system.os, "startfile", lambda path: launched.append(["startfile", path]))
     srs = docs_copy.parent / "SRS_REQTRACK.md"
     system.open_file(srs)
-    command = {"linux": "xdg-open", "darwin": "open", "win32": "startfile"}[platform]
+    command = {"linux": "xdg-open", "win32": "startfile"}[platform]
     assert launched == [[command, str(srs)]]
 
 

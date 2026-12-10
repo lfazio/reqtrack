@@ -14,7 +14,7 @@ Ce plan décrit les tests d'acceptation (recette) de REQTRACK, qui démontrent q
 
 ## 2. Environnement
 
-- Postes : Windows 10/11, Ubuntu 22.04 ou plus, macOS 13 ou plus ; Python 3.12.
+- Postes : Windows 10/11, Ubuntu 22.04 ou plus ; Python 3.12.
 - REQTRACK installé par `pip install .` dans un environnement virtuel.
 - Jeux de données : documentation de REQTRACK (`docs/`), projet d'exemple (`examples/`), jeu volumineux généré par `examples/generate_large.py`.
 
@@ -138,7 +138,7 @@ Ce plan décrit les tests d'acceptation (recette) de REQTRACK, qui démontrent q
 
 [Méthode] D
 
-[Prérequis] Postes Windows, Linux et macOS ; Python 3.12.
+[Prérequis] Postes Windows et Linux ; Python 3.12.
 
 [Procédure]
 

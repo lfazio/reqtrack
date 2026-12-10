@@ -71,9 +71,9 @@ def junit_counts(xml: Path) -> dict[str, int]:
 
 # --------------------------------------------------------------------------- portabilité (CI)
 PORTABILITY = "test_TA_REQTRACK_0008_a_portability"
-PLATFORM_LABELS = {"linux": "Linux", "win32": "Windows", "darwin": "macOS"}
-CI_OS = {"ubuntu": "linux", "windows": "win32", "macos": "darwin"}
-CI_ARTIFACT = re.compile(r"junit-(?P<os>ubuntu|windows|macos)-[\w.]+-(?P<python>3\.\d+)")
+PLATFORM_LABELS = {"linux": "Linux", "win32": "Windows"}
+CI_OS = {"ubuntu": "linux", "windows": "win32"}
+CI_ARTIFACT = re.compile(r"junit-(?P<os>ubuntu|windows)-[\w.]+-(?P<python>3\.\d+)")
 RANK = {"failed": 3, "passed": 2, "skipped": 1}
 SUMMARY_TAG = "REQTRACK-JUNIT"
 SUMMARY_LINE = re.compile(SUMMARY_TAG + r" (\{.*\})\s*$", re.M)

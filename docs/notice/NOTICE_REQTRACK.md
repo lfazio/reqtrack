@@ -55,7 +55,7 @@ Aucune installation, aucun droit d'administrateur ni accès réseau n'est néces
 ### 2.2 Avec Python
 
 Python 3.12 ou plus récent est requis, avec tkinter pour l'interface graphique (paquet
-`python3-tk` sous Debian et Ubuntu ; fourni par l'installeur python.org sous Windows et macOS).
+`python3-tk` sous Debian et Ubuntu ; fourni par l'installeur python.org sous Windows).
 
 ```bash
 python3 -m venv .venv
@@ -79,8 +79,7 @@ reqtrack-gui examples/demo/demo.rqtk.yaml
 
 Les préférences (projets récents, taille de la fenêtre, dernier répertoire) et le journal
 `reqtrack.log` sont rangés dans le répertoire de configuration de l'utilisateur :
-`%APPDATA%\reqtrack` sous Windows, `~/Library/Application Support/reqtrack` sous macOS,
-`~/.config/reqtrack` sous Linux.
+`%APPDATA%\reqtrack` sous Windows, `~/.config/reqtrack` sous Linux.
 
 ## 3. Prise en main avec l'exemple
 

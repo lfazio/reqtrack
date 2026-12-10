@@ -812,7 +812,7 @@ L'outil doit fonctionner avec Python 3.12 ou supérieur et ne dépendre, en plus
 
 [Exigence] SP_REQTRACK_NFR_0020_a : Portabilité
 
-L'outil doit fonctionner sous Windows, Linux et macOS ; tout traitement dépendant du système doit être isolé dans un module dédié.
+L'outil doit fonctionner sous Windows et Linux ; tout traitement dépendant du système doit être isolé dans un module dédié.
 
 [Source] BU_REQTRACK_0014
 
