@@ -446,6 +446,23 @@ puis bilan V&V (`docs/bilan_vv.yaml`) en HTML, DOCX et XLSX dans `build/`. Avec
 xvfb-run -a python docs/run_campaign.py --update-docs
 ```
 
+Le cas de portabilité TA_REQTRACK_0008_a demande Linux, Windows et macOS avec Python 3.10 et
+3.12. Le workflow GitHub Actions « Portabilité » exécute toute la suite sur ces six postes. Chaque
+poste écrit le résumé de son rapport JUnit dans son journal. `--portabilite` reporte ces verdicts
+dans le rapport RTA. Le script prend le numéro d'une exécution du workflow, dont il lit les
+journaux par `gh run view --log`, ou un répertoire d'artefacts téléchargés par `gh run download`.
+Le numéro de la dernière exécution s'obtient ainsi :
+
+```bash
+gh run list --workflow Portabilité --limit 1
+```
+
+Remplacez ensuite `EXECUTION` par ce numéro :
+
+```bash
+xvfb-run -a python docs/run_campaign.py --update-docs --portabilite EXECUTION
+```
+
 Les captures de la notice sont produites par `docs/notice/make_screenshots.py`, qui pilote
 l'interface sur des copies de `examples/demo` et de `docs/` dans un répertoire temporaire.
 Le script peut ne refaire que les captures nommées. `docs/build_docx.py` produit ensuite les
