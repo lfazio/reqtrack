@@ -86,6 +86,15 @@ def _no_worker_running(timeout=10.0):
     assert worker_module._switch_state["active"] == 0
 
 
+def test_TU_REQTRACK_0350_a_workers_lower_their_priority(monkeypatch):
+    threads = []
+    monkeypatch.setattr(worker_module.system, "lower_thread_priority",
+                        lambda: threads.append(threading.current_thread()) or True)
+    worker = TaskWorker(lambda: 42).start()
+    assert join(worker) == [("done", 42)]
+    assert threads == [worker.thread] and threads[0] is not threading.main_thread()
+
+
 def test_TU_REQTRACK_0350_a_gil_switch_interval_while_working():
     _no_worker_running()
     normal = sys.getswitchinterval()

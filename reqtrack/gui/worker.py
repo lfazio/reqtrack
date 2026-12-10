@@ -16,6 +16,11 @@ dernier : IHM, projet, résultat précédent. Une collecte complète du ramasse-
 le fil qui alloue et garde le GIL. Elle ne parcourt alors que les objets créés par l'analyse, au
 lieu de tout le tas. Sur un tas de 200 000 objets, la pire pause passe de 80 ms à 10 ms. Le modèle
 ne forme pas de cycles : un objet gelé devenu inutile est libéré par le comptage de références.
+
+Chaque fil abaisse enfin sa propre priorité (``system.lower_thread_priority``). Quand le
+processeur est disputé, l'interface et le serveur de fenêtres passent devant le travail de
+fond : sur macOS, le redimensionnement pendant l'analyse dépassait 200 ms alors qu'il prend 40 ms
+au repos.
 """
 from __future__ import annotations
 
@@ -26,6 +31,7 @@ import sys
 import threading
 from typing import Callable
 
+from .. import system
 from ..core.analysis import analyse
 from ..log import logger
 
@@ -72,6 +78,7 @@ class _Worker:
 
     def _guarded(self) -> None:
         try:
+            system.lower_thread_priority()      # l'interface passe devant le travail de fond
             value = self._run()
         except Exception as exc:        # tout échec remonte à l'IHM sous forme de message
             logger.debug("tâche en échec", exc_info=True)
