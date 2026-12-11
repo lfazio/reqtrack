@@ -216,6 +216,14 @@ L'outil doit fournir une bibliothèque standard, toujours disponible, contenant 
 
 [Justification] T
 
+[Exigence] SP_REQTRACK_FR_0215_a : Fin d'élément au titre suivant
+
+Une règle de début d'élément doit pouvoir déclarer, en option, que l'élément s'arrête au premier titre reconnu dans la structure du document (exigence SP_REQTRACK_FR_0311_a) qui suit sa ligne de début, quel que soit le format du document. Cette fin s'ajoute à la règle de fin éventuelle : la plus proche l'emporte. Les types balisés de la bibliothèque standard doivent utiliser cette option.
+
+[Source] BU_REQTRACK_0024, BU_REQTRACK_0002
+
+[Justification] T
+
 ### 3.3 Extraction du texte
 
 [Exigence] SP_REQTRACK_FR_0301_a : Extraction DOCX
@@ -315,6 +323,35 @@ Le type de document peut remplacer ces règles par une expression régulière de
 
 [Justification] T
 
+[Exigence] SP_REQTRACK_FR_0314_a : Numérotation des titres modifiable
+
+L'utilisateur doit pouvoir définir, pour chaque type de document, la numérotation de ses titres et sous-titres :
+- l'expression de numérotation, qui sépare le numéro de l'intitulé d'un titre (par exemple « A.2 », « II-3 » ou « Annexe B ») ; à défaut, un numéro est une suite de nombres séparés par des points ;
+- les séparateurs des niveaux d'un numéro, qui donnent la profondeur d'un titre quand son niveau ne vient ni du document ni de l'expression de titre (« II-3 » est de niveau 2 avec le séparateur « - ») ;
+- l'expression de titre et le niveau maximal retenu (SP_REQTRACK_FR_0311_a).
+
+Ces réglages doivent être modifiables dans l'éditeur de type de l'interface, sans éditer le fichier projet, et l'essai d'un type sur un document doit présenter le plan obtenu. Le plan des documents, la section des éléments, la vue Document et les rapports doivent utiliser les numéros ainsi reconnus.
+
+[Source] BU_REQTRACK_0024, BU_REQTRACK_0029, BU_REQTRACK_0011
+
+[Justification] T, D
+
+[Exigence] SP_REQTRACK_FR_0312_a : Tableaux des documents Word
+
+L'outil doit lire la structure des tableaux des documents DOCX : lignes, cellules, cellules fusionnées horizontalement et verticalement, lignes d'en-tête répétées. Le texte extrait reste celui de l'exigence SP_REQTRACK_FR_0301_a, à l'identique. Un tableau compris dans un élément lui est rattaché. Quand un tableau dépasse un élément, par exemple un tableau dont chaque ligne décrit une exigence, chaque élément ne reçoit que les lignes qui le recoupent, précédées des lignes d'en-tête. Un tableau imbriqué dans une cellule est restitué comme le texte de cette cellule.
+
+[Source] BU_REQTRACK_0028, BU_REQTRACK_0001
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0313_a : Images des documents Word
+
+L'outil doit relever les images des documents DOCX, dans le corps du texte comme dans les cellules de tableau : contenu, format, dimensions et texte de remplacement. Une image est rattachée à l'élément, ou à la cellule de tableau, qui la contient. Avec les modifications suivies (exigence SP_REQTRACK_FR_0309_a), une image supprimée est exclue de la version révisée et une image insérée exclue de la version d'origine. La lecture des images peut être désactivée par une option du type de document.
+
+[Source] BU_REQTRACK_0028, BU_REQTRACK_0001
+
+[Justification] T
+
 ### 3.4 Capture des éléments
 
 [Exigence] SP_REQTRACK_FR_0401_a : Découpage en éléments
@@ -364,6 +401,14 @@ L'outil doit rattacher chaque élément capturé à la section qui le contient, 
 [Source] BU_REQTRACK_0024
 
 [Justification] T, D
+
+[Exigence] SP_REQTRACK_FR_0407_a : Contenu riche d'un élément
+
+Les tableaux et les images rattachés à un élément forment son contenu riche. Le texte de l'élément, ses références et ses attributs restent inchangés. Le texte, les tableaux et les images d'un élément doivent être restitués dans leur ordre du document, y compris à l'intérieur d'une cellule de tableau ; une image placée dans une ligne de texte, comme un pictogramme, doit rester dans cette ligne. Le contenu riche doit être conservé dans le cache de capture, chaque image n'y étant enregistrée qu'une fois. Une image ajoutée, retirée ou modifiée dans un élément doit faire considérer cet élément comme modifié par la comparaison avec un instantané. Les titres de chaque document doivent être conservés avec le résultat de l'analyse.
+
+[Source] BU_REQTRACK_0028, BU_REQTRACK_0017, BU_REQTRACK_0029
+
+[Justification] T
 
 ### 3.5 Traçabilité
 
@@ -747,6 +792,18 @@ L'interface doit permettre :
 
 [Justification] D
 
+[Exigence] SP_REQTRACK_FR_0918_a : Vue Document
+
+L'interface doit présenter, pour un document choisi, ses éléments capturés dans l'ordre du document et sous ses titres et sous-titres, comme dans le document initial :
+- le plan du document, titres et éléments, sous forme d'arbre ;
+- la page du document : titres hiérarchisés, puis chaque élément avec son identifiant, son titre, son texte, ses tableaux et ses images.
+
+Un choix dans le plan fait défiler la page. Un élément s'ouvre depuis cette vue dans l'explorateur d'éléments, et l'explorateur permet de montrer un élément dans sa vue Document. Le détail d'un élément dans l'explorateur présente aussi ses tableaux et ses images. Un format d'image non affichable est remplacé par un cadre portant son nom et son format.
+
+[Source] BU_REQTRACK_0029, BU_REQTRACK_0028, BU_REQTRACK_0011
+
+[Justification] D
+
 ### 3.10 Rapports
 
 [Exigence] SP_REQTRACK_FR_1001_a : Rapports types
@@ -818,6 +875,14 @@ L'outil doit fournir un rapport type « Exigences dérivées » listant, par doc
 Une section de rapport doit représenter le graphe des documents. Dans le format HTML, c'est une image vectorielle. Dans les formats DOCX et XLSX, ce sont deux tableaux : les liens (aval, amont, nature, taux de couverture) et les documents modificateurs.
 
 [Source] BU_REQTRACK_0026, BU_REQTRACK_0010
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_1010_a : Contenu riche et présentation des documents dans les rapports
+
+Dans les rapports HTML et DOCX, le texte d'un élément doit être accompagné de ses tableaux et de ses images. Dans le format XLSX, le texte reste du texte, et chaque image y est mentionnée par son texte de remplacement. Une section de rapport « présentation du document » doit restituer les éléments d'un ou de plusieurs documents sous leurs titres, dans l'ordre du document, et l'outil doit fournir le rapport type correspondant.
+
+[Source] BU_REQTRACK_0028, BU_REQTRACK_0029, BU_REQTRACK_0010
 
 [Justification] T
 

@@ -55,7 +55,11 @@ def test_TA_REQTRACK_0005_a_presets_from_reports_tab(make_app, docs_copy, tmp_pa
         # en-tête et sections attendues, identiques dans les trois formats
         assert project.name in html["text"].replace("&#x27;", "'") and project.name in docx_["header"], name
         assert project.name in xlsx["header"], name
-        assert len(docx_["headings"]) == len(html["sections"]) and docx_["rows"] == html["rows"] == xlsx["rows"], name
+        assert len(docx_["headings"]) == len(html["sections"]), name
+        if name == "presentation_documents":                            # titres et éléments, sans tableau de rapport
+            assert html["rows"] == [] and 'class="flow-el' in html["text"] and len(xlsx["rows"]) == 1, name
+        else:
+            assert docx_["rows"] == html["rows"] == xlsx["rows"], name
         if name in WITH_STATUS:                                         # code couleur des statuts
             assert re.search(r'class="st-(ok|ko|warn)"', html["text"]), name
             assert "w:shd" in docx_["doc"].element.xml, name

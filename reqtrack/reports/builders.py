@@ -20,10 +20,12 @@ from ..core.graph import OBSOLETE, UNKNOWN
 from ..core.impact import diff_snapshot, downstream, load_snapshot, upstream
 from ..core.model import Derivation, Element, Link
 from ..core.overview import graph_layout, graph_svg
+from ..core.richtext import document_outline, element_blocks, flat_text, strip_style, uses_style_prefix
 from ..core.vv import Verdict, VStatus
 from ..errors import ReportError, ReqtrackError
 from ..i18n import MESSAGES, tr
-from .model import COVERAGE_FILTERS, FORMATS, ReportData, ReportSpec, Section, SectionSpec, Table
+from .model import (COVERAGE_FILTERS, FORMATS, FlowElement, FlowHeading, ReportData, ReportSpec, RichText, Section,
+                    SectionSpec, Table)
 
 OK, KO, WARN = "ok", "ko", "warn"
 VSTATUS_ROW = {VStatus.VERIFIED: OK, VStatus.FAILED: KO, VStatus.NOT_TESTED: KO,
@@ -133,9 +135,14 @@ def sort_records(records: list[dict], keys: Iterable[str]) -> list[dict]:
     return records
 
 
+def _cell(value: Any) -> str:
+    """Valeur de cellule : texte, contenu riche conservé (``RichText``)."""
+    return value if isinstance(value, RichText) else str(value)
+
+
 def make_table(records: list[dict], columns: Iterable[str], title: str = "") -> Table:
     columns = list(columns)
-    return Table([header_label(c) for c in columns], [[str(r.get(c, "")) for c in columns] for r in records],
+    return Table([header_label(c) for c in columns], [[_cell(r.get(c, "")) for c in columns] for r in records],
                  [r.get("_status") for r in records], title=title)
 
 
@@ -169,7 +176,7 @@ def element_value(ctx: BuildContext, e: Element, column: str) -> str:
     if column == "title":
         return e.title
     if column == "text":
-        return e.text.strip()
+        return rich_text(ctx, e)
     if column == "location":
         return e.location.label()
     if column == "references":
@@ -191,6 +198,17 @@ def element_value(ctx: BuildContext, e: Element, column: str) -> str:
         attr = dt.derived.justification_attribute if dt and dt.derived else None
         return e.attr(attr) if attr else ""
     return ""
+
+
+def rich_text(ctx: BuildContext, e: Element, plain_style: bool = False) -> str:
+    """Texte d'un élément : ``RichText`` (texte à plat, blocs et images) s'il a un contenu riche,
+    sinon son texte, comme avant le contenu riche (SDD_REQTRACK_FR_0730_a). ``plain_style`` retire
+    les préfixes de style (présentation des documents)."""
+    if not e.rich:
+        return strip_style(e.text).strip() if plain_style else e.text.strip()
+    flat = flat_text(e).strip()
+    return RichText(strip_style(flat) if plain_style else flat, element_blocks(e, plain_style),
+                    getattr(ctx.result, "images", None))
 
 
 def _element_columns(names: Iterable[str]) -> list[str]:
@@ -579,6 +597,49 @@ def build_documents_graph(ctx, sec, opts):
     return Section(_title(sec), sec.kind, [tr("report.para.graph")], tables, figure=graph_svg(layout))
 
 
+def build_document(ctx, sec, opts):
+    """Présentation des documents (SDD_REQTRACK_FR_0730_a) : pour chaque document, ses titres et ses
+    éléments dans l'ordre du document, avec leur contenu riche et, au choix, attributs et statuts."""
+    aliases = [a for a in (list(opts.get("documents") or []) or ctx.documents(sec)) if a in ctx.graph.doc_order]
+    show_attributes = _flag(opts.get("attributes", True))
+    show_status = _flag(opts.get("status", True))
+    flow: list = []
+    for alias in aliases:
+        outline = document_outline(ctx.result, alias)
+        plain = uses_style_prefix(ctx.result, alias)
+        kept = {e.key for e in apply_filters(ctx, outline.elements(), sec)}
+        doc = ctx.project.document(alias)
+        title = outline.label + (f" : {doc.description}" if doc is not None and doc.description else "")
+        flow.append(FlowHeading(0, title))
+        for node in outline.walk():
+            if node.kind == "heading":
+                flow.append(FlowHeading(node.level, node.label))
+            elif node.kind == "element" and node.element.key in kept:
+                e = node.element
+                details: list[tuple[str, str]] = []
+                if show_attributes:
+                    details += [(name, "; ".join(values)) for name, values in e.all_attributes().items() if values]
+                status = None
+                if show_status:
+                    st = ctx.status(e.key)
+                    if st is not None:
+                        details.append((tr("report.col.vstatus"), st.label))
+                        status = _row_for_status(st)
+                    if e.derivation and e.derivation is not Derivation.TRACED:
+                        details.append((tr("report.col.derivation"), e.derivation.value))
+                flow.append(FlowElement(e.id, e.title, rich_text(ctx, e, plain), details, status))
+    section = Section(_title(sec), sec.kind, flow=flow)
+    if not any(isinstance(item, FlowElement) for item in flow):
+        section.paragraphs.append(tr("report.para.empty"))
+    return section
+
+
+def _flag(value) -> bool:
+    if isinstance(value, str):
+        return value.strip().lower() not in ("0", "false", "non", "no", "off", "")
+    return bool(value)
+
+
 # --------------------------------------------------------------------------- enregistrement
 _EL = ELEMENT_COLUMNS
 register_section("summary", build_summary,
@@ -623,6 +684,12 @@ register_section("diff", build_diff, ("change", "doc", "id", "title", "fields"),
                  description="Différences avec un instantané et éléments impactés.")
 register_section("documents_graph", build_documents_graph,
                  description="Graphe des documents : liens, couverture et documents modificateurs.")
+register_section("document", build_document,
+                 options=[ParamSpec("documents", "list", False, []),
+                          ParamSpec("attributes", "bool", False, True),
+                          ParamSpec("status", "bool", False, True)],
+                 description="Présentation des documents : titres et éléments dans l'ordre du document.",
+                 filters=True)
 register_section("derived", build_derived, _EL, ("doc", "id", "title", "derivation", "derived_justification", "location"),
                  (ATTR,), [ParamSpec("counts_only", "bool", False, False)],
                  "Décomptes de dérivation par document et liste des éléments dérivés.", filters=True)

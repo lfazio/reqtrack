@@ -25,6 +25,7 @@ _DEFINITIONS: dict[str, list[dict]] = {
     "derivees": [{"kind": "derived"}],
     "impact": [{"kind": "impact", "options": {"direction": "both"}}],
     "comparaison": [{"kind": "diff"}],
+    "presentation_documents": [{"kind": "document"}],
 }
 
 PRESETS: dict[str, ReportSpec] = {

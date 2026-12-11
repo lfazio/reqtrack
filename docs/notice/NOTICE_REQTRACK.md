@@ -188,7 +188,7 @@ La page **Essai** applique le type, tel qu'il est saisi, à un document choisi. 
 éléments capturés avec leur localisation, leurs références et leurs attributs. C'est le moyen
 le plus rapide de mettre au point un type.
 
-![Éditeur de type, page Essai : six composants capturés dans le PDF](captures/05_type_essai.png)
+![Éditeur de type, page Essai : six composants capturés dans le PDF et le plan obtenu](captures/05_type_essai.png)
 
 Le bouton OK reste refusé tant qu'une expression est invalide ou qu'un nom manque.
 
@@ -269,12 +269,36 @@ Sécurité ». Aucun réglage n'est nécessaire dans les cas courants :
 - **PDF** : signets du document.
 
 Les options de l'extracteur ajustent ce comportement : `heading_styles` (expression sur le nom
-de style), `markdown_headings: false`, `bookmarks: false`. Un type peut aussi déclarer sa propre
-expression de titre et un niveau maximal, dans le fichier projet :
+de style), `markdown_headings: false`, `bookmarks: false`.
+
+La page **Structure** de l'éditeur de type règle la reconnaissance des titres et de leur
+numérotation, sans éditer le fichier projet :
+
+- **Expression de titre** : remplace les titres fournis par le document par ceux qu'elle
+  reconnaît (groupes `level`, `number`, `hashes`, `title`) ; utile pour un PDF sans signets ou un
+  texte dont les titres sont des lignes ordinaires ;
+- **Numérotation des titres** : sépare le numéro de l'intitulé de chaque titre (groupe `number`
+  obligatoire, `title` facultatif). Par défaut, un numéro est une suite de nombres séparés par
+  des points (« 2.1 ») ; une numérotation à lettres, en chiffres romains ou préfixée (« A.2 »,
+  « II-3 », « Annexe B ») demande sa propre expression ;
+- **Séparateurs de niveaux** : caractères qui séparent les niveaux d'un numéro (« .- » : « II-3 »
+  est de niveau 2) ; ils donnent le niveau d'un titre reconnu par l'expression de titre qui n'en
+  a pas d'autre ;
+- **Niveau maximal** : les titres plus profonds sont ignorés.
+
+L'essai du type (page Essai) présente, à côté des éléments capturés, le plan obtenu : on y
+vérifie aussitôt les numéros et les niveaux. Le plan, les sections, l'onglet Document et les
+rapports reprennent les numéros ainsi reconnus.
+
+![Éditeur de type, page Structure : expression de numérotation des titres](captures/05d_type_structure.png)
+
+Dans le fichier projet, ces réglages forment la clé `structure` du type :
 
 ```yaml
 structure:
-  heading: '^(?P<number>\d+(?:\.\d+)*)\s+(?P<title>\S.*)$'
+  heading: '^(?P<title>[IVX]+(?:-\d+)*\s+\S.*)$'
+  numbering: '^(?:Annexe\s+)?(?P<number>[A-Z](?:\.\d+)*|[IVX]+(?:-\d+)*)\.?\s+(?P<title>\S.*)$'
+  level_separators: '.-'
   max_level: 2
 ```
 
@@ -284,6 +308,19 @@ acceptées (option `revisions: final`, par défaut), ou le texte d'origine (`rev
 original`). Dans l'exemple, la spécification Word contient trois révisions de deux auteurs ;
 l'analyse le signale par une anomalie d'information, et chaque exigence touchée indique le
 nombre et les auteurs de ses révisions (section 7.2).
+
+Le descriptif d'une exigence Word garde ses **tableaux** (lignes, cellules fusionnées, lignes
+d'en-tête) et ses **images** (format, taille, texte de remplacement), sans que le texte capturé
+en soit changé : les règles s'écrivent comme avant. Quand chaque ligne d'un tableau est une
+exigence, chaque exigence ne reçoit que sa ligne, précédée de la ligne d'en-tête. Texte,
+tableaux et images restent dans leur ordre du document, y compris dans une cellule ; un
+pictogramme placé dans une phrase reste dans sa phrase. Les images
+sont gardées dans le cache ; une image modifiée dans le document rend l'exigence « modifiée »
+pour l'impact (section 8). L'option `images: false` de l'extracteur les ignore.
+
+Sans expression de fin, une exigence s'étend jusqu'à la suivante. La case « S'arrêter au titre
+suivant » de l'éditeur de type (clé `stop_at_heading` de la règle de début) arrête aussi
+l'exigence au premier titre qui suit, ce qui évite qu'elle englobe le texte d'une autre section.
 
 ### 4.6 Enregistrer
 
@@ -398,7 +435,28 @@ les auteurs de ses révisions ; son texte est celui de la version analysée.
 
 ![Onglet Éléments : exigence EXF-002, modifiée par A. Martin](captures/25_element_revise.png)
 
-### 7.3 Couverture
+Le texte d'une exigence Word est présenté avec ses tableaux et ses images. Un clic droit propose
+aussi « Voir dans le document », qui ouvre l'exigence dans l'onglet Document (section 7.3).
+
+![Onglet Éléments : exigence ENF-002 et son tableau de délais](captures/08c_detail_tableau.png)
+
+### 7.3 Document
+
+L'onglet Document présente un document comme on le lit dans l'original. La liste du haut
+choisit le document. À gauche, son **plan** : titres et sous-titres numérotés, et sous chacun
+les éléments qu'il contient, colorés selon leur statut de vérification. À droite, sa **page** :
+les titres hiérarchisés, puis chaque élément à sa place, avec son texte, ses tableaux et ses
+images ; la ligne qui porte l'identifiant est en gras. Une image dont le format ne s'affiche pas
+(EMF ou WMF, par exemple) est remplacée par un cadre portant son nom et son format. Les
+préfixes de style (`[[Normal]]`) ajoutés par l'option `style_prefix` n'y sont pas montrés.
+
+Un clic dans le plan fait défiler la page jusqu'au titre ou à l'élément choisi, qui est
+surligné. Un double clic sur un élément l'ouvre dans l'onglet Éléments. Un long document
+s'affiche progressivement, sans bloquer l'interface.
+
+![Onglet Document : la spécification Word de l'exemple, l'exigence EXF-001 et son schéma](captures/08b_document.png)
+
+### 7.4 Couverture
 
 Pour chaque lien, l'onglet donne le taux de couverture, puis chaque élément amont : vert s'il
 est couvert, rouge s'il ne l'est pas. En dépliant un élément, on voit les éléments aval qui le
@@ -407,7 +465,7 @@ couverts » réduit la liste aux manques.
 
 ![Onglet Couverture : l'essai ESSAI-06 n'a pas de résultat](captures/09_couverture.png)
 
-### 7.4 Matrice
+### 7.5 Matrice
 
 La matrice croise les éléments amont (lignes) et aval (colonnes) du lien choisi. Une croix
 marque chaque citation. Le survol d'une case affiche les deux éléments, et un double-clic
@@ -416,7 +474,7 @@ seules les cases visibles sont dessinées, ce qui garde la matrice fluide sur de
 
 ![Onglet Matrice : conception × spécification](captures/10_matrice.png)
 
-### 7.5 Cycle en V
+### 7.6 Cycle en V
 
 Le schéma place :
 
@@ -436,7 +494,7 @@ plan (section 10.2). La flèche violette en pointillés les relie au plan qu'ils
 
 ![Cycle en V de la documentation de REQTRACK : douze documents, rapports modificateurs](captures/12_cycle_v_docs.png)
 
-### 7.6 Graphe des documents
+### 7.7 Graphe des documents
 
 Le graphe montre les documents et leurs liens : l'amont en haut, l'aval en dessous. Chaque
 document indique son type, son nombre d'éléments et sa couverture par l'aval ; sa couleur suit
@@ -450,7 +508,7 @@ bouton « Disposition automatique ».
 
 ![Graphe des documents de REQTRACK : sept liens et quatre rapports modificateurs](captures/26_graphe_docs.png)
 
-### 7.7 Anomalies
+### 7.8 Anomalies
 
 L'onglet liste les anomalies de l'analyse : références inconnues, doublons, éléments non
 couverts, cas sans résultat, résultats obsolètes, vérifications en échec… Pour chacune, il
@@ -505,12 +563,20 @@ XLSX) est celui du rapport, ou se déduit de l'extension du fichier.
 | `derivees` | Exigences dérivées et leurs justifications. |
 | `impact` | Analyse d'impact d'un élément. |
 | `comparaison` | Comparaison avec un instantané. |
+| `presentation_documents` | Chaque document comme l'original : titres, puis éléments avec leurs tableaux et leurs images, attributs et statut. |
 
 La section « Graphe des documents » (`documents_graph`) donne le tableau des liens et celui
 des documents modificateurs ; en HTML, elle montre aussi le graphe. Les listes d'éléments
 proposent les colonnes « Section » et « Révisions » et un filtre sur la section.
 
 ![Graphe des documents dans la synthèse de couverture HTML](captures/27_graphe_rapport.png)
+
+La section « Présentation du document » (`document`) et le rapport type
+`presentation_documents` reproduisent les documents dans leur plan. Dans les autres rapports,
+la colonne « Texte » rend aussi les tableaux et les images des exigences Word, en HTML et en
+DOCX ; en XLSX, une image devient « [image : texte de remplacement] ».
+
+![Présentation HTML de la spécification de l'exemple](captures/08d_presentation_rapport.png)
 
 ### 9.1 Assistant de rapport
 

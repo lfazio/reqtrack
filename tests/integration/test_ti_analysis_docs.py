@@ -32,14 +32,15 @@ def _elements(result):
 # --------------------------------------------------------------------------- TI_0040
 @pytest.fixture
 def counting_extractor(monkeypatch):
+    """Noms des documents relus ; BU, SRS, SDS et SDD sont lus en DOCX, les plans et rapports en Markdown."""
     calls = []
-    info = base._BY_NAME["text"]
-    original = info.func
+    for name in ("text", "docx"):
+        info = base._BY_NAME[name]
 
-    def counting(path, options):
-        calls.append(path.name)
-        return original(path, options)
-    monkeypatch.setattr(info, "func", counting)
+        def counting(path, options, original=info.func):
+            calls.append(path.name)
+            return original(path, options)
+        monkeypatch.setattr(info, "func", counting)
     return calls
 
 

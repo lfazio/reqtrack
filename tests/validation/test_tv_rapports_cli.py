@@ -28,7 +28,7 @@ DATE = re.compile(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}")
 
 
 # --------------------------------------------------------------------------- TV_0310
-def test_TV_REQTRACK_0310_a_presets_in_every_format(docs_copy, tmp_path, logo_png):
+def test_TV_REQTRACK_0310_a_presets_in_every_format(docs_copy, tmp_path, logo_png, expected_docs):
     work = tmp_path / "rapports"
     work.mkdir()
     code, _, err = cli("snapshot", docs_copy, "-o", work / "instantane.yaml", cwd=work)
@@ -60,13 +60,20 @@ def test_TV_REQTRACK_0310_a_presets_in_every_format(docs_copy, tmp_path, logo_pn
         # DOCX : titre, en-tête (auteur, date, projet, version), un titre par section, tableaux, logo
         assert docx_["title"] and docx_["headings"] and len(docx_["headings"]) == len(html["sections"]), name
         assert AUTHOR in docx_["header"] and project.name in docx_["header"] and project.version in docx_["header"]
-        assert docx_["images"] == 1 and docx_["rows"] == html["rows"], name
+        assert docx_["images"] == 1, name
         # XLSX : feuille de synthèse avec en-tête et logo, une feuille par tableau
         assert xlsx["summary"] == "Synthèse" and AUTHOR in xlsx["header"] and project.name in xlsx["header"]
-        assert xlsx["images"] == 1 and xlsx["rows"] == html["rows"], name
+        assert xlsx["images"] == 1, name
+        if any(s.kind == "document" for s in spec.sections):
+            # présentation des documents : titres et éléments ; tableaux des exigences de la SDD en
+            # DOCX, une ligne par titre ou élément en XLSX
+            assert html["rows"] == [] and 'class="flow-el' in text and len(docx_["rows"]) >= 2, name
+            assert len(xlsx["rows"]) == 1 and xlsx["rows"][0] > expected_docs["elements"]["SRS"], name
+        else:
+            assert docx_["rows"] == html["rows"] and xlsx["rows"] == html["rows"], name
         for ws in xlsx["wb"].worksheets[1:]:
             assert ws.freeze_panes == "A2" and ws.auto_filter.ref, (name, ws.title)
-    assert len(produced) == 3 * len(PRESETS) == 33 and all(p.stat().st_size for p in produced)
+    assert len(produced) == 3 * len(PRESETS) == 36 and all(p.stat().st_size for p in produced)
     # statuts : classes HTML et remplissages XLSX présents dans les rapports de couverture et de V&V
     text = read_html(work / "synthese_couverture.html")["text"]
     assert 'class="st-ok"' in text

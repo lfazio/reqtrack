@@ -6,7 +6,7 @@
 | Date | 2026-12-11 |
 | Plan exécuté | PTI_REQTRACK |
 | Niveau vérifié | SDS_REQTRACK |
-| Version du logiciel | 0.3.0 |
+| Version du logiciel | 0.4.0 |
 | Statut | Campagne exécutée |
 
 ## 1. Objet
@@ -17,11 +17,11 @@ Ce rapport consigne les résultats de l'exécution du plan PTI_REQTRACK. Il est 
 
 Rapport généré par REQTRACK à partir de « junit_integration.xml » le 2026-12-11.
 
-Version testée : 0.3.0. Campagne du 2026-12-11 : 24 essais pytest du répertoire `tests/integration` (24 réussis, 0 en échec, 0 non exécutés), Python 3.12.3 sous Linux. Un cas est PASS si tous ses essais réussissent, FAIL sinon (échec ou essai non exécuté), avec la justification.
+Version testée : 0.4.0. Campagne du 2026-12-11 : 27 essais pytest du répertoire `tests/integration` (26 réussis, 1 en échec, 0 non exécutés), Python 3.12.3 sous Linux. Un cas est PASS si tous ses essais réussissent, FAIL sinon (échec ou essai non exécuté), avec la justification.
 
 | Cas | PASS | FAIL |
 |---|---|---|
-| 17 | 17 | 0 |
+| 18 | 17 | 1 |
 
 ## 3. Résultats
 
@@ -59,7 +59,9 @@ Version testée : 0.3.0. Campagne du 2026-12-11 : 24 essais pytest du répertoir
 
 [Test] TI_REQTRACK_0090_a : Ligne de commande de bout en bout
 
-[Resultat] PASS
+[Resultat] FAIL
+
+[Justification] Échec : AssertionError: assert ['BU_REQTRACK...RACK.md', ...] == ['BU_REQTRACK...RACK.md', ...] At index 0 diff: 'BU_REQTRACK.docx' != 'BU_REQTRACK.md' Left contains 4 more items, first extra item: 'SDS_REQTRACK.md' Use -v to get more diff (tests.integration.test_ti_cli::test_TI_REQTRACK_0090_a_cli_end_to_end)
 
 [Test] TI_REQTRACK_0100_a : IHM pilotée
 
@@ -90,5 +92,9 @@ Version testée : 0.3.0. Campagne du 2026-12-11 : 24 essais pytest du répertoir
 [Resultat] PASS
 
 [Test] TI_REQTRACK_0170_a : Bibliothèque partagée par deux projets
+
+[Resultat] PASS
+
+[Test] TI_REQTRACK_0180_a : Documentation lue en DOCX et contenu riche de bout en bout
 
 [Resultat] PASS

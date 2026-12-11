@@ -275,3 +275,19 @@ Python 3.12, dépendances de `requirements.txt`, pytest, reportlab, Xvfb pour TI
 4. Analyser la copie de la documentation REQTRACK, qui n'utilise que la bibliothèque standard.
 
 [Résultat attendu] Éléments et anomalies attendus pour chaque projet ; après modification, captures recalculées et résultats changés dans les deux projets ; le type du projet l'emporte pour le seul second projet ; décomptes de la documentation inchangés ; empreintes des documents inchangées.
+
+[Test] TI_REQTRACK_0180_a : Documentation lue en DOCX et contenu riche de bout en bout
+
+[Source] AL_REQTRACK_FR_0290_a, AL_REQTRACK_FR_0040_a, AL_REQTRACK_FR_0050_a, AL_REQTRACK_FR_0060_a, AL_REQTRACK_FR_0220_a
+
+[Méthode] T
+
+[Prérequis] Copies de la documentation REQTRACK et de l'exemple de démonstration ; répertoire temporaire.
+
+[Procédure]
+
+1. Pour chaque document du projet de la documentation lu en DOCX, capturer le DOCX et sa source Markdown.
+2. Analyser la copie de la documentation : couverture, anomalies, plan de la SRS et tableaux de ses exigences.
+3. Analyser la copie de la démonstration sans cache puis avec cache, et générer la présentation de sa spécification.
+
+[Résultat attendu] Mêmes identifiants, titres, références et attributs dans le DOCX et dans sa source ; aucun élément ne déborde sur le titre suivant ; 7 liens à 100 %, aucune erreur ; plan de la SRS conforme à ses titres, tableaux rattachés à leurs exigences ; images de la démonstration servies depuis le cache, identiques ; empreintes des documents inchangées.

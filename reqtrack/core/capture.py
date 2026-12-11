@@ -1,7 +1,8 @@
-"""Moteur de capture par expressions régulières (SDD_REQTRACK_FR_0160_a à SDD_REQTRACK_FR_0200_a).
+"""Moteur de capture par expressions régulières (SDD_REQTRACK_FR_0160_a à SDD_REQTRACK_FR_0200_a,
+SDD_REQTRACK_FR_0690_a).
 
 Chaîne : TextSource --titres du type--> --preprocess--> TextSource filtré --split_elements-->
-blocs --references / attributes / section / révisions--> list[Element].
+blocs --references / attributes / section / révisions / tableaux et images--> list[Element].
 """
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ from typing import Callable
 from ..errors import RuleError
 from ..i18n import tr
 from . import structure
-from .model import DocType, Element, Location, Reference, RegexSpec, TextBuilder, TextSource
+from .model import DocType, Element, Heading, ImageRef, Location, Reference, RegexSpec, RichTable, TextBuilder, TextSource
 
 REVISION_VERSIONS = ("final", "original")
 
@@ -33,6 +34,7 @@ class CompiledDocType:
     revision: re.Pattern | None = None
     derived_marker: re.Pattern | None = None
     heading: re.Pattern | None = None
+    numbering: re.Pattern | None = None
 
 
 # --------------------------------------------------------------------------- compilation
@@ -94,6 +96,13 @@ def _steps(dt: DocType) -> list[tuple[str, Callable]]:
     if dt.structure and dt.structure.heading:
         steps.append(("heading", lambda: _require(_compile(dt.structure.heading, n, "structure.heading"),
                                                   ("title", "number"), n, "structure.heading", any_of=True)))
+    if dt.structure and dt.structure.numbering:
+        steps.append(("numbering", lambda: _require(_compile(dt.structure.numbering, n, "structure.numbering"),
+                                                    ("number",), n, "structure.numbering")))
+    if dt.structure and not dt.structure.level_separators:
+        def separators_step():
+            raise RuleError(tr("rule.separators"), n, "structure.level_separators")
+        steps.append(("options", separators_step))
     options = dt.extractor_options or {}
     if "revisions" in options:
         def revisions_step():
@@ -141,7 +150,7 @@ def compile_doc_type(dt: DocType) -> CompiledDocType:
     compiled = CompiledDocType(dt, values["start"], values.get("end"), values["ignore"],
                                values.get("scope_start"), values.get("scope_end"),
                                values["reference"], values["attribute"], values.get("revision"),
-                               values.get("derived"), values.get("heading"))
+                               values.get("derived"), values.get("heading"), values.get("numbering"))
     if len(_COMPILED) > 256:
         _COMPILED.clear()
     _COMPILED[key] = compiled
@@ -160,10 +169,18 @@ def _segment_texts(source: TextSource):
         yield seg, source.locations[i]
 
 
-def _remap(source: TextSource, target: TextSource, mapper: Callable[[int], int]) -> TextSource:
-    """Reporte titres et révisions de ``source`` sur ``target`` (positions converties, ordre conservé)."""
+def _remap(source: TextSource, target: TextSource, mapper: Callable[[int], int],
+           inside: Callable[[int, int], bool] | None = None) -> TextSource:
+    """Reporte titres, révisions, tableaux et images de ``source`` sur ``target`` (positions
+    converties, ordre conservé) ; ``inside(début, fin)`` retient les tableaux et images de la zone
+    conservée, et un tableau réduit à une étendue nulle est retiré."""
     target.headings = [replace(h, offset=mapper(h.offset)) for h in source.headings]
     target.revisions = [replace(r, start=mapper(r.start), end=mapper(r.end)) for r in source.revisions]
+    tables = (t.mapped(mapper) for t in source.tables if inside is None or inside(t.start, t.end))
+    target.tables = [t for t in tables if t.end > t.start]
+    target.images = [replace(i, offset=mapper(i.offset)) for i in source.images
+                     if inside is None or inside(i.offset, i.offset)]
+    target.image_data = source.image_data
     return target
 
 
@@ -176,8 +193,11 @@ def slice_source(source: TextSource, start: int, end: int) -> TextSource:
     def mapper(pos: int) -> int:
         return max(0, min(pos, end) - start)
 
+    def inside(a: int, b: int) -> bool:
+        return b >= start and a <= end if a == b else b > start and a < end
+
     if not source.offsets:
-        return _remap(source, TextSource(source.text[start:end], [], [], list(source.warnings)), mapper)
+        return _remap(source, TextSource(source.text[start:end], [], [], list(source.warnings)), mapper, inside)
     first = max(bisect.bisect_right(source.offsets, start) - 1, 0)
     offsets = [0]
     locations = [source.locations[first]]
@@ -187,7 +207,7 @@ def slice_source(source: TextSource, start: int, end: int) -> TextSource:
         offsets.append(off - start)
         locations.append(loc)
     return _remap(source, TextSource(source.text[start:end], offsets, locations, list(source.warnings)),
-                  mapper)
+                  mapper, inside)
 
 
 def preprocess(source: TextSource, compiled: CompiledDocType) -> TextSource:
@@ -238,15 +258,25 @@ class Block:
     start: int
     end: int
     text: str
+    extent: int = -1          # fin de l'élément avant retrait des blancs finaux (contenu riche)
 
 
-def split_elements(text: str, compiled: CompiledDocType) -> list[Block]:
-    """Découpe le texte : un élément va de son début à sa fin, au début suivant ou à la fin."""
+def split_elements(text: str, compiled: CompiledDocType, headings: list[Heading] | tuple = ()) -> list[Block]:
+    """Découpe le texte : un élément va de son début à sa fin, au début suivant ou à la fin.
+
+    Avec ``stop_at_heading``, un élément s'arrête au premier titre de ``headings`` situé après sa
+    ligne de début ; la règle de fin est cherchée jusque-là, la plus proche l'emporte."""
     starts = list(compiled.start.finditer(text))
+    stop = compiled.doc_type.element.stop_at_heading and bool(headings)
+    offsets = sorted(h.offset for h in headings) if stop else []
     blocks: list[Block] = []
     for i, m in enumerate(starts):
         begin = m.start()
         limit = starts[i + 1].start() if i + 1 < len(starts) else len(text)
+        if stop:
+            k = bisect.bisect_right(offsets, _line_end(text, begin))
+            if k < len(offsets) and offsets[k] < limit:
+                limit = offsets[k]
         finish = limit
         if compiled.end is not None:
             # La fin est incluse dans l'élément ; une fin exclusive s'écrit avec une
@@ -255,7 +285,7 @@ def split_elements(text: str, compiled: CompiledDocType) -> list[Block]:
             if e:
                 finish = e.end()
         body = text[begin:finish].rstrip()
-        blocks.append(Block(m, begin, begin + len(body), body))
+        blocks.append(Block(m, begin, begin + len(body), body, finish))
     return blocks
 
 
@@ -303,19 +333,69 @@ def _line_end(text: str, pos: int) -> int:
     return len(text) if end < 0 else end
 
 
+class RichIndex:
+    """Tableaux et images rencontrant une étendue ; les tableaux de premier niveau ne se recouvrent
+    pas, leurs fins sont donc croissantes."""
+
+    def __init__(self, tables, images) -> None:
+        self.tables = sorted(tables, key=lambda t: t.start)
+        self.ends = [t.end for t in self.tables]
+        self.images = sorted(images, key=lambda i: i.offset)
+        self.offsets = [i.offset for i in self.images]
+
+    def tables_in(self, start: int, end: int) -> list[RichTable]:
+        """Tableaux de [start, end), positions relatives à ``start`` ; d'un tableau qui dépasse
+        l'étendue, seules les lignes d'en-tête et les lignes qui la rencontrent sont gardées."""
+        out: list[RichTable] = []
+        k = bisect.bisect_right(self.ends, start)
+        while k < len(self.tables) and self.tables[k].start < end:
+            t = self.tables[k]
+            k += 1
+            if t.start < start or t.end > end:
+                rows = [r for r, (a, b) in enumerate(t.row_spans)
+                        if r < t.header_rows or (a < end and b > start) or (a == b and start <= a < end)]
+                if not any(r >= t.header_rows for r in rows):
+                    continue
+                t = replace(t.select(rows), start=max(t.start, start), end=min(t.end, end))
+            out.append(t.shifted(-start))
+        return out
+
+    def images_in(self, start: int, end: int) -> list[ImageRef]:
+        lo = bisect.bisect_left(self.offsets, start)
+        hi = bisect.bisect_left(self.offsets, end)
+        return [i.shifted(-start) for i in self.images[lo:hi]]
+
+
+@dataclass
+class Capture:
+    """Résultat de la capture d'un document : éléments, titres du texte prétraité (positions des
+    éléments) et contenu des images par empreinte."""
+
+    elements: list[Element]
+    headings: tuple[Heading, ...] = ()
+    image_data: dict[str, bytes] = field(default_factory=dict, repr=False)
+
+
 def capture(source: TextSource, doc_alias: str, doc_type: DocType) -> list[Element]:
     """Éléments d'un document à partir de son texte extrait."""
+    return capture_document(source, doc_alias, doc_type).elements
+
+
+def capture_document(source: TextSource, doc_alias: str, doc_type: DocType) -> Capture:
+    """Éléments, titres et images d'un document à partir de son texte extrait."""
     compiled = compile_doc_type(doc_type)
-    headings = structure.document_headings(source, doc_type, compiled.heading)
+    headings = structure.document_headings(source, doc_type, compiled.heading, compiled.numbering)
     if headings != source.headings:
         source = replace(source, headings=headings)
     src = preprocess(source, compiled)
     sections = structure.SectionIndex(src.headings)
     revisions = structure.RevisionIndex(src.revisions)
+    rich = RichIndex(src.tables, src.images) if (src.tables or src.images) else None
     elements: list[Element] = []
-    for block in split_elements(src.text, compiled):
+    for block in split_elements(src.text, compiled, src.headings):
         groups = block.match.groupdict()
         touching = revisions.within(block.start, block.end) if src.revisions else []
+        extent = max(block.extent, block.end)
         elements.append(Element(
             doc=doc_alias,
             id=(groups.get("id") or "").strip(),
@@ -330,8 +410,11 @@ def capture(source: TextSource, doc_alias: str, doc_type: DocType) -> list[Eleme
             section=sections.at(block.start, _line_end(src.text, block.start)),
             revisions=len(touching),
             revision_authors=structure.authors(touching),
+            tables=rich.tables_in(block.start, extent) if rich else [],
+            images=rich.images_in(block.start, extent) if rich else [],
         ))
-    return elements
+    used = {i.sha256 for e in elements for i in e.image_refs()}
+    return Capture(elements, tuple(src.headings), {k: v for k, v in src.image_data.items() if k in used})
 
 
 def capture_text(text: str, doc_type: DocType, doc_alias: str = "texte") -> list[Element]:

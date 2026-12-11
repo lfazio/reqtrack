@@ -203,7 +203,9 @@ Particularités des formats :
 - **DOCX** — paragraphes et tableaux dans l'ordre du document, une cellule par ligne.
   L'option `{style_prefix: true}` préfixe chaque paragraphe par son style
   (`[[Exigence]] BESOIN_0001 : Titre`), ce qui permet de filtrer sur le style Word.
-  L'option `{headers_footers: true}` ajoute les en-têtes et pieds de page.
+  L'option `{headers_footers: true}` ajoute les en-têtes et pieds de page. La structure des
+  tableaux et les images sont relevées en plus du texte, qui n'en est pas changé (voir
+  [Tableaux et images Word](#tableaux-et-images-word)).
 - **PDF** — texte page par page. L'option `{engine: auto | pdfplumber | pypdf}` choisit le
   moteur ; la localisation indique la page et la ligne.
 - **JUnit XML** — chaque cas est restitué sous forme de lignes `[testcase] classe::nom`,
@@ -242,8 +244,24 @@ doc_types:
 ```
 
 Le niveau vient du groupe `level`, sinon du nombre de `#` du groupe `hashes`, sinon de la
-profondeur du groupe `number` (`2.1` → 2). L'expression doit contenir un groupe `title` ou
-`number`.
+profondeur du numéro (`2.1` → 2). L'expression doit contenir un groupe `title` ou `number`.
+
+La **numérotation** des titres se règle aussi par type. Par défaut, un numéro est une suite de
+nombres séparés par des points ; `numbering` la remplace par une expression (groupe `number`
+obligatoire, `title` facultatif) appliquée à chaque titre, ceux de l'extracteur compris, et
+`level_separators` donne les caractères qui séparent les niveaux d'un numéro :
+
+```yaml
+doc_types:
+  ANNEXES_WORD:
+    structure:
+      numbering: '^(?:Annexe\s+)?(?P<number>[A-Z](?:\.\d+)*|[IVX]+(?:-\d+)*)\.?\s+(?P<title>\S.*)$'
+      level_separators: '.-'      # « II-3 » est de niveau 2
+```
+
+Un titre que l'expression ne reconnaît pas garde son numéro et son intitulé. Ces réglages se
+modifient aussi dans la page Structure de l'éditeur de type, dont l'essai présente le plan
+obtenu.
 
 ### Documents Word en cours de révision
 
@@ -262,6 +280,41 @@ Un document révisé produit une anomalie d'information `doc_revisions` (nombre 
 auteurs, version analysée). Chaque élément touché porte le nombre et les auteurs de ses
 révisions (détail de l'onglet Éléments, colonne de rapport `revisions`). Limite : une marque
 de paragraphe supprimée ne fusionne pas deux paragraphes.
+
+### Tableaux et images Word
+
+Le descriptif d'une exigence Word garde ses **tableaux** et ses **images** :
+
+- un tableau garde ses lignes, ses cellules, ses fusions (horizontales et verticales) et ses
+  lignes d'en-tête (« Répéter en tête » de Word) ; un tableau imbriqué reste du texte dans sa
+  cellule ;
+- quand chaque ligne d'un tableau est une exigence, chaque élément ne reçoit que ses lignes,
+  précédées des lignes d'en-tête ;
+- une image garde son format, sa taille et son texte de remplacement (`descr`, sinon `title`) ;
+  une image placée dans une suppression suivie n'appartient pas à la version finale ;
+- texte, tableaux et images restent **dans leur ordre du document**, y compris dans une
+  cellule : un paragraphe, un tableau, un schéma, un autre paragraphe… Une image seule dans son
+  paragraphe est affichée à la largeur de la page (ou de sa colonne), une image placée dans une
+  ligne de texte (pictogramme) reste dans cette ligne.
+
+Le texte capturé ne change pas : les règles, les références, les attributs et les empreintes
+restent les mêmes. Les images sont gardées dans le cache, une fois chacune
+(`.reqtrack_cache/images/`). Une image modifiée rend l'élément « modifié » pour l'analyse
+d'impact. L'option d'extraction `{images: false}` ignore les images.
+
+### Fin d'élément au titre suivant
+
+```yaml
+doc_types:
+  SPEC_WORD:
+    element:
+      start: '^(?P<id>EX_\d{4})\s*:\s*(?P<title>.+)$'
+      stop_at_heading: true      # l'élément s'arrête au premier titre qui suit sa ligne de début
+```
+
+Sans expression de fin, un élément s'étend jusqu'au début du suivant. Avec `stop_at_heading`,
+il s'arrête aussi au premier titre reconnu (styles Word, `#` Markdown, signets PDF), quel que
+soit le format. Les types balisés de la bibliothèque standard l'activent.
 
 ## Bibliothèques, types et vérifications génériques
 
@@ -345,7 +398,8 @@ reqtrack-gui [PROJET]
 | Projet | Informations, documents (état de la dernière analyse, ouverture par le système), liens, types de documents (éditeur avec validation des expressions à la frappe et essai sur un document), import et export de types. |
 | Tableau de bord | Vue rapide : documents, éléments, couverture, exigences vérifiées, anomalies, dérivés ; barres de couverture par lien, statuts V&V par document, avancement des documents modificateurs, documents en cours de révision. Chaque indicateur ouvre la vue détaillée correspondante. |
 | Vérifications | Liste des vérifications et formulaire construit d'après les paramètres du type choisi. |
-| Éléments | Arbre document → éléments avec colonnes Section et Révisions, filtre regex (identifiant, titre, texte, section) et filtre de dérivation ; détail en lecture seule (section, révisions, texte, attributs, amont avec statut, aval). |
+| Éléments | Arbre document → éléments avec colonnes Section et Révisions, filtre regex (identifiant, titre, texte, section) et filtre de dérivation ; détail en lecture seule (section, révisions, texte avec ses tableaux et ses images, attributs, amont avec statut, aval). Le menu « Voir dans le document » ouvre l'élément dans l'onglet Document. |
+| Document | Un document lu comme l'original : à gauche son plan (titres et sous-titres, puis éléments à leur place, colorés selon leur statut), à droite sa page (titres hiérarchisés, éléments avec leurs tableaux et leurs images ; un format non affichable, EMF par exemple, est remplacé par un cadre portant son nom). Un clic dans le plan fait défiler la page ; un double clic ouvre l'élément dans l'onglet Éléments. Les préfixes de style (`style_prefix`) n'y sont pas montrés. |
 | Couverture | Lien (taux) → élément amont (vert : couvert, rouge : non couvert) → éléments aval ; éléments dérivés en violet. |
 | Matrice | Matrice amont × aval virtualisée, avec en-têtes figés et infobulle. |
 | Cycle en V | Exigences à gauche par niveau, plans de test à droite, rapports de résultats à côté ; taux de couverture et de vérification ; dérivées en violet. Un clic ouvre les éléments du document. |
@@ -402,11 +456,12 @@ Rapports types (`reqtrack presets`) :
 | `derivees` | Exigences dérivées | — |
 | `impact` | Analyse d'impact | `--param element=DOC:ID` |
 | `comparaison` | Comparaison avec un instantané | `--param snapshot=FICHIER` |
+| `presentation_documents` | Présentation des documents (plan, éléments, tableaux, images) | `--param documents=ALIAS` (facultatif) |
 
 Un rapport personnalisé est une liste de sections décrite dans la clé `reports` du projet, ou
-dans un fichier séparé. Les treize types de section sont : `summary`, `coverage`, `matrix`,
+dans un fichier séparé. Les quatorze types de section sont : `summary`, `coverage`, `matrix`,
 `uncovered`, `elements`, `issues`, `verification_matrix`, `vv_summary`, `failed_tests`,
-`impact`, `diff`, `derived` et `documents_graph`. Chaque section peut préciser :
+`impact`, `diff`, `derived`, `documents_graph` et `document`. Chaque section peut préciser :
 
 - ses documents et ses liens ;
 - ses colonnes, y compris `attr:<nom>`, `section` et `revisions` (« nombre (auteurs) ») ;
@@ -434,10 +489,17 @@ La section `documents_graph` donne le tableau des liens (aval, amont, nature, co
 taux) et celui des documents modificateurs ; en HTML, elle ajoute l'image du graphe des
 documents (SVG intégré).
 
+La section `document` présente chacun de ses documents comme l'original : ses titres, puis
+chaque élément à sa place avec son texte, ses tableaux, ses images et, selon les options
+`attributes` et `status`, ses attributs et son statut V&V. La colonne `text` des autres
+sections rend elle aussi les tableaux et les images d'un élément Word (en XLSX, une image
+devient « [image : texte de remplacement] »).
+
 Caractéristiques des formats de sortie :
 
-- **HTML** autonome : styles intégrés, sommaire, logo et graphe intégrés.
-- **DOCX** : tableaux ombrés selon le statut, sections en paysage pour les matrices.
+- **HTML** autonome : styles intégrés, sommaire, logo, graphe et images intégrés.
+- **DOCX** : tableaux ombrés selon le statut, sections en paysage pour les matrices, tableaux et
+  images des exigences reproduits.
 - **XLSX** : une feuille par tableau, filtres automatiques, volets figés. Une cellule
   commençant par `=` reste du texte, jamais une formule.
 
@@ -521,9 +583,11 @@ utilisent le mode modificateur.
 Le répertoire `docs/` contient la documentation d'ingénierie de l'outil, écrite au format
 qu'il analyse : besoin (BU), SRS, SDS, SDD, plans de test (PTA, PTV, PTI, PTU) et rapports de
 test (RTA, RTV, RTI, RTU). Les rapports sont des documents modificateurs de leur plan : on
-compte 12 documents, 376 éléments et 131 blocs de résultat. Le projet
+compte 12 documents, 401 éléments et 140 blocs de résultat. Le projet
 `docs/reqtrack_docs.rqtk.yaml` les décrit, uniquement avec les types et les vérifications de la
-bibliothèque standard. REQTRACK s'analyse donc lui-même :
+bibliothèque standard. Le besoin, la SRS, la SDS et la SDD y sont lus dans leur version Word
+(`docs/*.docx`) ; les plans et les rapports de test, que la campagne réécrit, restent en
+Markdown. REQTRACK s'analyse donc lui-même :
 
 ```bash
 reqtrack analyse docs/reqtrack_docs.rqtk.yaml
@@ -538,7 +602,8 @@ reqtrack-gui docs/reqtrack_docs.rqtk.yaml
 ```
 
 Les fichiers `docs/*.docx` sont générés à partir des sources Markdown par
-`python3 docs/build_docx.py`.
+`python3 docs/build_docx.py`. Un essai d'intégration vérifie que chaque DOCX lu par le projet
+capture les mêmes éléments, titres, références et attributs que sa source.
 
 ## Développement et tests
 

@@ -66,7 +66,8 @@ def rows(table):
 
 def test_TU_REQTRACK_0310_a_registry_and_header(result):
     assert set(SECTION_BUILDERS) == {"summary", "coverage", "matrix", "uncovered", "elements", "issues",
-                                     "verification_matrix", "vv_summary", "failed_tests", "impact", "diff", "documents_graph", "derived"}
+                                     "verification_matrix", "vv_summary", "failed_tests", "impact", "diff", "documents_graph", "derived",
+                                     "document"}
     assert SECTION_BUILDERS["elements"].accepts("attr:justification")
     assert not SECTION_BUILDERS["elements"].accepts("attr:") and not SECTION_BUILDERS["coverage"].accepts("id")
     data = build_report(result, preset("anomalies"), now=NOW)
@@ -250,7 +251,7 @@ def test_TU_REQTRACK_0310_a_spec_errors(result):
 
 
 def test_TU_REQTRACK_0310_a_presets(result, tmp_path):
-    assert preset_names() == list(PRESETS) and len(PRESETS) == 11
+    assert preset_names() == list(PRESETS) and len(PRESETS) == 12
     snap = save_snapshot(result, tmp_path / "s.yaml")
     params = {"impact": {"element": "UP:A_1_a"}, "comparaison": {"snapshot": str(snap)}}
     for name in preset_names():

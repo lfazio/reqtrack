@@ -8,15 +8,14 @@ d'essai, puis extrait et capture un document choisi dans un fil séparé, en lec
 """
 from __future__ import annotations
 
-import copy
 import tkinter as tk
 from tkinter import ttk
 
 from ..compat import yaml_error_types, yaml_load
 from ..core import library as libs
-from ..core.capture import capture, rule_errors
+from ..core.capture import capture_document, rule_errors
 from ..core.model import (LINK_KINDS, ROLES, AttributeRule, DerivedRule, DocType, ElementRule, ReferenceRule,
-                          RegexSpec, TypeParam)
+                          RegexSpec, StructureRule, TypeParam)
 from ..errors import ProjectError
 from ..extractors import extract
 from ..extractors.base import extractor_names
@@ -60,10 +59,12 @@ def flow_mapping(data: dict) -> str:
     return "{" + ", ".join(f"{k}: {_flow_value(v)}" for k, v in data.items()) + "}"
 
 
-def trial_capture(dt: DocType, path) -> tuple[list, list[str]]:
-    """Extraction + capture d'un document avec le type en cours d'édition (aucune écriture)."""
+def trial_capture(dt: DocType, path) -> tuple[list, list[str], list]:
+    """Extraction + capture d'un document avec le type en cours d'édition (aucune écriture) :
+    éléments, avertissements de l'extracteur et titres retenus (plan obtenu)."""
     source = extract(path, dt.extractor_options, dt.extractor)
-    return capture(source, "essai", dt), list(source.warnings)
+    result = capture_document(source, "essai", dt)
+    return result.elements, list(source.warnings), list(result.headings)
 
 
 # --------------------------------------------------------------------------- listes de règles
@@ -337,7 +338,6 @@ class DocTypeEditor(ModalDialog):
         self.trial_elements: list = []
         self.trial_error = ""
         dt = doc_type or DocType("NOUVEAU_TYPE", ElementRule(RegexSpec(r"^(?P<id>REQ_\d+)\s*:\s*(?P<title>.+)$")))
-        self.structure = copy.deepcopy(dt.structure)      # sans éditeur dédié : conservée telle quelle
         self.geometry("980x720")
         pages = ttk.Notebook(self.body)
         pages.pack(fill="both", expand=True)
@@ -345,6 +345,7 @@ class DocTypeEditor(ModalDialog):
         pages.add(self._general(pages, dt), text=tr("gui.type.page.general"))
         pages.add(self._rules(pages, dt), text=tr("gui.type.page.rules"))
         pages.add(self._params(pages, dt), text=tr("gui.type.page.params"))
+        pages.add(self._structure(pages, dt), text=tr("gui.type.page.structure"))
         self.trial_page = self._trial(pages, dt)
         pages.add(self.trial_page, text=tr("gui.type.page.trial"))
 
@@ -384,9 +385,12 @@ class DocTypeEditor(ModalDialog):
         values = {"start": dt.element.start, "end": dt.element.end, "scope_start": dt.scope_start,
                   "scope_end": dt.scope_end, "revision": dt.revision,
                   "derived": dt.derived.marker if dt.derived else None}
+        self.stop_at_heading = tk.BooleanVar(self, dt.element.stop_at_heading)
         for key, field in self.regex.items():
             field.set_spec(values[key])
             add(tr(f"gui.type.{key}"), field)
+            if key == "end":
+                add(tr("gui.type.stop_at_heading"), ttk.Checkbutton(frame, variable=self.stop_at_heading))
         add(tr("gui.type.justification"), ttk.Entry(frame, textvariable=self.justification, width=30))
         add(tr("gui.type.verdict_attribute"), ttk.Entry(frame, textvariable=self.verdict_attribute, width=30))
         add(tr("gui.type.verdict_map"), ttk.Entry(frame, textvariable=self.verdict_map))
@@ -410,6 +414,36 @@ class DocTypeEditor(ModalDialog):
         self.params.pack(fill="both", expand=True)
         return frame
 
+    def _structure(self, parent, dt: DocType) -> ttk.Frame:
+        """Titres et numérotation : expression de titre, expression de numérotation, séparateurs
+        des niveaux d'un numéro, niveau maximal (SDD_REQTRACK_FR_0450_a)."""
+        rule = dt.structure or StructureRule()
+        frame = ttk.Frame(parent, padding=PAD)
+        frame.columnconfigure(1, weight=1)
+        self.heading_field = RegexField(frame, any_groups=("title", "number"), optional=True)
+        self.heading_field.set_spec(rule.heading)
+        self.numbering_field = RegexField(frame, groups=("number",), optional=True)
+        self.numbering_field.set_spec(rule.numbering)
+        self.level_separators = tk.StringVar(self, rule.level_separators)
+        self.max_level = tk.StringVar(self, str(rule.max_level))
+        rows = ((tr("gui.type.heading"), self.heading_field),
+                (tr("gui.type.numbering"), self.numbering_field),
+                (tr("gui.type.level_separators"), ttk.Entry(frame, textvariable=self.level_separators, width=10)),
+                (tr("gui.type.max_level"), ttk.Spinbox(frame, from_=1, to=9, textvariable=self.max_level,
+                                                        width=5, state="readonly")))
+        for row, (label, widget) in enumerate(rows):
+            ttk.Label(frame, text=label).grid(row=row, column=0, sticky="nw", padx=PAD, pady=2)
+            widget.grid(row=row, column=1, sticky="w" if row > 1 else "ew", pady=2)
+        ttk.Label(frame, text=tr("gui.type.structure_help"), foreground="#555", justify="left",
+                  wraplength=820).grid(row=len(rows), column=0, columnspan=2, sticky="w", padx=PAD, pady=(PAD, 0))
+        return frame
+
+    def structure_rule(self) -> StructureRule | None:
+        """Structure saisie ; None si elle reste aux valeurs par défaut (rien n'est enregistré)."""
+        rule = StructureRule(self.heading_field.get_spec(), int(self.max_level.get() or 6),
+                             self.numbering_field.get_spec(), self.level_separators.get())
+        return None if rule.is_default() else rule
+
     def _trial_values(self, dt: DocType) -> str:
         """Valeurs d'essai proposées : celles du premier document du projet qui utilise ce type."""
         if self.project is None or not dt.params:
@@ -429,11 +463,20 @@ class DocTypeEditor(ModalDialog):
         ttk.Button(top, text=tr("gui.type.try"), command=self.try_document).pack(side="left")
         self.trial_status = ttk.Label(top, text="")
         self.trial_status.pack(side="left", padx=PAD)
-        self.trial_view = ScrolledTree(frame, [("id", tr("report.col.id"), 200), ("title", tr("report.col.title"), 300),
-                                               ("location", tr("report.col.location"), 110),
-                                               ("references", tr("report.col.references"), 200),
-                                               ("attributes", tr("gui.type.attributes"), 250)], height=18)
-        self.trial_view.pack(fill="both", expand=True, pady=PAD)
+        panes = ttk.PanedWindow(frame, orient="horizontal")
+        panes.pack(fill="both", expand=True, pady=PAD)
+        self.trial_view = ScrolledTree(panes, [("id", tr("report.col.id"), 115), ("title", tr("report.col.title"), 165),
+                                               ("location", tr("report.col.location"), 85),
+                                               ("references", tr("report.col.references"), 115),
+                                               ("attributes", tr("gui.type.attributes"), 110)], height=18)
+        panes.add(self.trial_view, weight=3)
+        self.trial_outline = ScrolledTree(panes, [("level", tr("gui.type.level"), 60)], height=18)
+        self.trial_outline.tree.configure(show="tree headings")
+        self.trial_outline.tree.heading("#0", text=tr("gui.type.trial_outline"))
+        self.trial_outline.tree.column("#0", width=230, stretch=True)
+        self.trial_outline.tree.column("level", width=60, minwidth=55, stretch=False)
+        panes.add(self.trial_outline, weight=2)
+        self.trial_headings: list = []
         return frame
 
     # ------------------------------------------------------------------ construction du type
@@ -449,7 +492,7 @@ class DocTypeEditor(ModalDialog):
         if spec["derived"] is not None:
             derived = DerivedRule(spec["derived"], self.justification.get().strip())
         return DocType(
-            name=name, role=self.role.get(), element=ElementRule(spec["start"], spec["end"]),
+            name=name, role=self.role.get(), element=ElementRule(spec["start"], spec["end"], self.stop_at_heading.get()),
             extractor=self.extractor.get() or None,
             extractor_options=inline_mapping(self.options.get(), tr("gui.type.options")),
             ignore_lines=list(self.ignore_lines.items), scope_start=spec["scope_start"], scope_end=spec["scope_end"],
@@ -458,10 +501,15 @@ class DocTypeEditor(ModalDialog):
             verdict_map={str(k): str(v) for k, v in
                          inline_mapping(self.verdict_map.get(), tr("gui.type.verdict_map")).items()},
             date_attribute=self.date_attribute.get().strip() or None, derived=derived,
-            structure=self.structure, params=self.params.mapping())
+            structure=self.structure_rule(), params=self.params.mapping())
 
     def errors(self) -> list[str]:
         errors = [f"{tr('gui.type.' + k)} : {f.error}" for k, f in self.regex.items() if not f.valid]
+        for key, field in (("heading", self.heading_field), ("numbering", self.numbering_field)):
+            if not field.valid:
+                errors.append(f"{tr('gui.type.' + key)} : {field.error}")
+        if not self.level_separators.get():
+            errors.append(f"{tr('gui.type.level_separators')} : {tr('rule.separators')}")
         for lst in (self.references, self.attributes, self.ignore_lines):
             errors += lst.errors()
         if errors:
@@ -513,15 +561,26 @@ class DocTypeEditor(ModalDialog):
             return
         for message in self.trial_worker.poll():
             if message[0] == "done":
-                self.show_trial(*message[1])
+                elements, warnings, headings = message[1]
+                self.show_trial(elements, warnings, headings=headings)
             else:
                 self.show_trial([], [], str(message[1]))
         if not self.trial_worker.finished:
             self.after(100, self._poll_trial)
 
-    def show_trial(self, elements: list, warnings: list[str], error: str = "") -> None:
+    def show_trial(self, elements: list, warnings: list[str], error: str = "", headings=()) -> None:
         self.trial_elements, self.trial_error = list(elements), error
+        self.trial_headings = list(headings)
         self.trial_view.clear()
+        self.trial_outline.clear()
+        stack: list[tuple[int, str]] = []                  # (niveau, ligne) des titres englobants
+        for h in self.trial_headings:
+            while stack and stack[-1][0] >= h.level:
+                stack.pop()
+            label = f"{h.number} {h.title}".strip()
+            iid = self.trial_outline.tree.insert(stack[-1][1] if stack else "", "end", text=label,
+                                                 values=(h.level,), open=True)
+            stack.append((h.level, iid))
         for i, e in enumerate(elements):
             refs = ", ".join(r.target for r in e.references)
             attrs = "; ".join(f"{k}={', '.join(v)}" for k, v in e.attributes.items())
@@ -529,7 +588,7 @@ class DocTypeEditor(ModalDialog):
         if error:
             text = tr("gui.type.trial_error", error=error)
         else:
-            text = tr("gui.type.trial_done", count=len(elements))
+            text = tr("gui.type.trial_done", count=len(elements), headings=len(self.trial_headings))
             if warnings:
                 text += " — " + "; ".join(warnings[:3])
         self.trial_status.configure(text=text, foreground="#c62828" if error else "")

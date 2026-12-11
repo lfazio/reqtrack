@@ -11,7 +11,7 @@ from reqtrack.core.model import Derivation as D
 from reqtrack.core.project_io import load_project
 from reqtrack.reports import build_report, preset
 
-from _docs import edit_element, replace_source
+from _docs import edit_element, rebuild_docx, replace_source
 
 X = ("SRS", "SP_REQTRACK_FR_0301_a")      # modifiée
 Y = ("SDS", "AL_REQTRACK_FR_0050_a")      # supprimée
@@ -22,6 +22,9 @@ IMPACTED = {
     ("PTV", "TV_REQTRACK_0100_a"), ("PTI", "TI_REQTRACK_0030_a"),
     *(("SDD", f"SDD_REQTRACK_FR_{n:04d}_a") for n in range(120, 201, 10)),
     *(("PTU", f"TU_REQTRACK_{n:04d}_a") for n in (80, 130, 140, 150, 160, 170, 180, 190)),
+    # contenu riche des documents Word (lot I) : extraction des tableaux et images, rattachement
+    ("SDD", "SDD_REQTRACK_FR_0680_a"), ("SDD", "SDD_REQTRACK_FR_0690_a"),
+    ("PTU", "TU_REQTRACK_0500_a"), ("PTI", "TI_REQTRACK_0180_a"),
 }
 # Les rapports de test sont des documents modificateurs : leurs blocs complètent les cas des plans
 # et ne sont pas des éléments du graphe, l'impact s'arrête donc aux cas de test.
@@ -35,6 +38,7 @@ def _new_version(docs_copy):
     sdd = d / "SDD_REQTRACK.md"
     sdd.write_text(sdd.read_text(encoding="utf-8") + "\n## Ajout\n\n[Exigence] SDD_REQTRACK_FR_0999_a : "
                    "Nouvel élément\n\nDescription.\n\n[Source] AL_REQTRACK_FR_0040_a\n", encoding="utf-8")
+    rebuild_docx(sdd)                                       # la SDD est lue en DOCX
 
 
 def test_TI_REQTRACK_0060_a_impact_and_diff(docs_copy, tmp_path):
@@ -58,7 +62,8 @@ def test_TI_REQTRACK_0060_a_impact_and_diff(docs_copy, tmp_path):
     assert set(diff.impacted) == IMPACTED and len(diff.impacted) == len(IMPACTED)
     # la suppression rend inconnues les références vers Y
     unknown = {(i.doc, i.element) for i in r2.issues if i.code == "unknown_reference"}
-    assert unknown == {("SDD", f"SDD_REQTRACK_FR_{n:04d}_a") for n in range(160, 201, 10)} | {("PTI", "TI_REQTRACK_0030_a")}
+    assert unknown == {("SDD", f"SDD_REQTRACK_FR_{n:04d}_a") for n in (*range(160, 201, 10), 690)} | \
+        {("PTI", "TI_REQTRACK_0030_a"), ("PTI", "TI_REQTRACK_0180_a")}
     assert diff_snapshot(r2, {"elements": {}}).added and diff_snapshot(r1, load_snapshot(snap)).empty
 
 

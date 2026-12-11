@@ -295,3 +295,19 @@ Ce plan décrit les tests d'acceptation (recette) de REQTRACK, qui démontrent q
 4. Adapter dans le nouveau projet un type de la bibliothèque ; analyser.
 
 [Résultat attendu] La documentation est analysée sans type propre au projet, avec les mêmes résultats ; le nouveau projet obtient les mêmes éléments et anomalies que la démonstration sans redéfinir ses types ; l'adaptation ne touche que le nouveau projet ; aucun document n'est modifié.
+
+[Test] TA_REQTRACK_0018_a : Lecture d'une spécification Word avec tableaux et images
+
+[Source] BU_REQTRACK_0028, BU_REQTRACK_0029
+
+[Méthode] D
+
+[Prérequis] Copie de l'exemple de démonstration ; affichage virtuel.
+
+[Procédure]
+
+1. Ouvrir la copie dans l'IHM, analyser, puis lire la spécification Word dans l'onglet Document.
+2. Ouvrir dans l'onglet Éléments l'exigence comportant un tableau et celle comportant un schéma.
+3. Générer la présentation de la spécification en HTML et en DOCX.
+
+[Résultat attendu] La spécification se lit dans son plan, titres et sous-titres compris, avec ses tableaux et son schéma ; le détail des exigences les présente ; les rapports les contiennent ; aucun document n'est modifié.

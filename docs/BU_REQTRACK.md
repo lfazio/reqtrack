@@ -129,3 +129,11 @@ L'utilisateur a besoin d'une vue graphique des documents du projet et des liens 
 [Besoin] BU_REQTRACK_0027 : Types d'analyse et vérifications partagés
 
 L'utilisateur a besoin de définir une seule fois la manière de reconnaître les éléments d'une convention documentaire, ainsi que les vérifications qui s'y appliquent. Il veut paramétrer ces définitions génériques (préfixe des identifiants, balises…) et les partager entre les documents d'un projet et entre plusieurs projets. Il garde la possibilité de définir ou d'adapter des types de documents et des vérifications propres à un projet.
+
+[Besoin] BU_REQTRACK_0028 : Tableaux et images des exigences Word
+
+Dans les documents Word, la description d'une exigence comporte souvent des tableaux (seuils, cas, états) et des images (schémas, chronogrammes). L'utilisateur a besoin que ces tableaux et ces images soient importés avec l'exigence qu'ils décrivent, qu'il les retrouve dans l'interface et dans les rapports, et qu'une modification d'une image soit prise en compte comme une modification de l'exigence.
+
+[Besoin] BU_REQTRACK_0029 : Lecture des exigences dans le plan de leur document
+
+L'utilisateur a besoin de lire les éléments capturés d'un document dans l'ordre et le plan de ce document, titres et sous-titres compris, comme s'il lisait le document initial. Il passe de cette lecture à l'analyse de chaque élément, et peut produire la même présentation dans un rapport.

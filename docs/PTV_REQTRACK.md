@@ -314,6 +314,40 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 
 [Résultat attendu] Section de chaque élément égale au chemin des titres englobants ; règles du type appliquées et niveau limité ; sections identiques depuis le cache ; rapport limité aux éléments de la section.
 
+[Test] TV_REQTRACK_0510_a : Numérotation des titres modifiable
+
+[Source] SP_REQTRACK_FR_0314_a
+
+[Méthode] T, D
+
+[Prérequis] Projet d'essai à deux documents : un DOCX dont les titres Word sont numérotés « A », « A.1 » et « Annexe B », et un Markdown dont les titres « II », « II-1 » et « II-2 » sont des lignes ordinaires, reconnues par une expression de titre ; affichage virtuel.
+
+[Procédure]
+
+1. Analyser les documents avec la numérotation par défaut ; lire le plan et les sections.
+2. Définir dans le fichier projet une expression de numérotation et des séparateurs de niveaux ; analyser de nouveau ; générer la présentation des documents.
+3. Dans l'IHM, ouvrir l'éditeur du type, modifier la page Structure, essayer le type sur le document, valider, puis analyser et afficher l'onglet Document.
+
+[Résultat attendu] Avec la numérotation par défaut, seuls les numéros décimaux sont reconnus ; avec les réglages du type, chaque titre a son numéro, son intitulé et son niveau ; sections, plan et rapport les reprennent ; l'éditeur modifie la structure sans éditer le YAML, l'essai présente le plan attendu ; documents inchangés ; captures d'écran jointes.
+
+[Test] TV_REQTRACK_0490_a : Tableaux et images des exigences Word
+
+[Source] SP_REQTRACK_FR_0312_a, SP_REQTRACK_FR_0313_a, SP_REQTRACK_FR_0407_a, SP_REQTRACK_FR_0215_a, SP_REQTRACK_FR_1010_a
+
+[Méthode] T
+
+[Prérequis] Copie de l'exemple de démonstration, dont la spécification Word comporte un schéma de la chaîne d'acquisition (EXF-001, ligne d'un tableau d'exigences) et un tableau de délais (ENF-002).
+
+[Procédure]
+
+1. Analyser la copie ; lire le contenu riche d'EXF-001 et d'ENF-002.
+2. Générer le rapport `presentation_documents` et un rapport d'éléments comportant la colonne texte, en HTML, DOCX et XLSX ; relire les fichiers.
+3. Prendre un instantané, remplacer dans une copie le schéma par une autre image, réanalyser et comparer.
+4. Analyser un DOCX dont chaque ligne d'un tableau est une exigence, et un DOCX dont les exigences sont suivies de titres.
+5. Analyser un DOCX dont la description d'une exigence mêle paragraphes, deux tableaux, un schéma, un pictogramme placé dans une phrase et une cellule à texte et image entremêlés ; générer sa présentation en HTML et DOCX et relire les fichiers.
+
+[Résultat attendu] Le tableau et le schéma sont rattachés à leur exigence, texte, références et attributs inchangés ; les rapports HTML et DOCX contiennent tableaux et images, le XLSX leur texte ; seul EXF-001 est modifié dans la comparaison ; chaque exigence d'un tableau ne reçoit que sa ligne et l'en-tête ; aucune exigence ne déborde sur le titre suivant ; le contenu entremêlé est restitué dans son ordre du document, le pictogramme dans sa phrase, dans la capture comme dans les rapports.
+
 ### 3.3 Capture et traçabilité
 
 [Test] TV_REQTRACK_0160_a : Découpage et contenu des éléments
@@ -639,6 +673,23 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 
 [Résultat attendu] Toutes les opérations sont réalisables sans éditer le YAML ; les origines, paramètres et redéfinitions sont affichés ; l'analyse utilise les valeurs saisies ; la bibliothèque exportée est relisible ; captures d'écran jointes.
 
+[Test] TV_REQTRACK_0500_a : Vue Document
+
+[Source] SP_REQTRACK_FR_0918_a
+
+[Méthode] D
+
+[Prérequis] IHM lancée sur une copie de l'exemple de démonstration, puis sur une copie de la documentation REQTRACK, puis sur un projet d'essai dont la spécification Word mêle texte, tableaux et images dans la description d'une exigence.
+
+[Procédure]
+
+1. Ouvrir l'onglet Document sur la spécification de la démonstration ; parcourir le plan ; choisir ENF-002.
+2. Ouvrir EXF-001 dans l'onglet Éléments par un double clic, puis revenir par « Voir dans le document ».
+3. Afficher la SRS de la documentation REQTRACK dans l'onglet Document.
+4. Afficher la spécification du projet d'essai dans l'onglet Document, puis le détail de son exigence à contenu entremêlé dans l'onglet Éléments.
+
+[Résultat attendu] Le plan reproduit les titres du document, les éléments à leur place ; la page présente titres, éléments, tableaux et images comme dans le document initial ; la navigation fonctionne dans les deux sens ; le contenu entremêlé apparaît dans son ordre du document, le pictogramme dans sa phrase, y compris dans les cellules ; captures d'écran jointes.
+
 ### 3.7 Rapports et ligne de commande
 
 [Test] TV_REQTRACK_0310_a : Rapports types et formats
@@ -654,7 +705,7 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 1. Générer chaque rapport type dans chaque format avec logo.
 2. Relire le HTML (absence de ressource externe, sommaire, classes de statut), le DOCX (titres, tableaux) et le XLSX (feuilles, filtres, volets figés, remplissages) par programme.
 
-[Résultat attendu] Trente-trois fichiers produits (onze rapports types, trois formats), conformes aux caractéristiques attendues, avec titre, auteur, date, projet, version et logo.
+[Résultat attendu] Trente-six fichiers produits (douze rapports types, trois formats), conformes aux caractéristiques attendues, avec titre, auteur, date, projet, version et logo.
 
 [Test] TV_REQTRACK_0370_a : Rapport des exigences dérivées
 

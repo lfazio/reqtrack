@@ -26,6 +26,7 @@ sys.path.insert(1, str(ROOT / "tests"))
 
 from PIL import ImageGrab                                        # noqa: E402
 
+from reqtrack.core.model import RegexSpec                         # noqa: E402
 from reqtrack.gui.app import App                                # noqa: E402
 from reqtrack.gui.report_wizard import ReportWizard             # noqa: E402
 from reqtrack.reports import generate_report, preset            # noqa: E402
@@ -45,7 +46,8 @@ def copy_demo(name: str = "demo") -> Path:
 def copy_docs() -> Path:
     target = WORK / "docs"
     target.mkdir()
-    for path in (ROOT / "docs").glob("*_REQTRACK.md"):
+    # sources Markdown et DOCX : le besoin, la SRS, la SDS et la SDD sont lus dans leur version Word
+    for path in (*(ROOT / "docs").glob("*_REQTRACK.md"), *(ROOT / "docs").glob("*_REQTRACK.docx")):
         shutil.copy2(path, target / path.name)
     shutil.copy2(ROOT / "docs" / "reqtrack_docs.rqtk.yaml", target)
     return target / "reqtrack_docs.rqtk.yaml"
@@ -105,6 +107,10 @@ def demo_tour(app, project: Path) -> None:
     editor.pages.select(1)
     editor.references.view.tree.selection_set("0")
     shot(editor, "04_type_regles")
+    editor.pages.select(3)
+    editor.numbering_field.set_spec(RegexSpec(r"^(?P<number>\d+(?:\.\d+)*)\.?\s+(?P<title>\S.*)$"))
+    shot(editor, "05d_type_structure")
+    editor.numbering_field.set_spec(None)
     editor.try_document(project.parent / "conception.pdf")
     wait(app, lambda: editor.trial_worker is None or editor.trial_worker.finished)
     settle(editor, 0.5)
@@ -132,6 +138,15 @@ def demo_tour(app, project: Path) -> None:
     shot(app, "08_elements")
     app.tab("elements").select(("SPEC", "EXF-002"))
     shot(app, "25_element_revise")
+
+    document = app.tab("document")
+    app.select_tab("document")
+    document.show("SPEC")
+    wait(app, lambda: not document.rendering)
+    document.select(("SPEC", "EXF-001"))
+    shot(app, "08b_document")
+    app.select_element(("SPEC", "ENF-002"))
+    shot(app, "08c_detail_tableau")
 
     coverage = app.tab("coverage")
     app.select_tab("coverage")
@@ -288,6 +303,7 @@ def main() -> int:
         gc.collect()                         # variables Tk libérées par le fil principal
     html_report(docs)
     html_report(docs, "27_graphe_rapport", "synthese_couverture", "figure.graph svg")
+    html_report(demo, "08d_presentation_rapport", "presentation_documents")
     shutil.rmtree(WORK, ignore_errors=True)
     return 0
 

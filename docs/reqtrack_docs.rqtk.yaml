@@ -22,24 +22,27 @@ libraries: []
 
 doc_types: {}
 
+# Besoin, SRS, SDS et SDD sont lus dans leurs versions Word (DOCX). Les fichiers Markdown de même
+# nom en sont les sources : les DOCX sont régénérés par « python docs/build_docx.py » après chaque
+# modification d'une source, jamais par REQTRACK. Plans et rapports de test restent en Markdown.
 documents:
   - alias: BU
-    path: BU_REQTRACK.md
+    path: BU_REQTRACK.docx
     type: EXIGENCE_BALISEE
     description: Expression de besoin
     params: {balise: Besoin, identifiant: 'BU_REQTRACK_\d{4}'}
   - alias: SRS
-    path: SRS_REQTRACK.md
+    path: SRS_REQTRACK.docx
     type: EXIGENCE_BALISEE
     description: Spécification des exigences logicielles
     params: {identifiant: 'SP_REQTRACK_(?:FR|NFR)_\d{4}_[a-z]', source: 'BU_REQTRACK_\d{4}'}
   - alias: SDS
-    path: SDS_REQTRACK.md
+    path: SDS_REQTRACK.docx
     type: EXIGENCE_BALISEE
     description: Conception architecturale
     params: {identifiant: 'AL_REQTRACK_(?:FR|NFR)_\d{4}_[a-z]', source: 'SP_REQTRACK_(?:FR|NFR)_\d{4}_[a-z]'}
   - alias: SDD
-    path: SDD_REQTRACK.md
+    path: SDD_REQTRACK.docx
     type: EXIGENCE_BALISEE
     description: Conception détaillée
     params: {identifiant: 'SDD_REQTRACK_(?:FR|NFR)_\d{4}_[a-z]', source: 'AL_REQTRACK_(?:FR|NFR)_\d{4}_[a-z]'}

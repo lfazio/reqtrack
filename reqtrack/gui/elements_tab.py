@@ -1,8 +1,9 @@
-"""Onglet Éléments (SDD_REQTRACK_FR_0470_a).
+"""Onglet Éléments (SDD_REQTRACK_FR_0470_a, SDD_REQTRACK_FR_0720_a).
 
 Arbre document → éléments, rempli à l'ouverture de chaque document (réactivité sur les grands
 projets) ; filtre regex différé de 300 ms (identifiant, titre, texte, section) et filtre de
-dérivation ; section et révisions en colonnes ; détail en lecture seule.
+dérivation ; section et révisions en colonnes ; détail en lecture seule, tableaux et images de
+l'élément compris.
 """
 from __future__ import annotations
 
@@ -11,8 +12,10 @@ import tkinter as tk
 from tkinter import ttk
 
 from ..core.model import Derivation, Element
+from ..core.richtext import element_blocks, uses_style_prefix
 from ..i18n import tr
 from .base import Tab
+from .rich_view import RichRenderer
 from .widgets import DERIVED_COLOR, KO_COLOR, OK_COLOR, PAD, Debouncer, ScrolledTree, set_text
 
 FILTER_DELAY = 300
@@ -26,6 +29,12 @@ def status_label(result, element: Element) -> str:
 
 def element_detail(result, element: Element) -> str:
     """Texte du panneau de détail d'un élément (lecture seule)."""
+    before, after = element_detail_parts(result, element)
+    return "\n".join(before + [element.text] + after)
+
+
+def element_detail_parts(result, element: Element) -> tuple[list[str], list[str]]:
+    """Lignes du détail avant et après le texte de l'élément (le texte peut être rendu enrichi)."""
     g = result.graph
     lines = [f"{element.doc}:{element.id} — {element.title}",
              tr("gui.detail.location", location=element.location.label() or "—")]
@@ -45,7 +54,8 @@ def element_detail(result, element: Element) -> str:
     status = status_label(result, element)
     if status:
         lines.append(tr("gui.detail.vstatus", status=status))
-    lines += ["", tr("gui.detail.text"), element.text, ""]
+    lines += ["", tr("gui.detail.text")]
+    before, lines = lines, [""]
     attributes = element.all_attributes()
     if attributes:
         lines.append(tr("gui.detail.attributes"))
@@ -71,7 +81,7 @@ def element_detail(result, element: Element) -> str:
     lines += [f"  {e.down.doc}:{e.down.id} ({e.kind}) — {e.down.title}" for e in children]
     if not children:
         lines.append("  " + tr("gui.none"))
-    return "\n".join(lines)
+    return before, lines
 
 
 class ElementsTab(Tab):
@@ -116,6 +126,7 @@ class ElementsTab(Tab):
         panes.add(self.view, weight=3)
         self.detail = tk.Text(panes, wrap="word", width=60, state="disabled", font="TkDefaultFont")
         panes.add(self.detail, weight=2)
+        self.detail_renderer = RichRenderer(self.detail)
         for tag, color in (("derived", DERIVED_COLOR), ("failed", KO_COLOR), ("verified", OK_COLOR)):
             self.view.tree.tag_configure(tag, foreground=color)
         self.view.tree.tag_configure("doc", font="TkHeadingFont")
@@ -125,6 +136,7 @@ class ElementsTab(Tab):
         self.menu = tk.Menu(self, tearoff=False)
         self.menu.add_command(label=tr("gui.btn.open_doc"), command=self.open_selected_document)
         self.menu.add_command(label=tr("gui.btn.impact"), command=self.impact_selected)
+        self.menu.add_command(label=tr("gui.btn.show_in_document"), command=self.show_selected_in_document)
         self._clear_maps()
         self.pattern: re.Pattern | None = None
 
@@ -185,6 +197,7 @@ class ElementsTab(Tab):
         tree = self.view.tree
         self.view.clear()
         self._clear_maps()
+        self.detail_renderer.clear()
         set_text(self.detail, "")
         if self.result is None:
             self.count_label.configure(text=tr("gui.need_analysis"))
@@ -250,7 +263,15 @@ class ElementsTab(Tab):
     def _on_select(self) -> None:
         key = self.selected_key()
         element = self.result.graph.element(key) if key and self.result else None
-        set_text(self.detail, element_detail(self.result, element) if element else "")
+        self.detail_renderer.clear()
+        if element is None or not element.rich:
+            set_text(self.detail, element_detail(self.result, element) if element else "")
+            return
+        before, after = element_detail_parts(self.result, element)
+        self.detail_renderer.store = getattr(self.result, "images", None)
+        self.detail_renderer.insert("\n".join(before) + "\n")
+        self.detail_renderer.blocks(element_blocks(element, uses_style_prefix(self.result, element.key[0])))
+        self.detail_renderer.insert("\n".join(after))
 
     def select(self, key: tuple) -> bool:
         if self.result is None or self.result.graph.element(key) is None:
@@ -282,7 +303,8 @@ class ElementsTab(Tab):
         return True
 
     def detail_text(self) -> str:
-        return self.detail.get("1.0", "end-1c")
+        """Texte du détail affiché, tableaux et images incorporés compris."""
+        return self.detail_renderer.plain_text()
 
     # ------------------------------------------------------------------ menu contextuel
     def _context_menu(self, event) -> None:
@@ -308,3 +330,8 @@ class ElementsTab(Tab):
         key = self.selected_key()
         if key is not None:
             self.app.show_impact(key)
+
+    def show_selected_in_document(self) -> None:
+        key = self.selected_key()
+        if key is not None:
+            self.app.show_in_document(key)

@@ -6,7 +6,7 @@
 | Date | 2026-12-11 |
 | Plan exécuté | PTU_REQTRACK |
 | Niveau vérifié | SDD_REQTRACK |
-| Version du logiciel | 0.3.0 |
+| Version du logiciel | 0.4.0 |
 | Statut | Campagne exécutée |
 
 ## 1. Objet
@@ -17,11 +17,11 @@ Ce rapport consigne les résultats de l'exécution du plan PTU_REQTRACK. Il est 
 
 Rapport généré par REQTRACK à partir de « junit_unit.xml » le 2026-12-11.
 
-Version testée : 0.3.0. Campagne du 2026-12-11 : 288 essais pytest du répertoire `tests/unit` (288 réussis, 0 en échec, 0 non exécutés), Python 3.12.3 sous Linux. Un cas est PASS si tous ses essais réussissent, FAIL sinon (échec ou essai non exécuté), avec la justification.
+Version testée : 0.4.0. Campagne du 2026-12-11 : 317 essais pytest du répertoire `tests/unit` (317 réussis, 0 en échec, 0 non exécutés), Python 3.12.3 sous Linux. Un cas est PASS si tous ses essais réussissent, FAIL sinon (échec ou essai non exécuté), avec la justification.
 
 | Cas | PASS | FAIL |
 |---|---|---|
-| 49 | 49 | 0 |
+| 53 | 53 | 0 |
 
 ## 3. Résultats
 
@@ -218,5 +218,21 @@ Version testée : 0.3.0. Campagne du 2026-12-11 : 288 essais pytest du répertoi
 [Resultat] PASS
 
 [Test] TU_REQTRACK_0490_a : IHM des bibliothèques
+
+[Resultat] PASS
+
+[Test] TU_REQTRACK_0500_a : Tableaux et images DOCX, rattachement aux éléments
+
+[Resultat] PASS
+
+[Test] TU_REQTRACK_0510_a : Blocs, plan et rapports enrichis
+
+[Resultat] PASS
+
+[Test] TU_REQTRACK_0520_a : Onglet Document et détail enrichi
+
+[Resultat] PASS
+
+[Test] TU_REQTRACK_0530_a : Numérotation des titres et page Structure de l'éditeur
 
 [Resultat] PASS

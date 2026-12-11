@@ -1,9 +1,11 @@
-"""Rendu XLSX (SDD_REQTRACK_FR_0390_a), par openpyxl.
+"""Rendu XLSX (SDD_REQTRACK_FR_0390_a, SDD_REQTRACK_FR_0730_a), par openpyxl.
 
 Feuille « Synthèse » (en-tête, logo, sommaire avec liens et paragraphes des sections), puis
 une feuille par tableau : en-tête gras, volets figés, filtre automatique, remplissage des lignes
 selon leur statut, largeurs ajustées. Les textes issus des documents restent du texte : une
-valeur commençant par « = » n'est jamais interprétée comme une formule.
+valeur commençant par « = » n'est jamais interprétée comme une formule. Le contenu riche d'un
+élément y est rendu en texte (images mentionnées) ; la présentation d'un document devient une
+feuille d'une ligne par titre ou élément.
 """
 from __future__ import annotations
 
@@ -15,7 +17,7 @@ from .. import guard
 from ..compat import require
 from ..i18n import tr
 from ..log import logger
-from .model import ReportData
+from .model import FlowElement, FlowHeading, ReportData, Table
 
 FILLS = {"ok": "C6EFCE", "ko": "FFC7CE", "warn": "FFEB9C"}
 HEADER_FILL = "D9D9D9"
@@ -46,6 +48,22 @@ def _put(ws, row: int, col: int, value):
     if isinstance(cell.value, str) and cell.value.startswith("="):
         cell.data_type = "s"  # jamais de formule
     return cell
+
+
+def _flow_table(section) -> Table:
+    """Présentation d'un document à plat : une ligne par titre ou élément."""
+    rows, status = [], []
+    for item in section.flow:
+        if isinstance(item, FlowHeading):
+            rows.append([str(item.level), "", item.text, "", ""])
+            status.append(None)
+        elif isinstance(item, FlowElement):
+            rows.append(["", item.element_id, item.title, str(item.text),
+                         "\n".join(f"{k} : {v}" for k, v in item.details)])
+            status.append(item.status)
+    headers = [tr("report.col.level"), tr("report.col.id"), tr("report.col.title"), tr("report.col.text"),
+               tr("report.col.details")]
+    return Table(headers, rows, status, title=section.title)
 
 
 def xlsx_bytes(data: ReportData) -> bytes:
@@ -86,7 +104,10 @@ def xlsx_bytes(data: ReportData) -> bytes:
         for paragraph in section.paragraphs:
             _put(summary, row, 2, paragraph)
             row += 1
-        for table in section.tables:
+        tables = list(section.tables)
+        if section.flow:
+            tables.append(_flow_table(section))
+        for table in tables:
             name = sheet_name(table.title or section.title, used)
             link = _put(summary, row, 2, name)
             link.hyperlink = Hyperlink(ref=link.coordinate, location=f"'{name}'!A1")

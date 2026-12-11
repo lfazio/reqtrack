@@ -20,12 +20,14 @@ reqtrack/
   reqtrack/
     __init__.py  __main__.py  cli.py  i18n.py  errors.py  compat.py  system.py  log.py  guard.py
     core/        model.py  project_io.py  capture.py  cache.py  graph.py  checks.py
-                 vv.py  impact.py  analysis.py  junit.py  templates.py
+                 vv.py  impact.py  analysis.py  junit.py  templates.py  structure.py
+                 library.py  stdlib.py  overview.py  richtext.py
     extractors/  __init__.py (registre)  base.py  docx_ext.py  pdf_ext.py  text_ext.py  junit_ext.py
     reports/     model.py  builders.py  presets.py  html_render.py  docx_render.py  xlsx_render.py  __init__.py
     gui/         app.py  worker.py  widgets.py  project_tab.py  doctype_editor.py  checks_tab.py
                  elements_tab.py  coverage_tab.py  matrix_tab.py  vcycle_tab.py  issues_tab.py
-                 impact_tab.py  regex_tab.py  reports_tab.py  report_wizard.py
+                 impact_tab.py  regex_tab.py  reports_tab.py  report_wizard.py  dashboard_tab.py
+                 graph_tab.py  library_dialog.py  document_tab.py  rich_view.py
   tests/       docs/       examples/
 ```
 
@@ -93,13 +95,13 @@ Le module `guard.py` tient l'ensemble des chemins protégés (chemins résolus p
 
 [Exigence] SDD_REQTRACK_FR_0010_a : Localisation et texte source
 
-`Location(page: int|None, paragraph: int|None, line: int|None, style: str|None)` et sa méthode `label()` (ex. « p. 3, l. 12 »). `TextSource(text: str, offsets: list[int], locations: list[Location])` où `offsets` est la liste croissante des positions de début de segment ; `locate(pos)` retourne la localisation du segment contenant `pos` par `bisect_right(offsets, pos) - 1`. `TextBuilder.add(text, location)` ajoute un segment suivi d'un saut de ligne et `build()` produit le `TextSource`.
+`Location(page: int|None, paragraph: int|None, line: int|None, style: str|None)` et sa méthode `label()` (ex. « p. 3, l. 12 »). `TextSource(text: str, offsets: list[int], locations: list[Location])` où `offsets` est la liste croissante des positions de début de segment ; `locate(pos)` retourne la localisation du segment contenant `pos` par `bisect_right(offsets, pos) - 1`. `TextBuilder.add(text, location)` ajoute un segment suivi d'un saut de ligne et `build()` produit le `TextSource`. Le `TextSource` porte aussi `tables: list[RichTable]`, `images: list[ImageRef]` (images hors tableaux) et `image_data: dict[str, bytes]` (contenu par empreinte SHA-256), alimentés par `TextBuilder.add_table`, `add_image` et `add_image_data` (SDD_REQTRACK_FR_0680_a) ; `TextBuilder.mark()` et `text_from(marque)` rendent le texte ajouté depuis une marque.
 
 [Source] AL_REQTRACK_FR_0010_a, AL_REQTRACK_FR_0030_a
 
 [Exigence] SDD_REQTRACK_FR_0020_a : Classes des règles et des types
 
-`RegexSpec(pattern: str, flags: list[str] = ["MULTILINE"])` avec `compile()` combinant les drapeaux `re`. `ElementRule(start: RegexSpec, end: RegexSpec|None)`. `ReferenceRule(name, pattern: RegexSpec, item_pattern: str|None, kind: str = "couvre")`. `AttributeRule(name, pattern: RegexSpec, multiple: bool = False, split: str|None)`. `DocType(name, role: "exigence"|"test"|"résultat", extractor: str|None, extractor_options: dict, ignore_lines: list[RegexSpec], scope_start, scope_end: RegexSpec|None, element: ElementRule, references: list[ReferenceRule], attributes: list[AttributeRule], revision: RegexSpec|None, verdict_attribute: str|None, verdict_map: dict[str, str], date_attribute: str|None, derived: DerivedRule|None, structure: StructureRule|None, params: dict[str, TypeParam])` avec `DerivedRule(marker: RegexSpec, justification_attribute: str)` et `TypeParam(name, description = "", default: str|None = None)` (paramètre obligatoire si `default` vaut `None`). Chaque classe possède `to_dict()` et `from_dict()`.
+`RegexSpec(pattern: str, flags: list[str] = ["MULTILINE"])` avec `compile()` combinant les drapeaux `re`. `ElementRule(start: RegexSpec, end: RegexSpec|None, stop_at_heading: bool = False)`. `ReferenceRule(name, pattern: RegexSpec, item_pattern: str|None, kind: str = "couvre")`. `AttributeRule(name, pattern: RegexSpec, multiple: bool = False, split: str|None)`. `DocType(name, role: "exigence"|"test"|"résultat", extractor: str|None, extractor_options: dict, ignore_lines: list[RegexSpec], scope_start, scope_end: RegexSpec|None, element: ElementRule, references: list[ReferenceRule], attributes: list[AttributeRule], revision: RegexSpec|None, verdict_attribute: str|None, verdict_map: dict[str, str], date_attribute: str|None, derived: DerivedRule|None, structure: StructureRule|None, params: dict[str, TypeParam])` avec `DerivedRule(marker: RegexSpec, justification_attribute: str)` et `TypeParam(name, description = "", default: str|None = None)` (paramètre obligatoire si `default` vaut `None`). Chaque classe possède `to_dict()` et `from_dict()`.
 
 [Source] AL_REQTRACK_FR_0010_a
 
@@ -111,7 +113,7 @@ Le module `guard.py` tient l'ensemble des chemins protégés (chemins résolus p
 
 [Exigence] SDD_REQTRACK_FR_0040_a : Classe Élément
 
-`Reference(raw: str, target: str, rule: str, kind: str, status: "resolved"|"unknown"|"obsolete"|None, resolved_doc: str|None, current: str|None)`. `Element(doc, id, title, text, location, start, end, references: list[Reference], attributes: dict[str, list[str]], derivation: Derivation|None, derived_marker: bool)` où `Derivation` est l'énumération TRACED, DERIVED_JUSTIFIED, DERIVED_UNJUSTIFIED, DERIVED_UNDECLARED, INCONSISTENT (`None` pour un document sans amont) ; `derived_marker` est calculé à la capture (`marker.search(bloc)`) ; propriété `key = (doc, id)` ; méthode `attr(name, default="")` retournant la première valeur ; surcouche `overlay` des documents modificateurs et méthodes `values(name)`, `all_attributes()` (SDD_REQTRACK_FR_0550_a).
+`Reference(raw: str, target: str, rule: str, kind: str, status: "resolved"|"unknown"|"obsolete"|None, resolved_doc: str|None, current: str|None)`. `Element(doc, id, title, text, location, start, end, references: list[Reference], attributes: dict[str, list[str]], derivation: Derivation|None, derived_marker: bool)` où `Derivation` est l'énumération TRACED, DERIVED_JUSTIFIED, DERIVED_UNJUSTIFIED, DERIVED_UNDECLARED, INCONSISTENT (`None` pour un document sans amont) ; `derived_marker` est calculé à la capture (`marker.search(bloc)`) ; propriété `key = (doc, id)` ; méthode `attr(name, default="")` retournant la première valeur ; surcouche `overlay` des documents modificateurs et méthodes `values(name)`, `all_attributes()` (SDD_REQTRACK_FR_0550_a) ; contenu riche `tables: list[RichTable]` et `images: list[ImageRef]`, positions relatives au début de l'élément (SDD_REQTRACK_FR_0690_a), écrits par `to_dict` seulement s'ils ne sont pas vides.
 
 [Source] AL_REQTRACK_FR_0010_a
 
@@ -149,7 +151,7 @@ Le module `guard.py` tient l'ensemble des chemins protégés (chemins résolus p
 
 [Exigence] SDD_REQTRACK_FR_0100_a : Schéma du fichier projet
 
-Le fichier projet respecte le schéma suivant (extrait) : `schema_version: 1` ; `project: {name, version, description}` ; `settings: {propagate_status: bool, cache_dir: ".reqtrack_cache", fail_on: "error"}` ; `plugins: [module]` ; `libraries: [chemin]` ; `doc_types: {NOM: {params: {nom: {description, default}}, role, extractor, extractor_options, ignore_lines: [{pattern, flags}], scope_start, scope_end, element: {start: {pattern, flags}, end}, references: [{name, pattern, flags, item_pattern, kind}], attributes: [{name, pattern, flags, multiple, split}], revision, verdict_attribute, verdict_map, date_attribute, derived: {marker, justification_attribute}}}` ; `documents: [{alias, path, type, modifies, description, params}]` ; `links: [{downstream, upstream, kind}]` ; `checks: [{name, kind | use, severity, documents, params}]` ; `reports: [ReportSpec]`. Une expression peut être écrite sous forme abrégée (chaîne seule) équivalente à `{pattern: chaîne, flags: [MULTILINE]}`.
+Le fichier projet respecte le schéma suivant (extrait) : `schema_version: 1` ; `project: {name, version, description}` ; `settings: {propagate_status: bool, cache_dir: ".reqtrack_cache", fail_on: "error"}` ; `plugins: [module]` ; `libraries: [chemin]` ; `doc_types: {NOM: {params: {nom: {description, default}}, role, extractor, extractor_options: {revisions, heading_styles, images, …}, ignore_lines: [{pattern, flags}], scope_start, scope_end, element: {start: {pattern, flags}, end, stop_at_heading}, references: [{name, pattern, flags, item_pattern, kind}], attributes: [{name, pattern, flags, multiple, split}], revision, verdict_attribute, verdict_map, date_attribute, derived: {marker, justification_attribute}}}` ; `documents: [{alias, path, type, modifies, description, params}]` ; `links: [{downstream, upstream, kind}]` ; `checks: [{name, kind | use, severity, documents, params}]` ; `reports: [ReportSpec]`. Une expression peut être écrite sous forme abrégée (chaîne seule) équivalente à `{pattern: chaîne, flags: [MULTILINE]}`.
 
 [Source] AL_REQTRACK_FR_0210_a
 
@@ -215,7 +217,7 @@ Vérifications : `SOURCE_OBLIGATOIRE`, `DERIVEES_JUSTIFIEES`, `DERIVEES_COHERENT
 
 [Exigence] SDD_REQTRACK_FR_0120_a : Extracteur DOCX
 
-Parcourt les enfants de `document.element.body` : pour `w:p`, ajoute le texte du paragraphe ; pour `w:tbl`, ajoute chaque cellule de chaque ligne (cellules fusionnées dédoublonnées), récursivement pour les tableaux imbriqués. Les paragraphes sont numérotés à partir de 1 ; la localisation porte `paragraph` et `style`. Options : `style_prefix` (préfixe `[[Style]] `), `headers_footers` (sections ajoutées en début et fin avec style `En-tête`/`Pied de page`). Les paragraphes vides sont conservés comme lignes vides.
+Parcourt les enfants de `document.element.body` : pour `w:p`, ajoute le texte du paragraphe ; pour `w:tbl`, ajoute chaque cellule de chaque ligne (cellules fusionnées dédoublonnées), récursivement pour les tableaux imbriqués. Les paragraphes sont numérotés à partir de 1 ; la localisation porte `paragraph` et `style`. Options : `style_prefix` (préfixe `[[Style]] `), `headers_footers` (sections ajoutées en début et fin avec style `En-tête`/`Pied de page`). Les paragraphes vides sont conservés comme lignes vides. Les lignes d'un tableau sont lues sur le XML (`w:tr`, `w:tc`) : une cellule de continuation d'une fusion verticale n'est pas relue, une cellule fusionnée horizontalement ne l'est qu'une fois (SDD_REQTRACK_FR_0680_a).
 
 [Source] AL_REQTRACK_FR_0040_a
 
@@ -260,6 +262,34 @@ L'extracteur PDF lit les signets : pypdf s'il est installé, sinon pdfminer, fou
 
 [Source] AL_REQTRACK_FR_0260_a
 
+[Exigence] SDD_REQTRACK_FR_0680_a : Tableaux et images DOCX
+
+Classes figées de `core/model.py` :
+- `ImageRef(offset, sha256, content_type, width, height, alt = "", name = "")` : position dans le texte, empreinte SHA-256 du contenu, type MIME, dimensions en pixels à 96 ppp, texte de remplacement, nom ; propriétés `extension` (d'après le type MIME, à défaut le nom) et `displayable` (PNG, JPEG, GIF, BMP, TIFF) ;
+- `TableCell(text, colspan = 1, rowspan = 1, images: tuple[ImageRef] = ())` : positions des images relatives au texte de la cellule ;
+- `RichTable(start, end, rows: tuple[tuple[TableCell]], row_spans: tuple[tuple[int, int]], header_rows = 0)` : étendue du tableau et de chaque ligne dans le texte, nombre de lignes d'en-tête en tête du tableau ; une cellule de continuation d'une fusion verticale est omise de sa ligne, comme en HTML.
+
+Chaque classe a `to_dict()` et `from_dict()`, avec des positions décalables (`shifted`).
+
+`paragraph_text(p, version, images=None)` relève, dans `images`, la position et le nœud de chaque image rencontrée dans la version analysée : `w:drawing`, `w:pict` et `w:object` d'un `w:r`, `mc:AlternateContent` lu par sa branche `mc:Choice`, à défaut `mc:Fallback`. Une image d'une révision exclue de la version analysée n'est pas relevée. Le texte rendu est inchangé.
+
+`_Walker` résout chaque image :
+- identifiant de relation `a:blip/@r:embed` (DrawingML) ou `v:imagedata/@r:id` (VML), partie `par.part.related_parts[rId]` (`blob`, `content_type`, nom de la partie) ; une image liée, absente ou illisible est ignorée ;
+- dimensions : `wp:extent` en EMU divisées par 9 525, ou largeur et hauteur du style VML en points × 96 / 72 ;
+- texte de remplacement : `wp:docPr@descr`, à défaut `@title`, ou `v:shape@alt` ; nom : `wp:docPr@name`, à défaut le nom de la partie.
+
+Le contenu est rangé une fois par empreinte dans `image_data`.
+
+`_Walker.table` enregistre un `RichTable` pour chaque tableau de premier niveau :
+- `colspan` = `w:gridSpan` ; une cellule `w:vMerge` de continuation augmente le `rowspan` de la cellule qui l'ouvre (même colonne de grille, lignes précédentes) ;
+- lignes d'en-tête : lignes initiales marquées `w:trPr/w:tblHeader` ;
+- texte d'une cellule : texte ajouté par ses paragraphes, sans le saut de ligne final ; un tableau imbriqué reste du texte de sa cellule ;
+- les images d'une cellule, tableaux imbriqués compris, sont rattachées à la cellule ; les autres images vont dans `TextSource.images`.
+
+Option d'extraction `images` (vraie par défaut) : fausse, aucune image n'est relevée. Tableaux et images ne changent ni le texte extrait, ni les positions, ni les titres.
+
+[Source] AL_REQTRACK_FR_0040_a, AL_REQTRACK_FR_0030_a
+
 [Exigence] SDD_REQTRACK_FR_0130_a : Extracteur PDF
 
 Avec pdfplumber : `page.extract_text()` pour chaque page, puis `page.close()` qui libère les objets de la page (sans quoi les objets de toutes les pages restent vivants et allongent les passes du ramasse-miettes, qui suspendent l'IHM pendant l'analyse d'un document volumineux) ; avec pypdf : `page.extract_text()`. Chaque ligne de page est un segment de localisation `(page, line)`. L'option `engine` force le moteur. Une page sans texte produit une ligne vide et un avertissement dans `TextSource.warnings`.
@@ -294,7 +324,7 @@ Analyse le XML par `xml.etree.ElementTree` (racine `testsuites` ou `testsuite`).
 
 [Exigence] SDD_REQTRACK_FR_0180_a : Découpage
 
-`split_elements(text, compiled)` : `starts = list(start.finditer(text))` ; pour l'élément i, `debut = starts[i].start()`, `limite = starts[i+1].start()` ou `len(text)` ; si `end` est défini, la fin est la fin de la première correspondance de `end` dans `text[starts[i].end():limite]`, sinon `limite`. Le bloc est `text[debut:fin].rstrip()`. `id` et `title` (vide si absent) sont pris dans les groupes de `starts[i]`, `strip()` appliqué.
+`split_elements(text, compiled)` : `starts = list(start.finditer(text))` ; pour l'élément i, `debut = starts[i].start()`, `limite = starts[i+1].start()` ou `len(text)` ; si `end` est défini, la fin est la fin de la première correspondance de `end` dans `text[starts[i].end():limite]`, sinon `limite`. Le bloc est `text[debut:fin].rstrip()`. `id` et `title` (vide si absent) sont pris dans les groupes de `starts[i]`, `strip()` appliqué. Avec `stop_at_heading`, `limite` est d'abord ramenée au premier titre du texte prétraité dont la position suit la fin de la ligne de début (SDD_REQTRACK_FR_0690_a).
 
 [Source] AL_REQTRACK_FR_0050_a
 
@@ -318,11 +348,13 @@ Pour chaque `AttributeRule`, les valeurs du groupe `value` (`strip()`) de toutes
 
 [Exigence] SDD_REQTRACK_FR_0590_a : Sections et révisions des éléments
 
-`DocType.structure` (facultatif) : `StructureRule(heading: RegexSpec|None, max_level: int = 6)`, `max_level` de 1 à 9. Le motif de nom de style est l'option d'extraction DOCX `heading_styles` (SDD_REQTRACK_FR_0580_a).
+`DocType.structure` (facultatif) : `StructureRule(heading: RegexSpec|None, max_level: int = 6, numbering: RegexSpec|None = None, level_separators: str = ".")`, `max_level` de 1 à 9, `level_separators` non vide. YAML : clés `heading`, `max_level`, `numbering` et `level_separators`, écrites seulement si elles diffèrent du défaut. Le motif de nom de style est l'option d'extraction DOCX `heading_styles` (SDD_REQTRACK_FR_0580_a).
 
 `structure.document_headings(source, doc_type)` choisit les titres :
-1. l'expression `heading` du type s'il y en a une, avec au moins un groupe `title` ou `number` (contrôlé par `rule_errors`) ; niveau du groupe `level`, sinon longueur du groupe `hashes`, sinon profondeur du groupe `number`, sinon 1 ;
-2. sinon, les titres fournis par l'extracteur.
+1. l'expression `heading` du type s'il y en a une, avec au moins un groupe `title` ou `number` (contrôlé par `rule_errors`) ; un titre sans groupe `number` renseigné reçoit le numéro que l'expression de numérotation trouve dans son intitulé (à défaut de groupe `title`, dans le texte reconnu) ; niveau du groupe `level`, sinon longueur du groupe `hashes`, sinon profondeur du numéro, sinon 1 ;
+2. sinon, les titres fournis par l'extracteur ; avec une expression `numbering`, le texte de chaque titre (« numéro intitulé ») est découpé de nouveau par elle, et un titre qu'elle ne reconnaît pas est gardé tel quel ; le niveau donné par l'extracteur est conservé.
+
+L'expression de numérotation (`numbering`) a un groupe `number` (contrôlé par `rule_errors`) et un groupe `title` facultatif ; sans groupe `title`, l'intitulé est le texte qui suit la correspondance. À défaut, la numérotation est `split_number` : nombres séparés par des points, point final facultatif. La profondeur d'un numéro (`number_depth(number, separators)`) est le nombre de ses parties non vides, découpées par chacun des caractères de `level_separators` : « II-3 » est de profondeur 2 avec « .- ».
 
 Les titres de niveau supérieur à `max_level` sont ignorés. Le prétraitement recale titres et révisions sur le texte conservé, après retrait des lignes ignorées et restriction à la zone d'analyse ; un titre antérieur à la zone est ramené en tête.
 
@@ -339,6 +371,38 @@ La clé du cache comprend la définition du type, options d'extraction comprises
 L'orchestrateur ajoute l'anomalie d'information `doc_revisions` (nombre, auteurs, version analysée) à chaque document révisé.
 
 [Source] AL_REQTRACK_FR_0250_a, AL_REQTRACK_FR_0260_a
+
+[Exigence] SDD_REQTRACK_FR_0690_a : Contenu riche des éléments et fin au titre suivant
+
+`ElementRule.stop_at_heading` (YAML `element.stop_at_heading`, écrit seulement s'il est vrai) : `split_elements(text, compiled, headings)` arrête un élément au premier titre de `headings` situé après la fin de sa ligne de début et avant le début suivant ; la règle de fin est ensuite cherchée jusqu'à cette limite, la plus proche l'emportant. Les types `EXIGENCE_BALISEE`, `PLAN_TEST_BALISE` et `RAPPORT_TEST_BALISE` de la bibliothèque standard l'activent.
+
+`_remap` recale aussi tableaux (début, fin, étendue des lignes) et images, pour le retrait des lignes ignorées comme pour la zone d'analyse ; un tableau ou une image hors de la zone est retiré.
+
+`capture_document(source, alias, doc_type) -> Capture(elements, headings, image_data)` rend les éléments, les titres du texte prétraité et le contenu des images ; `capture()` en rend les seuls éléments. Chaque bloc garde l'étendue de son élément avant le retrait des blancs finaux, `[debut, fin brute)`. Un élément reçoit :
+- les tableaux qui rencontrent cette étendue ; un tableau qui la dépasse ne garde que ses lignes d'en-tête et les lignes qui la rencontrent, et son étendue est ramenée à celle de l'élément ;
+- les images hors tableaux situées dans cette étendue.
+
+Positions relatives au début de l'élément.
+
+[Source] AL_REQTRACK_FR_0050_a
+
+[Exigence] SDD_REQTRACK_FR_0700_a : Titres et images dans le cache et le résultat
+
+`CaptureCache.put(alias, key, elements, info, headings=(), image_data={})` :
+- ajoute à `document_info` la liste `headings` (`offset`, `level`, `number`, `title`) ;
+- écrit chaque image absente de `<cache>/images/` sous le nom `<sha256><extension>`, par la garde (écriture atomique).
+
+`load` ne réutilise pas une entrée dont une image manque. `CaptureCache.image_dir` est ce répertoire.
+
+`core/richtext.py` : `ImageStore(memory: dict[str, bytes], directory: Path|None)`, en lecture seule. `get(sha256)` cherche en mémoire, puis dans le répertoire (fichier `<sha256>.*`) ; `data(ref)` rend le contenu d'une `ImageRef`.
+
+L'orchestrateur ajoute à `AnalysisResult` :
+- `doc_headings: Mapping[alias, tuple[Heading]]`, titres du texte prétraité, dans les positions des éléments ;
+- `images: ImageStore`, contenu des documents relus et répertoire du cache.
+
+`impact.element_record` calcule `text_hash` sur le texte suivi des empreintes des images de l'élément, s'il en a : un élément sans image garde son condensat.
+
+[Source] AL_REQTRACK_FR_0060_a, AL_REQTRACK_FR_0220_a, AL_REQTRACK_FR_0100_a
 
 ### 3.6 Graphe, vérifications, V&V, impact
 
@@ -456,6 +520,29 @@ Dans chaque couche, l'ordre suit le barycentre des amonts, en deux passes. Chaqu
 
 [Source] AL_REQTRACK_FR_0270_a
 
+[Exigence] SDD_REQTRACK_FR_0710_a : Blocs d'un élément et plan d'un document
+
+`core/richtext.py` est sans dépendance à tkinter.
+
+`element_blocks(element) -> list[TextBlock | TableBlock | ImageBlock]` parcourt le texte de l'élément :
+- l'étendue d'un tableau y est remplacée par un `TableBlock` ;
+- une image seule sur sa ligne (paragraphe sans autre texte, préfixe de style ignoré) donne un `ImageBlock` à sa position, coupant le texte ;
+- une image qui partage sa ligne avec du texte (`is_inline`) est une image en ligne : elle reste dans le `TextBlock` de cette ligne, `TextBlock(text, images)`, à sa position relative au texte du bloc ; `TextBlock.runs()` rend la suite des morceaux de texte et des images en ligne ;
+- les morceaux de texte sont débarrassés de leurs sauts de ligne de bord, et les morceaux vides omis.
+
+`cell_blocks(cell)` découpe de même le texte d'une cellule de tableau autour de ses images (positions relatives au texte de la cellule) : le texte, les images seules sur leur ligne et les images en ligne d'une cellule gardent leur ordre. Avec `plain_style`, les positions des images sont recalées après le retrait des préfixes de style (`strip_style_images`).
+
+Sans contenu riche, le résultat est un seul `TextBlock` égal au texte. `flat_text(element)` rend le texte où chaque image seule sur sa ligne est remplacée par la ligne « [image : texte de remplacement ou nom] », et chaque image en ligne par ce libellé à sa place dans la ligne.
+
+`document_outline(result, alias) -> OutlineNode` construit l'arbre du plan d'un document :
+- racine : le document ;
+- nœuds : ses titres (`result.doc_headings`), imbriqués selon leur niveau par une pile ;
+- feuilles : ses éléments (`graph.document_elements`, blocs des documents modificateurs compris), dans l'ordre de leur position.
+
+Un élément est placé sous le dernier titre qui le précède. Un titre porté par la première ligne de l'élément est l'élément lui-même : le nœud de l'élément prend la place et le niveau de ce titre (il est donc sous le parent du titre, comme pour `SectionIndex`), et les titres et éléments plus profonds qui suivent se rangent sous lui. Chaque `OutlineNode(kind, label, level, heading, element, children)` peut être parcouru par `walk()` dans l'ordre du document.
+
+[Source] AL_REQTRACK_FR_0290_a
+
 ### 3.7 Orchestrateur et conversion
 
 [Exigence] SDD_REQTRACK_FR_0330_a : Orchestrateur
@@ -529,6 +616,33 @@ Les constructeurs d'éléments ont deux colonnes supplémentaires :
 
 [Source] AL_REQTRACK_FR_0270_a, AL_REQTRACK_FR_0260_a, AL_REQTRACK_FR_0250_a
 
+[Exigence] SDD_REQTRACK_FR_0730_a : Contenu riche et présentation des documents dans les rapports
+
+`reports/model.py` :
+- `RichText(str)` : chaîne égale à `flat_text(element)`, qui porte les blocs (`blocks`) et le magasin d'images (`store`) ;
+- `FlowHeading(level, text)` et `FlowElement(element_id, title, text: str | RichText, details: list[tuple[str, str]], status)` ;
+- `Section.flow: list[FlowHeading | FlowElement]`.
+
+La colonne `text` vaut une `RichText` pour un élément qui a un contenu riche, sinon le texte comme avant. `make_table` conserve les `RichText`.
+
+Rendus du contenu riche :
+- HTML : `<table class="rich">` (fusions par `colspan` et `rowspan`, lignes d'en-tête en `<th>`) et `<img src="data:…;base64,…" alt=…>`, largeur limitée à celle de la page ; une image en ligne (`img.inline`) reste dans le texte de sa ligne ;
+- DOCX : dans une cellule, paragraphes, tableau imbriqué (`cell.add_table`, fusions par `merge`) et images (`run.add_picture`, largeur réduite à 15 cm, ou à la largeur de la colonne pour une cellule) ; une image en ligne est un run du paragraphe de sa ligne, entre les runs de texte ;
+- XLSX : texte de `flat_text`.
+
+Le contenu d'une cellule d'un tableau d'élément est rendu bloc par bloc (`cell_blocks`), dans son ordre, dans les trois formats.
+
+Un format non affichable (EMF, WMF, SVG…) ou une image absente du magasin est remplacé par le texte « [image non affichable : nom (format)] ».
+
+Section `document` (`build_document`, options `attributes` et `status`, booléens vrais par défaut) : pour chaque document de la section, dans l'ordre du projet, un `FlowHeading` de niveau 0 au nom du document, puis le parcours de `document_outline` : un `FlowHeading` par titre, un `FlowElement` par élément (attributs, statut V&V ou verdict, dérivation si elle n'est pas « tracé ») ; un élément portant un titre prend la place de ce titre. Rendus :
+- HTML : titres `h3` à `h6` selon le niveau, éléments en blocs encadrés colorés selon leur statut ;
+- DOCX : `Heading 2` à `Heading 9`, identifiant et titre en gras, contenu riche, détails en petits caractères ;
+- XLSX : une feuille, une ligne par titre ou élément (niveau, identifiant ou numéro, titre, texte, détails).
+
+Le rapport type `presentation_documents` contient cette seule section ; le paramètre `documents` en restreint les documents.
+
+[Source] AL_REQTRACK_FR_0120_a, AL_REQTRACK_FR_0130_a, AL_REQTRACK_FR_0290_a
+
 ### 3.9 Ligne de commande
 
 [Exigence] SDD_REQTRACK_FR_0420_a : Commandes
@@ -553,7 +667,7 @@ Champs nom, version, description, case « propager les statuts » ; `ttk.Treevie
 
 [Exigence] SDD_REQTRACK_FR_0450_a : Éditeur de type de document
 
-`DocTypeEditor(tk.Toplevel)` modal : nom, rôle, extracteur et options ; champs d'expression `RegexField` (Entry + cases d'options + voyant de validité mis à jour à chaque frappe avec message d'erreur et position) pour début, fin, zone, révision ; listes éditables des lignes ignorées, des références (nom, expression, élément de liste, nature) et des attributs (nom, expression, multiple, séparation) ; attribut verdict, table des verdicts, attribut date ; bouton « Essayer sur un document » affichant les éléments capturés et les erreurs ; OK refusé tant qu'une expression est invalide. Trois pages : « Général » (champs ci-dessus et lignes ignorées), « Références et attributs », « Essai ». Comme tout `ModalDialog`, les boutons OK et Annuler sont placés en premier en bas de la fenêtre : ils restent visibles quelle que soit la taille du contenu.
+`DocTypeEditor(tk.Toplevel)` modal : nom, rôle, extracteur et options ; champs d'expression `RegexField` (Entry + cases d'options + voyant de validité mis à jour à chaque frappe avec message d'erreur et position) pour début, fin, zone, révision ; listes éditables des lignes ignorées, des références (nom, expression, élément de liste, nature) et des attributs (nom, expression, multiple, séparation) ; attribut verdict, table des verdicts, attribut date ; case « S'arrêter au titre suivant » (`ElementRule.stop_at_heading`) ; bouton « Essayer sur un document » affichant les éléments capturés, le plan obtenu (titres avec leur niveau et leur numéro) et les erreurs ; OK refusé tant qu'une expression est invalide. Pages : « Général » (champs ci-dessus et lignes ignorées), « Références et attributs », « Paramètres », « Structure » (expression de titre, expression de numérotation, séparateurs de niveaux, niveau maximal de 1 à 9 ; une structure laissée aux valeurs par défaut n'est pas enregistrée), « Essai ». `trial_capture` utilise `capture_document` et renvoie aussi les titres retenus. Comme tout `ModalDialog`, les boutons OK et Annuler sont placés en premier en bas de la fenêtre : ils restent visibles quelle que soit la taille du contenu.
 
 [Source] AL_REQTRACK_FR_0170_a
 
@@ -643,3 +757,31 @@ Menu Outils et bouton « Exporter… » : « Exporter vers une bibliothèque » 
 
 [Source] AL_REQTRACK_FR_0170_a
 
+[Exigence] SDD_REQTRACK_FR_0720_a : Onglet Document et détail enrichi
+
+`DocumentTab` (`gui/document_tab.py`), placé après l'onglet Éléments :
+- liste déroulante des documents, dans l'ordre du projet ;
+- à gauche, `Treeview` du plan (`document_outline`) : titres avec leur numéro, puis éléments avec identifiant et titre, colorés comme dans l'onglet Éléments ; tout est déplié ;
+- à droite, une page `tk.Text` en lecture seule, rendue par `RichRenderer` (`gui/rich_view.py`).
+
+`RichRenderer(text_widget, store, wide_cell_images=False)` :
+- marques `heading1`…`heading6` (tailles décroissantes), `element_id` (gras), `element_title`, `detail` ;
+- un élément est rendu comme dans son document : si son texte commence par la ligne qui porte son identifiant, cette ligne est mise en gras ; sinon (élément d'une ligne de tableau, par exemple) son identifiant et son titre la précèdent en gras ; les préfixes de style (`[[Style]]`) sont retirés quand le type les ajoute (`uses_style_prefix`, `element_blocks(e, plain_style=True)`) ;
+- un tableau est un `tk.Frame` en grille de cellules (`grid` avec `columnspan` et `rowspan`, lignes d'en-tête en gras sur fond gris), inséré par `window_create` ; chaque cellule empile ses blocs (`cell_blocks`) dans leur ordre : `Label` de texte, image, et ligne de texte à images en ligne (`Label` côte à côte) ;
+- une image est une `PhotoImage`, insérée par `image_create` ; les références sont gardées par le rendu. Une image en ligne est insérée entre les morceaux de texte de sa ligne (`align="center"`) ; non affichable, elle est remplacée dans la ligne par son libellé en italique. Elle est réduite à la largeur de la page, par Pillow (rééchantillonnage lissé) ; sans Pillow, une image PNG ou GIF est réduite par Tk d'un facteur entier et les autres formats ne sont pas affichables. Dans une cellule, l'image est limitée à la largeur de sa colonne ; avec `wide_cell_images` (onglet Document), à la moitié de la page ;
+- un format non affichable donne un `Label` encadré « Image non affichable : nom (format) » ;
+- chaque titre et élément reçoit une marque `mark_set` (`h<rang>` pour un titre, `e<rang>` pour un élément, rang dans le plan) pour la navigation ;
+- `plain_text()` relit le texte affiché (`dump`) : un tableau y donne ses cellules séparées par des tabulations, une image son libellé « [image : texte de remplacement] » ; `page_text()` de l'onglet Document et `detail_text()` de l'onglet Éléments l'utilisent.
+
+Le rendu se fait par tranches de 40 blocs, enchaînées par `after(1)`. Un nouveau rendu annule le précédent, ce qui garde chaque passage de la boucle d'événements sous 200 ms.
+
+Navigation :
+- une sélection dans le plan fait défiler la page jusqu'à la marque (`see`), en terminant d'abord le rendu si nécessaire ;
+- un double clic sur un élément ouvre l'onglet Éléments sur lui (`App.select_element`) ;
+- le menu contextuel de l'onglet Éléments propose « Voir dans le document » (`App.show_in_document(key)`).
+
+Méthodes pilotables : `show(alias)`, `select(key)`, `finish()` (termine le rendu), `outline_items()`.
+
+Onglet Éléments : le détail rend le texte de l'élément par `RichRenderer` (tableaux et images, préfixes de style retirés) ; `element_detail()` reste la version texte.
+
+[Source] AL_REQTRACK_FR_0180_a, AL_REQTRACK_FR_0290_a

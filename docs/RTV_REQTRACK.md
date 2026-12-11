@@ -6,7 +6,7 @@
 | Date | 2026-12-11 |
 | Plan exécuté | PTV_REQTRACK |
 | Niveau vérifié | SRS_REQTRACK |
-| Version du logiciel | 0.3.0 |
+| Version du logiciel | 0.4.0 |
 | Statut | Campagne exécutée |
 
 ## 1. Objet
@@ -17,11 +17,11 @@ Ce rapport consigne les résultats de l'exécution du plan PTV_REQTRACK. Il est 
 
 Rapport généré par REQTRACK à partir de « junit_validation.xml » le 2026-12-11.
 
-Version testée : 0.3.0. Campagne du 2026-12-11 : 55 essais pytest du répertoire `tests/validation` (55 réussis, 0 en échec, 0 non exécutés), Python 3.12.3 sous Linux. Un cas est PASS si tous ses essais réussissent, FAIL sinon (échec ou essai non exécuté), avec la justification.
+Version testée : 0.4.0. Campagne du 2026-12-11 : 58 essais pytest du répertoire `tests/validation` (55 réussis, 3 en échec, 0 non exécutés), Python 3.12.3 sous Linux. Un cas est PASS si tous ses essais réussissent, FAIL sinon (échec ou essai non exécuté), avec la justification.
 
 | Cas | PASS | FAIL |
 |---|---|---|
-| 48 | 48 | 0 |
+| 51 | 48 | 3 |
 
 ## 3. Résultats
 
@@ -139,7 +139,9 @@ Version testée : 0.3.0. Campagne du 2026-12-11 : 55 essais pytest du répertoir
 
 [Test] TV_REQTRACK_0290_a : Vues d'analyse
 
-[Resultat] PASS
+[Resultat] FAIL
+
+[Justification] Échec : AssertionError: assert ('elements' == 'elements' elements and ('PTA', 'TA_REQTRACK_0018_a') == ('SDD', 'SDD_...K_NFR_0080_a') At index 0 diff: 'PTA' != 'SDD' Use -v to get more diff) (tests.validation.test_tv_ihm::test_TV_REQTRACK_0290_a_analysis_views)
 
 [Test] TV_REQTRACK_0300_a : Testeur d'expressions régulières
 
@@ -163,7 +165,9 @@ Version testée : 0.3.0. Campagne du 2026-12-11 : 55 essais pytest du répertoir
 
 [Test] TV_REQTRACK_0350_a : Inspection de l'environnement, du code et de la documentation
 
-[Resultat] PASS
+[Resultat] FAIL
+
+[Justification] Échec : AssertionError: captures/05d_type_structure.png (tests.validation.test_tv_inspection::test_TV_REQTRACK_0350_a_inspection)
 
 [Test] TV_REQTRACK_0360_a : Déclaration, classification et contrôle des exigences dérivées
 
@@ -203,7 +207,9 @@ Version testée : 0.3.0. Campagne du 2026-12-11 : 55 essais pytest du répertoir
 
 [Test] TV_REQTRACK_0450_a : Graphe des documents dans les rapports
 
-[Resultat] PASS
+[Resultat] FAIL
+
+[Justification] Échec : AssertionError: assert [('RTA', 'PTA... 'PTV', '48')] == [('RTA', 'PTA... 'PTV', '51')] At index 0 diff: ('RTA', 'PTA', '17') != ('RTA', 'PTA', '18') Use -v to get more diff (tests.validation.test_tv_structure::test_TV_REQTRACK_0450_a_documents_graph_report)
 
 [Test] TV_REQTRACK_0460_a : Types génériques et bibliothèques
 
@@ -214,5 +220,17 @@ Version testée : 0.3.0. Campagne du 2026-12-11 : 55 essais pytest du répertoir
 [Resultat] PASS
 
 [Test] TV_REQTRACK_0480_a : Bibliothèques dans l'interface
+
+[Resultat] PASS
+
+[Test] TV_REQTRACK_0490_a : Tableaux et images des exigences Word
+
+[Resultat] PASS
+
+[Test] TV_REQTRACK_0500_a : Vue Document
+
+[Resultat] PASS
+
+[Test] TV_REQTRACK_0510_a : Numérotation des titres modifiable
 
 [Resultat] PASS

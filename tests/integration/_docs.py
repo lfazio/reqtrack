@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-from vtools import edit_element, replace_source  # noqa: F401  (partagés avec la validation et l'acceptation)
+from vtools import edit_element, rebuild_docx, replace_source  # noqa: F401  (partagés avec la validation et l'acceptation)
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import bisect
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from pathlib import Path
 from typing import Any
@@ -146,10 +146,177 @@ class Revision:
         return Revision(self.kind, self.author, self.date, self.start + delta, self.end + delta)
 
 
+# Formats d'image affichés par l'IHM et intégrés aux rapports ; les autres (EMF, WMF, SVG…) sont
+# remplacés par un cadre portant leur nom et leur format.
+DISPLAYABLE_IMAGES = ("image/png", "image/jpeg", "image/gif", "image/bmp", "image/tiff")
+IMAGE_EXTENSIONS = {"image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/bmp": ".bmp",
+                    "image/tiff": ".tif", "image/x-emf": ".emf", "image/x-wmf": ".wmf",
+                    "image/svg+xml": ".svg", "image/webp": ".webp"}
+
+
+@dataclass(frozen=True)
+class ImageRef:
+    """Image d'un document (SDD_REQTRACK_FR_0680_a) : position dans le texte, empreinte SHA-256 du
+    contenu, type MIME, dimensions en pixels à 96 ppp, texte de remplacement et nom."""
+
+    offset: int
+    sha256: str
+    content_type: str = ""
+    width: int = 0
+    height: int = 0
+    alt: str = ""
+    name: str = ""
+
+    @property
+    def extension(self) -> str:
+        ext = IMAGE_EXTENSIONS.get(self.content_type.lower())
+        if ext:
+            return ext
+        suffix = Path(self.name).suffix.lower()
+        return suffix if re.fullmatch(r"\.[a-z0-9]{1,5}", suffix) else ".bin"
+
+    @property
+    def displayable(self) -> bool:
+        return self.content_type.lower() in DISPLAYABLE_IMAGES
+
+    @property
+    def format(self) -> str:
+        """Format lisible (« PNG », « EMF »…)."""
+        return self.extension.lstrip(".").upper().replace("JPG", "JPEG").replace("TIF", "TIFF")
+
+    @property
+    def label(self) -> str:
+        """Texte de remplacement, à défaut nom de l'image."""
+        return self.alt or self.name or self.sha256[:12]
+
+    def shifted(self, delta: int) -> "ImageRef":
+        return replace(self, offset=self.offset + delta)
+
+    def to_dict(self) -> dict:
+        out: dict = {"offset": self.offset, "sha256": self.sha256, "content_type": self.content_type,
+                     "width": self.width, "height": self.height}
+        if self.alt:
+            out["alt"] = self.alt
+        if self.name:
+            out["name"] = self.name
+        return out
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "ImageRef":
+        return cls(int(data.get("offset", 0)), str(data["sha256"]), str(data.get("content_type") or ""),
+                   int(data.get("width") or 0), int(data.get("height") or 0), str(data.get("alt") or ""),
+                   str(data.get("name") or ""))
+
+
+@dataclass(frozen=True)
+class TableCell:
+    """Cellule d'un tableau Word : texte, fusions et images (positions relatives au texte de la cellule)."""
+
+    text: str = ""
+    colspan: int = 1
+    rowspan: int = 1
+    images: tuple[ImageRef, ...] = ()
+
+    def to_dict(self) -> dict:
+        out: dict = {"text": self.text}
+        if self.colspan != 1:
+            out["colspan"] = self.colspan
+        if self.rowspan != 1:
+            out["rowspan"] = self.rowspan
+        if self.images:
+            out["images"] = [i.to_dict() for i in self.images]
+        return out
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "TableCell":
+        return cls(str(data.get("text") or ""), int(data.get("colspan") or 1), int(data.get("rowspan") or 1),
+                   tuple(ImageRef.from_dict(i) for i in data.get("images") or []))
+
+
+@dataclass(frozen=True)
+class RichTable:
+    """Structure d'un tableau Word (SDD_REQTRACK_FR_0680_a) : étendue du tableau et de chaque ligne
+    dans le texte, lignes de cellules (cellules de continuation d'une fusion verticale omises) et
+    nombre de lignes d'en-tête en tête du tableau."""
+
+    start: int
+    end: int
+    rows: tuple[tuple[TableCell, ...], ...] = ()
+    row_spans: tuple[tuple[int, int], ...] = ()
+    header_rows: int = 0
+
+    @property
+    def columns(self) -> int:
+        """Nombre de colonnes de la grille (fusions verticales comprises)."""
+        widths = [0] * len(self.rows)
+        for r, row in enumerate(self.rows):
+            for cell in row:
+                for k in range(r, min(r + cell.rowspan, len(self.rows))):
+                    widths[k] += cell.colspan
+        return max(widths, default=0)
+
+    def grid_columns(self) -> list[list[int]]:
+        """Colonne de grille de chaque cellule, ligne par ligne (cellules fusionnées verticalement
+        au-dessus comprises)."""
+        taken: dict[int, set[int]] = {}
+        out: list[list[int]] = []
+        for r, row in enumerate(self.rows):
+            col, cols = 0, []
+            for cell in row:
+                while col in taken.get(r, ()):
+                    col += 1
+                cols.append(col)
+                for k in range(r, r + max(cell.rowspan, 1)):
+                    taken.setdefault(k, set()).update(range(col, col + max(cell.colspan, 1)))
+                col += max(cell.colspan, 1)
+            out.append(cols)
+        return out
+
+    def select(self, keep) -> "RichTable":
+        """Tableau réduit aux lignes ``keep`` (indices) : une cellule fusionnée verticalement est
+        placée dans la première ligne gardée qu'elle couvre, et sa fusion ramenée aux lignes gardées."""
+        kept = sorted({k for k in keep if 0 <= k < len(self.rows)})
+        index = {k: i for i, k in enumerate(kept)}
+        new_rows: list[list[tuple[int, TableCell]]] = [[] for _ in kept]
+        for r, (row, cols) in enumerate(zip(self.rows, self.grid_columns())):
+            for cell, col in zip(row, cols):
+                covered = [k for k in range(r, r + max(cell.rowspan, 1)) if k in index]
+                if covered:
+                    new_rows[index[covered[0]]].append((col, replace(cell, rowspan=len(covered))))
+        spans = tuple(self.row_spans[k] for k in kept if k < len(self.row_spans))
+        return replace(self, rows=tuple(tuple(c for _col, c in sorted(row, key=lambda x: x[0]))
+                                        for row in new_rows),
+                       row_spans=spans, header_rows=sum(1 for k in kept if k < self.header_rows))
+
+    def shifted(self, delta: int) -> "RichTable":
+        return replace(self, start=self.start + delta, end=self.end + delta,
+                       row_spans=tuple((a + delta, b + delta) for a, b in self.row_spans))
+
+    def mapped(self, mapper) -> "RichTable":
+        return replace(self, start=mapper(self.start), end=mapper(self.end),
+                       row_spans=tuple((mapper(a), mapper(b)) for a, b in self.row_spans))
+
+    def to_dict(self) -> dict:
+        out: dict = {"start": self.start, "end": self.end,
+                     "rows": [[c.to_dict() for c in row] for row in self.rows],
+                     "row_spans": [[a, b] for a, b in self.row_spans]}
+        if self.header_rows:
+            out["header_rows"] = self.header_rows
+        return out
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "RichTable":
+        return cls(int(data.get("start", 0)), int(data.get("end", 0)),
+                   tuple(tuple(TableCell.from_dict(c) for c in row) for row in data.get("rows") or []),
+                   tuple((int(a), int(b)) for a, b in data.get("row_spans") or []),
+                   int(data.get("header_rows") or 0))
+
+
 @dataclass
 class TextSource:
     """Texte extrait d'un document et table des segments (position de début → localisation),
-    avec les titres et les révisions qu'a reconnus l'extracteur, ordonnés par position."""
+    avec les titres et les révisions qu'a reconnus l'extracteur, ordonnés par position, et le
+    contenu riche des documents Word : tableaux, images hors tableaux et contenu des images."""
 
     text: str
     offsets: list[int] = field(default_factory=list)
@@ -157,6 +324,9 @@ class TextSource:
     warnings: list[str] = field(default_factory=list)
     headings: list[Heading] = field(default_factory=list)
     revisions: list[Revision] = field(default_factory=list)
+    tables: list[RichTable] = field(default_factory=list)
+    images: list[ImageRef] = field(default_factory=list)
+    image_data: dict[str, bytes] = field(default_factory=dict, repr=False)
 
     def locate(self, pos: int) -> Location:
         if not self.offsets:
@@ -176,6 +346,9 @@ class TextBuilder:
         self.warnings: list[str] = []
         self.headings: list[Heading] = []
         self.revisions: list[Revision] = []
+        self.tables: list[RichTable] = []
+        self.images: list[ImageRef] = []
+        self.image_data: dict[str, bytes] = {}
 
     @property
     def pos(self) -> int:
@@ -197,10 +370,30 @@ class TextBuilder:
         self.revisions.extend(r.shifted(self._pos) for r in revisions)
         self._pos += len(text) + 1
 
+    def mark(self) -> int:
+        """Marque du prochain segment, pour ``text_from``."""
+        return len(self._parts)
+
+    def text_from(self, mark: int) -> str:
+        """Texte ajouté depuis une marque, sans le saut de ligne final."""
+        text = "".join(self._parts[mark:])
+        return text[:-1] if text.endswith("\n") else text
+
+    def add_table(self, table: RichTable) -> None:
+        self.tables.append(table)
+
+    def add_image(self, image: ImageRef) -> None:
+        self.images.append(image)
+
+    def add_image_data(self, sha256: str, data: bytes) -> None:
+        self.image_data.setdefault(sha256, data)
+
     def build(self) -> TextSource:
         return TextSource("".join(self._parts), self._offsets, self._locations, list(self.warnings),
                           sorted(self.headings, key=lambda h: h.offset),
-                          sorted(self.revisions, key=lambda r: (r.start, r.end)))
+                          sorted(self.revisions, key=lambda r: (r.start, r.end)),
+                          sorted(self.tables, key=lambda t: t.start), sorted(self.images, key=lambda i: i.offset),
+                          dict(self.image_data))
 
 
 # --------------------------------------------------------------------------- règles
@@ -264,11 +457,14 @@ def _opt_spec(data: dict, key: str, path: str) -> RegexSpec | None:
 class ElementRule:
     start: RegexSpec
     end: RegexSpec | None = None
+    stop_at_heading: bool = False      # fin au premier titre de la structure (SDD_REQTRACK_FR_0690_a)
 
     def to_dict(self) -> dict:
         out: dict = {"start": self.start.to_dict()}
         if self.end:
             out["end"] = self.end.to_dict()
+        if self.stop_at_heading:
+            out["stop_at_heading"] = True
         return out
 
     @classmethod
@@ -276,7 +472,8 @@ class ElementRule:
         data = _mapping(data, path)
         if "start" not in data:
             raise ProjectError(tr("project.required"), f"{path}.start")
-        return cls(RegexSpec.from_value(data["start"], f"{path}.start"), _opt_spec(data, "end", path))
+        return cls(RegexSpec.from_value(data["start"], f"{path}.start"), _opt_spec(data, "end", path),
+                   bool(_get(data, "stop_at_heading", path, bool, required=False, default=False)))
 
 
 @dataclass
@@ -349,10 +546,18 @@ class StructureRule:
     """Reconnaissance des titres propre à un type de document (SDD_REQTRACK_FR_0590_a).
 
     ``heading`` remplace les titres fournis par l'extracteur ; groupes facultatifs ``level``,
-    ``number``, ``hashes`` et ``title``. Les titres de niveau supérieur à ``max_level`` sont ignorés."""
+    ``number``, ``hashes`` et ``title``. Les titres de niveau supérieur à ``max_level`` sont ignorés.
+    ``numbering`` sépare le numéro (groupe ``number``) de l'intitulé (groupe ``title`` facultatif)
+    de chaque titre, à défaut ``split_number`` ; ``level_separators`` : caractères qui séparent les
+    niveaux d'un numéro, dont la profondeur donne le niveau d'un titre qui n'en a pas d'autre."""
 
     heading: RegexSpec | None = None
     max_level: int = 6
+    numbering: RegexSpec | None = None
+    level_separators: str = "."
+
+    def is_default(self) -> bool:
+        return self == StructureRule()
 
     def to_dict(self) -> dict:
         out: dict = {}
@@ -360,6 +565,10 @@ class StructureRule:
             out["heading"] = self.heading.to_dict()
         if self.max_level != 6:
             out["max_level"] = self.max_level
+        if self.numbering:
+            out["numbering"] = self.numbering.to_dict()
+        if self.level_separators != ".":
+            out["level_separators"] = self.level_separators
         return out
 
     @classmethod
@@ -368,7 +577,10 @@ class StructureRule:
         level = _get(data, "max_level", path, int, required=False, default=6)
         if isinstance(level, bool) or not 1 <= level <= 9:
             raise ProjectError(tr("project.type", expected="1..9"), f"{path}.max_level")
-        return cls(_opt_spec(data, "heading", path), level)
+        separators = _get(data, "level_separators", path, str, required=False, default=".")
+        if not separators:
+            raise ProjectError(tr("project.empty"), f"{path}.level_separators")
+        return cls(_opt_spec(data, "heading", path), level, _opt_spec(data, "numbering", path), separators)
 
 
 def _scalar_text(value: Any, path: str) -> str:
@@ -680,6 +892,9 @@ class Element:
     section: str = ""                      # chemin des titres englobants (SDD_REQTRACK_FR_0590_a)
     revisions: int = 0                     # révisions non acceptées touchant l'élément
     revision_authors: list[str] = field(default_factory=list)
+    # contenu riche (SDD_REQTRACK_FR_0690_a) : positions relatives au début de l'élément
+    tables: list[RichTable] = field(default_factory=list)
+    images: list[ImageRef] = field(default_factory=list)
     # Attributs apportés par les documents modificateurs (surcouche calculée à l'analyse, jamais
     # enregistrée dans le cache ni dans les instantanés) : ils masquent les attributs propres de même nom.
     overlay: dict[str, list[str]] = field(default_factory=dict, compare=False, repr=False)
@@ -709,7 +924,21 @@ class Element:
                 "derived_marker": self.derived_marker,
                 **({"section": self.section} if self.section else {}),
                 **({"revisions": self.revisions, "revision_authors": list(self.revision_authors)}
-                   if self.revisions else {})}
+                   if self.revisions else {}),
+                **({"tables": [t.to_dict() for t in self.tables]} if self.tables else {}),
+                **({"images": [i.to_dict() for i in self.images]} if self.images else {})}
+
+    @property
+    def rich(self) -> bool:
+        """Vrai si l'élément a un contenu riche (tableaux ou images)."""
+        return bool(self.tables or self.images)
+
+    def image_refs(self) -> list[ImageRef]:
+        """Toutes les images de l'élément, celles des cellules de ses tableaux comprises."""
+        refs = list(self.images)
+        for table in self.tables:
+            refs.extend(img for row in table.rows for cell in row for img in cell.images)
+        return refs
 
     @classmethod
     def from_dict(cls, doc: str, data: dict) -> "Element":
@@ -718,4 +947,6 @@ class Element:
                    [Reference.from_dict(r) for r in data.get("references", [])],
                    {k: list(v) for k, v in (data.get("attributes") or {}).items()},
                    None, bool(data.get("derived_marker", False)), str(data.get("section") or ""),
-                   int(data.get("revisions") or 0), [str(a) for a in data.get("revision_authors") or []])
+                   int(data.get("revisions") or 0), [str(a) for a in data.get("revision_authors") or []],
+                   [RichTable.from_dict(t) for t in data.get("tables") or []],
+                   [ImageRef.from_dict(i) for i in data.get("images") or []])

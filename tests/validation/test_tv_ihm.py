@@ -26,7 +26,7 @@ from reqtrack.i18n import tr                                                    
 from reqtrack.gui.widgets import DERIVED_COLOR, Dialogs                         # noqa: E402
 
 from vtools import (ROOT, DERIVED_CLASSES, answer_file_dialog, confirm_form, derived_project,  # noqa: E402
-                    fingerprints, open_and_analyse, pump_until, write)
+                    fingerprints, open_and_analyse, pump_until, rebuild_docx, write)
 
 MAX_EVENT_S = 0.2          # SP_REQTRACK_NFR_0040_a : interface réactive
 
@@ -268,7 +268,7 @@ def test_TV_REQTRACK_0290_a_analysis_views(make_app, docs_copy, tmp_path, monkey
     screenshot(app, "TV_0290_elements_filtres")
     # 3. ouverture du document source (application du système, jamais d'écriture)
     elements.open_selected_document()
-    assert opened == [docs_copy.parent / "SRS_REQTRACK.md"]
+    assert opened == [docs_copy.parent / "SRS_REQTRACK.docx"]
     elements.set_filter("")
     # 2. couverture, matrice SDS → SRS, cycle en V, anomalies, impact, comparaison
     app.select_tab("coverage")
@@ -301,6 +301,7 @@ def test_TV_REQTRACK_0290_a_analysis_views(make_app, docs_copy, tmp_path, monkey
     srs_file.write_text(read_text(srs_file).replace("[Exigence] SP_REQTRACK_FR_0301_a : ",
                                                     "[Exigence] SP_REQTRACK_FR_0301_a : Titre révisé — ", 1),
                         encoding="utf-8")
+    rebuild_docx(srs_file)                                  # la SRS est lue en DOCX
     open_and_analyse(app, docs_copy, use_cache=True)
     app.compare_snapshot(snapshot)
     assert app.current_tab() == "impact"

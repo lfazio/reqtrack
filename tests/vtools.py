@@ -280,6 +280,29 @@ def edit_element(path: Path, ident: str, transform) -> None:
     assert len(matches) == 1, (path.name, ident, len(matches))
     m = matches[0]
     path.write_text(text[:m.start()] + transform(m.group(0)) + text[m.end():], encoding="utf-8")
+    rebuild_docx(path)
+
+
+_BUILD_DOCX = None
+
+
+def rebuild_docx(md_path: Path) -> Path | None:
+    """Régénère, par ``docs/build_docx.py``, le DOCX voisin d'une copie Markdown modifiée, s'il
+    existe : le projet de la documentation lit BU, SRS, SDS et SDD en DOCX, et leurs sources restent
+    les fichiers Markdown. Refuse de toucher aux documents d'origine."""
+    global _BUILD_DOCX
+    md_path = Path(md_path)
+    target = md_path.with_suffix(".docx")
+    if md_path.suffix != ".md" or not target.is_file():
+        return None
+    originals = (ROOT / "docs").resolve()
+    assert originals not in md_path.resolve().parents, f"document d'origine : {md_path}"
+    if _BUILD_DOCX is None:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("reqtrack_build_docx", ROOT / "docs" / "build_docx.py")
+        _BUILD_DOCX = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_BUILD_DOCX)
+    return _BUILD_DOCX.convert(md_path)
 
 
 def replace_source(block: str, new: str) -> str:
@@ -305,6 +328,28 @@ def read_docx(path):
             "headings": [p.text for p in doc.paragraphs if p.style.name == "Heading 1"],
             "header": [c.text for row in doc.tables[0].rows for c in row.cells] if doc.tables else [],
             "rows": [len(t.rows) - 1 for t in doc.tables[1:]], "images": len(doc.inline_shapes)}
+
+
+def docx_sequence(path) -> list:
+    """Corps d'un DOCX dans son ordre : ``("p", texte, images)`` pour un paragraphe (``images`` :
+    nombre d'images qu'il porte) et ``("table", lignes)`` pour un tableau, chaque cellule étant la
+    liste de ses paragraphes ``(texte, images)``."""
+    import docx
+    from docx.oxml.ns import qn
+    doc = docx.Document(str(path))
+
+    def para(p) -> tuple[str, int]:
+        text = "".join("\n" if n.tag == qn("w:br") else (n.text or "") for n in p.iter(qn("w:t"), qn("w:br")))
+        return text, len(p.findall(".//" + qn("w:drawing")))
+
+    out: list = []
+    for child in doc.element.body.iterchildren():
+        if child.tag == qn("w:p"):
+            out.append(("p", *para(child)))
+        elif child.tag == qn("w:tbl"):
+            out.append(("table", [[[para(p) for p in tc.findall(qn("w:p"))] for tc in tr.findall(qn("w:tc"))]
+                                  for tr in child.findall(qn("w:tr"))]))
+    return out
 
 
 NOTICE = ROOT / "docs" / "notice" / "NOTICE_REQTRACK.md"
@@ -477,3 +522,218 @@ Méthode : D
 ### REC-02 : Journal des commandes
 Vérifie : CPT_040
 """
+
+
+# --------------------------------------------------------------------------- images et tableaux Word
+def png_bytes(width: int = 40, height: int = 20, color=(200, 30, 30), fmt: str = "PNG") -> bytes:
+    """Image synthétique (Pillow, fourni avec pdfplumber) au format demandé."""
+    import io
+
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (width, height), color).save(buf, format=fmt)
+    return buf.getvalue()
+
+
+def add_docx_image(paragraph, data: bytes, alt: str = "", width_cm: float = 2.0):
+    """Image en ligne à la fin d'un paragraphe python-docx, avec texte de remplacement."""
+    import io
+
+    from docx.shared import Cm
+    shape = paragraph.add_run().add_picture(io.BytesIO(data), width=Cm(width_cm))
+    if alt:
+        shape._inline.docPr.set("descr", alt)
+    return shape
+
+
+def mark_header_rows(table, count: int) -> None:
+    """Marque les ``count`` premières lignes d'un tableau python-docx comme lignes d'en-tête."""
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    for row in table.rows[:count]:
+        trpr = row._tr.get_or_add_trPr()
+        flag = OxmlElement("w:tblHeader")
+        flag.set(qn("w:val"), "true")
+        trpr.append(flag)
+
+
+EMF_PAYLOAD = b"\x01\x00\x00\x00EMF-synthetique"
+
+
+def replace_media(path: Path, extension: str = ".png", new_extension: str = ".emf",
+                  content_type: str = "image/x-emf", payload: bytes = EMF_PAYLOAD) -> Path:
+    """Remplace, dans un DOCX créé par l'essai, chaque image d'extension ``extension`` par un
+    contenu ``payload`` de type ``content_type`` (image non affichable, EMF par défaut)."""
+    import zipfile
+    tmp = path.with_suffix(".tmp.docx")
+    path.replace(tmp)
+    with zipfile.ZipFile(tmp) as zin, zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zout:
+        for item in zin.infolist():
+            content = zin.read(item.filename)
+            name = item.filename
+            if name.startswith("word/media/") and name.endswith(extension):
+                name, content = name[:-len(extension)] + new_extension, payload
+            elif name == "word/_rels/document.xml.rels":
+                content = content.replace(extension.encode(), new_extension.encode())
+            elif name == "[Content_Types].xml":
+                content = content.replace(b"</Types>", f'<Default Extension="{new_extension[1:]}" '
+                                          f'ContentType="{content_type}"/></Types>'.encode())
+            zout.writestr(name, content)
+    tmp.unlink()
+    return path
+
+
+def emf_docx(path: Path, blocks: list) -> Path:
+    """DOCX dont les images sont au format EMF (non affichable) : on écrit d'abord des PNG, puis on
+    remplace les parties image dans l'archive par un contenu EMF et son type."""
+    import docx
+    doc = docx.Document()
+    for text, data in blocks:
+        paragraph = doc.add_paragraph(text)
+        if data is not None:
+            add_docx_image(paragraph, data, "schéma EMF")
+    doc.save(path)
+    return replace_media(path)
+
+
+# --------------------------------------------------------------------------- projet à contenu riche
+RICH_PLAN = """# Plan d'essais
+
+[Test] TS_0001 : Essai des seuils
+[Source] EX_0001
+[Méthode] T
+
+[Test] TS_0002 : Essai du schéma
+[Source] EX_0002
+[Méthode] D
+"""
+RICH_REPORT = """# Rapport d'essais
+
+[Test] TS_0001
+[Resultat] PASS
+
+[Test] TS_0002
+[Resultat] FAIL
+[Justification] Schéma incomplet.
+"""
+RICH_PROJECT = """schema_version: 1
+project: {name: Contenu riche, version: '1'}
+documents:
+  - {alias: SPEC, path: spec.docx, type: EXIGENCE_BALISEE, description: Spécification Word,
+     params: {identifiant: 'EX_\\d{4}'}}
+  - {alias: PT, path: plan.md, type: PLAN_TEST_BALISE, params: {identifiant: 'TS_\\d{4}', source: 'EX_\\d{4}'}}
+  - {alias: RT, path: rapport.md, type: RAPPORT_TEST_BALISE, modifies: PT, params: {identifiant: 'TS_\\d{4}'}}
+links:
+  - {downstream: PT, upstream: SPEC, kind: vérifie}
+"""
+def rich_images() -> dict[str, bytes]:
+    """Images du projet à contenu riche ; l'image « emf » est écrite en GIF puis remplacée."""
+    return {"png": png_bytes(120, 60), "jpeg": png_bytes(80, 40, (20, 140, 60), "JPEG"),
+            "emf": png_bytes(10, 10, (0, 0, 0), "GIF")}
+
+
+MIXED_PROJECT = """schema_version: 1
+project: {name: Contenu entremêlé, version: '1'}
+documents:
+  - {alias: SPEC, path: mixte.docx, type: EXIGENCE_BALISEE, description: Spécification Word,
+     params: {identifiant: 'EX-\\d{3}'}}
+"""
+MIXED_DIAGRAM = "Diagramme des modes"
+MIXED_ICON = "voyant rouge"
+MIXED_CELL_IMAGE = "courbe de seuil"
+MIXED_CELL_ICON = "repère P1"
+
+
+def mixed_docx(path: Path) -> Path:
+    """DOCX dont la description d'EX-001 mêle, dans cet ordre : paragraphe, tableau, paragraphe,
+    schéma seul dans son paragraphe, pictogramme placé dans une phrase, paragraphe, tableau dont
+    une cellule mêle texte, image et texte et une autre porte une image en ligne, paragraphe ;
+    EX-002 est du texte seul (SDD_REQTRACK_FR_0710_a)."""
+    import docx
+    d = docx.Document()
+    d.add_heading("1 Exigences", 1)
+    d.add_paragraph("[Exigence] EX-001 : Pilotage des pompes")
+    d.add_paragraph("Le système pilote les pompes selon les modes suivants :")
+    t = d.add_table(rows=3, cols=2)
+    for i, row in enumerate([["Mode", "Comportement"], ["Auto", "Régulation sur consigne"],
+                             ["Manuel", "Commande opérateur"]]):
+        for j, value in enumerate(row):
+            t.cell(i, j).text = value
+    mark_header_rows(t, 1)
+    d.add_paragraph("Le passage d'un mode à l'autre suit le diagramme :")
+    add_docx_image(d.add_paragraph(), png_bytes(360, 120, (30, 80, 160)), MIXED_DIAGRAM, 8)
+    p = d.add_paragraph("Le voyant ")
+    add_docx_image(p, png_bytes(24, 24, (200, 30, 30)), MIXED_ICON, 0.5)
+    p.add_run(" signale un défaut de la pompe.")
+    d.add_paragraph("Seuils de déclenchement par pompe :")
+    t = d.add_table(rows=2, cols=3)
+    for j, value in enumerate(["Pompe", "Seuil", "Repère"]):
+        t.cell(0, j).text = value
+    t.cell(1, 0).text = "P1"
+    cell = t.cell(1, 1)
+    cell.text = "Seuil haut"
+    add_docx_image(cell.add_paragraph(), png_bytes(90, 40, (20, 140, 60)), MIXED_CELL_IMAGE, 2.4)
+    cell.add_paragraph("4 bar")
+    cell = t.cell(1, 2)
+    cell.text = "Repère "
+    add_docx_image(cell.paragraphs[0], png_bytes(18, 18, (200, 120, 0)), MIXED_CELL_ICON, 0.5)
+    cell.paragraphs[0].add_run(" sur le synoptique")
+    mark_header_rows(t, 1)
+    d.add_paragraph("En cas de perte de communication, la pompe passe en repli.")
+    d.add_paragraph("[Exigence] EX-002 : Journal")
+    d.add_paragraph("Le système journalise les commandes.")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    d.save(path)
+    return path
+
+
+def mixed_project(directory: Path) -> Path:
+    """Projet d'un document : ``mixed_docx``, type standard EXIGENCE_BALISEE. Retourne le projet."""
+    mixed_docx(directory / "mixte.docx")
+    return write(directory / "mixte.rqtk.yaml", MIXED_PROJECT)
+
+
+def rich_project(directory: Path) -> Path:
+    """Projet dont la spécification Word comporte titres, tableaux (fusions, en-tête, image de
+    cellule, une exigence par ligne) et images PNG, JPEG et EMF ; un plan et son rapport
+    modificateur en Markdown. Retourne le fichier projet (SDD_REQTRACK_FR_0710_a)."""
+    import docx
+    images = rich_images()
+    directory.mkdir(parents=True, exist_ok=True)
+    d = docx.Document()
+    d.add_heading("1 Exigences", 1)
+    d.add_heading("1.1 Seuils", 2)
+    d.add_paragraph("[Exigence] EX_0001 : Seuils d'alarme")
+    d.add_paragraph("Les seuils sont :")
+    t = d.add_table(rows=3, cols=3)
+    for i, row in enumerate([["Grandeur", "Bas", "Haut"], ["T", "10", "90"], ["P", "1", "5"]]):
+        for j, value in enumerate(row):
+            t.cell(i, j).text = value
+    t.cell(1, 0).merge(t.cell(2, 0)).text = "T et P"
+    mark_header_rows(t, 1)
+    d.add_paragraph("[Justification] T")
+    d.add_heading("1.2 Schémas", 2)
+    d.add_paragraph("[Exigence] EX_0002 : Schéma de principe")
+    d.add_paragraph("Voir les schémas :")
+    add_docx_image(d.add_paragraph(), images["png"], "schéma PNG", 3.2)
+    add_docx_image(d.add_paragraph(), images["jpeg"], "photo JPEG", 2.1)
+    add_docx_image(d.add_paragraph(), images["emf"], "schéma EMF", 1.0)
+    d.add_paragraph("[Justification] D")
+    d.add_heading("2 Tableau d'exigences", 1)
+    t = d.add_table(rows=3, cols=2)
+    for i, row in enumerate([["Exigence", "Description"], ["[Exigence] EX_0003 : Ligne 1", "desc 1"],
+                             ["[Exigence] EX_0004 : Ligne 2", "desc 2"]]):
+        for j, value in enumerate(row):
+            t.cell(i, j).text = value
+    add_docx_image(t.cell(2, 1).add_paragraph(), images["png"], "icône")
+    mark_header_rows(t, 1)
+    d.add_heading("3 Divers", 1)
+    d.add_paragraph("[Exigence] EX_0005 : Exigence simple")
+    d.add_paragraph("Texte sans tableau ni image.")
+    d.add_heading("[Exigence] EX_0006 : Exigence portée par un titre", 2)
+    d.add_paragraph("Corps de l'exigence titre.")
+    d.save(directory / "spec.docx")
+    replace_media(directory / "spec.docx", ".gif")
+    write(directory / "plan.md", RICH_PLAN)
+    write(directory / "rapport.md", RICH_REPORT)
+    return write(directory / "rich.rqtk.yaml", RICH_PROJECT)

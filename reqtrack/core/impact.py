@@ -62,7 +62,11 @@ def text_hash(text: str) -> str:
 
 
 def element_record(e: Element) -> dict:
-    return {"title": e.title, "text_hash": text_hash(e.text),
+    """Champs comparés d'un élément ; le condensat du texte comprend les empreintes de ses images,
+    s'il en a (SDD_REQTRACK_FR_0700_a), si bien qu'un élément sans image garde son condensat."""
+    images = e.image_refs()
+    text = e.text + "".join(f"\0{i.sha256}" for i in images) if images else e.text
+    return {"title": e.title, "text_hash": text_hash(text),
             "attributes": {k: list(v) for k, v in e.attributes.items()},
             "references": [r.target for r in e.references]}
 

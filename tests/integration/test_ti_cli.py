@@ -21,7 +21,7 @@ def reqtrack(*args, cwd):
 
 def test_TI_REQTRACK_0090_a_cli_end_to_end(docs_copy, tmp_path, junit_file, expected_docs):
     docs = docs_copy.parent
-    before = sha256_tree(docs)
+    before = {**sha256_tree(docs), **sha256_tree(docs, "*.docx")}      # documents lus en Markdown et en DOCX
     work = tmp_path / "travail"
     work.mkdir()
 
@@ -67,7 +67,7 @@ def test_TI_REQTRACK_0090_a_cli_end_to_end(docs_copy, tmp_path, junit_file, expe
 
     # Codes 2 : document déclaré comme sortie, rapport inconnu, sous-commande inconnue
     code, _, err = reqtrack("report", docs_copy, "--preset", "anomalies", "--format", "html",
-                            "-o", docs / "SRS_REQTRACK.md", cwd=work)
+                            "-o", docs / "SRS_REQTRACK.docx", cwd=work)
     assert code == 2 and "document source" in err
     code, _, err = reqtrack("junit2md", junit_file, "-o", "RTU_essai.md", "--id-pattern", "TU", cwd=work)
     assert code == 2 and "existe déjà" in err                # sortie existante, sans --force
@@ -81,5 +81,5 @@ def test_TI_REQTRACK_0090_a_cli_end_to_end(docs_copy, tmp_path, junit_file, expe
     assert code == 2 and "inconnu" in err
     assert reqtrack("bogus", cwd=work)[0] == 2
 
-    assert sha256_tree(docs) == before
+    assert {**sha256_tree(docs), **sha256_tree(docs, "*.docx")} == before
     assert sorted(p.name for p in docs.iterdir() if p.is_file()) == sorted(before) + ["reqtrack_docs.rqtk.yaml"]

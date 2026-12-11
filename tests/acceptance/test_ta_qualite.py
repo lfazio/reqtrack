@@ -53,7 +53,7 @@ def test_TA_REQTRACK_0008_a_portability(platform, python, docs_copy, tmp_path, e
     monkeypatch.setattr(subprocess, "Popen", lambda args, **kw: launched.append(args))
     if hasattr(system.os, "startfile"):
         monkeypatch.setattr(system.os, "startfile", lambda path: launched.append(["startfile", path]))
-    srs = docs_copy.parent / "SRS_REQTRACK.md"
+    srs = docs_copy.parent / "SRS_REQTRACK.docx"
     system.open_file(srs)
     command = {"linux": "xdg-open", "win32": "startfile"}[platform]
     assert launched == [[command, str(srs)]]
@@ -127,7 +127,7 @@ def test_TA_REQTRACK_0013_a_source_documents_never_modified(make_app, docs_copy,
         code, _, err = cli(*args, cwd=out)
         assert code == 0, (args, err)
     # 3. écritures vers un document déclaré : refusées avec un message explicite
-    target = d / "SRS_REQTRACK.md"
+    target = d / "SRS_REQTRACK.docx"
     refused = tr("guard.protected")
     for args in (("report", docs_copy, "--preset", "anomalies", "--format", "html", "-o", target),
                  ("snapshot", docs_copy, "-o", target),

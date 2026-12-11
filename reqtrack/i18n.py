@@ -33,6 +33,7 @@ MESSAGES: dict[str, str] = {
     "rule.group_missing": "groupe nommé « {group} » requis",
     "rule.revisions": "version des révisions attendue : {values}",
     "rule.groups_missing": "l'un des groupes nommés {groups} est requis",
+    "rule.separators": "au moins un séparateur de niveaux est requis",
     # Extraction
     "ext.missing": "fichier introuvable",
     "ext.unknown": "aucun extracteur pour l'extension « {ext} »",
@@ -45,6 +46,8 @@ MESSAGES: dict[str, str] = {
     "loc.page": "p. {page}",
     "loc.paragraph": "§ {paragraph}",
     "loc.line": "l. {line}",
+    "rich.image": "[image : {label}]",
+    "rich.image_unavailable": "[image non affichable : {name} ({format})]",
     # Garde d'écriture
     "compat.missing": "Le module « {module} » est requis : pip install {pip}",
     "compat.no_pdf": "Aucun moteur PDF disponible : pip install pdfplumber (ou pip install pypdf)",
@@ -104,6 +107,7 @@ MESSAGES: dict[str, str] = {
     "project.not_mapping": "le contenu doit être un dictionnaire",
     "project.required": "valeur obligatoire manquante",
     "project.type": "type attendu : {expected}",
+    "project.empty": "valeur vide non permise",
     "project.schema_newer": "version de schéma {version} plus récente que celle prise en charge ({supported})",
     "project.plugin": "extension « {module} » non chargée : {error}",
     # Rapports : en-tête
@@ -126,6 +130,7 @@ MESSAGES: dict[str, str] = {
     "report.section.failed_tests": "Tests en échec ou non exécutés",
     "report.section.impact": "Impact",
     "report.section.diff": "Comparaison avec un instantané",
+    "report.section.document": "Présentation des documents",
     "report.section.derived": "Exigences dérivées",
     "report.section.documents_graph": "Graphe des documents",
     "report.table.documents": "Documents",
@@ -147,6 +152,7 @@ MESSAGES: dict[str, str] = {
     "report.preset.derivees": "Exigences dérivées",
     "report.preset.impact": "Analyse d'impact",
     "report.preset.comparaison": "Comparaison avec un instantané",
+    "report.preset.presentation_documents": "Présentation des documents",
     # Rapports : colonnes
     "report.col.doc": "Document",
     "report.col.id": "Identifiant",
@@ -156,6 +162,8 @@ MESSAGES: dict[str, str] = {
     "report.col.references": "Références",
     "report.col.covered_by": "Couvert par",
     "report.col.vstatus": "Statut V&V",
+    "report.col.level": "Niveau",
+    "report.col.details": "Détails",
     "report.col.derivation": "Dérivation",
     "report.col.derived_justification": "Justification de la dérivation",
     "report.col.path": "Fichier",
@@ -401,6 +409,7 @@ MESSAGES: dict[str, str] = {
     "gui.tab.graph": "Graphe des documents",
     "gui.tab.checks": "Vérifications",
     "gui.tab.elements": "Éléments",
+    "gui.tab.document": "Document",
     "gui.tab.coverage": "Couverture",
     "gui.tab.matrix": "Matrice",
     "gui.tab.vcycle": "Cycle en V",
@@ -425,6 +434,10 @@ MESSAGES: dict[str, str] = {
     "gui.btn.generate": "Générer…",
     "gui.btn.open_doc": "Ouvrir le document",
     "gui.btn.impact": "Voir l'impact",
+    "gui.btn.show_in_document": "Voir dans le document",
+    "gui.document.choose": "Document :",
+    "gui.document.count": "{headings} titre(s), {elements} élément(s)",
+    "gui.document.empty": "Aucun titre ni élément dans ce document",
     # Colonnes
     "gui.col.alias": "Alias",
     "gui.col.name": "Nom",
@@ -462,9 +475,25 @@ MESSAGES: dict[str, str] = {
     "gui.type.page.general": "Général",
     "gui.type.page.rules": "Références et attributs",
     "gui.type.page.trial": "Essai",
+    "gui.type.page.structure": "Structure",
+    "gui.type.heading": "Expression de titre",
+    "gui.type.numbering": "Numérotation des titres",
+    "gui.type.level_separators": "Séparateurs de niveaux",
+    "gui.type.max_level": "Niveau maximal",
+    "gui.type.level": "Niveau",
+    "gui.type.trial_outline": "Plan obtenu",
+    "gui.type.structure_help": ("Expression de titre (facultative) : remplace les titres reconnus par l'extracteur "
+                                "(styles Word, lignes # Markdown, signets PDF) ; groupes level, number, hashes, title. "
+                                "Numérotation (facultative) : sépare le numéro de l'intitulé de chaque titre, par exemple "
+                                "^(?P<number>[A-Z](?:\\.\\d+)*)\\s+(?P<title>.+)$ pour « A.2 Essais » ; groupe number "
+                                "obligatoire, title facultatif ; à défaut, des nombres séparés par des points. Séparateurs "
+                                "de niveaux : caractères qui séparent les niveaux d'un numéro (« .- » : « II-3 » est de "
+                                "niveau 2) ; ils donnent le niveau d'un titre de l'expression qui n'en a pas d'autre. "
+                                "Essayez le type sur un document pour voir le plan obtenu."),
     "gui.type.options": "Options de l'extracteur",
     "gui.type.start": "Début d'élément (groupe id)",
     "gui.type.end": "Fin d'élément",
+    "gui.type.stop_at_heading": "S'arrêter au titre suivant",
     "gui.type.scope_start": "Début de zone",
     "gui.type.scope_end": "Fin de zone",
     "gui.type.revision": "Révision (groupes base, rev)",
@@ -488,7 +517,7 @@ MESSAGES: dict[str, str] = {
     "gui.type.mapping": "{what} : écrire un dictionnaire sur une ligne, par ex. {{clé: valeur}}",
     "gui.type.try": "Essayer sur un document…",
     "gui.type.trying": "Analyse d'essai de {path}…",
-    "gui.type.trial_done": "{count} élément(s) capturé(s)",
+    "gui.type.trial_done": "{count} élément(s) capturé(s), {headings} titre(s)",
     "gui.type.trial_error": "Essai en échec : {error}",
     # Widgets
     "gui.regex.empty": "expression vide",

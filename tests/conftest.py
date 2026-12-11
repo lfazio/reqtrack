@@ -35,9 +35,15 @@ def write_md(tmp_path):
 # --------------------------------------------------------------------------- DOCX
 @pytest.fixture
 def make_docx(tmp_path):
-    """Crée un DOCX. ``blocks`` : liste de ("p", texte, style) | ("table", [[cellules]])
-    | ("merged", [[cellules]]) | ("nested", texte_externe, [[cellules internes]])."""
+    """Crée un DOCX. ``blocks`` : liste de ("p", texte, style) | ("table", [[cellules]], options)
+    | ("merged", [[cellules]]) | ("nested", texte_externe, [[cellules internes]])
+    | ("image", octets, texte_de_remplacement) | ("text_image", texte, octets, texte_de_remplacement).
+
+    Options d'un tableau (SDD_REQTRACK_FR_0680_a) : ``header`` (nombre de lignes d'en-tête),
+    ``merges`` (liste de ((ligne, colonne), (ligne, colonne)) à fusionner), ``images``
+    ({(ligne, colonne): (octets, texte de remplacement)})."""
     docx = pytest.importorskip("docx")
+    from vtools import add_docx_image, mark_header_rows
 
     def _make(name: str, blocks: list, header: str | None = None, footer: str | None = None) -> Path:
         doc = docx.Document()
@@ -51,6 +57,7 @@ def make_docx(tmp_path):
                 doc.add_paragraph(block[1], style=block[2] if len(block) > 2 else None)
             elif kind in ("table", "merged"):
                 rows = block[1]
+                options = block[2] if len(block) > 2 else {}
                 table = doc.add_table(rows=len(rows), cols=len(rows[0]))
                 for i, row in enumerate(rows):
                     for j, value in enumerate(row):
@@ -58,6 +65,12 @@ def make_docx(tmp_path):
                 if kind == "merged":
                     merged = table.cell(0, 0).merge(table.cell(0, 1))
                     merged.text = rows[0][0]
+                for (r0, c0), (r1, c1) in options.get("merges", ()):
+                    merged = table.cell(r0, c0).merge(table.cell(r1, c1))
+                    merged.text = rows[r0][c0]
+                for (r, c), (data, alt) in options.get("images", {}).items():
+                    add_docx_image(table.cell(r, c).add_paragraph(), data, alt)
+                mark_header_rows(table, options.get("header", 0))
             elif kind == "nested":
                 table = doc.add_table(rows=1, cols=1)
                 cell = table.cell(0, 0)
@@ -67,6 +80,10 @@ def make_docx(tmp_path):
                 for i, row in enumerate(inner_rows):
                     for j, value in enumerate(row):
                         inner.cell(i, j).text = value
+            elif kind == "image":
+                add_docx_image(doc.add_paragraph(), block[1], block[2] if len(block) > 2 else "")
+            elif kind == "text_image":
+                add_docx_image(doc.add_paragraph(block[1]), block[2], block[3] if len(block) > 3 else "")
         path = tmp_path / name
         doc.save(path)
         return path
@@ -437,10 +454,25 @@ def expected_docs() -> dict:
 
 @pytest.fixture
 def docs_copy(tmp_path) -> Path:
-    """Copie des documents Markdown et du projet de la documentation ; retourne le fichier projet.
-    Les documents d'origine (``docs/``) ne sont jamais modifiés : les essais travaillent sur la copie."""
-    _copy_files([*DOCS_DIR.glob("*.md"), DOCS_PROJECT_FILE], tmp_path / "docs")
+    """Copie des sources Markdown, des documents déclarés (BU, SRS, SDS et SDD sont lus en DOCX) et
+    du projet de la documentation ; retourne le fichier projet. Les documents d'origine (``docs/``)
+    ne sont jamais modifiés : les essais travaillent sur la copie."""
+    from reqtrack.compat import read_text, yaml_load
+    declared = [DOCS_DIR / d["path"] for d in yaml_load(read_text(DOCS_PROJECT_FILE))["documents"]]
+    _copy_files(sorted({*DOCS_DIR.glob("*.md"), *declared, DOCS_PROJECT_FILE}), tmp_path / "docs")
     return tmp_path / "docs" / DOCS_PROJECT_FILE.name
+
+
+@pytest.fixture
+def rich_result(tmp_path):
+    """Résultat d'analyse du projet à contenu riche de ``vtools.rich_project`` (spécification Word
+    à titres, tableaux et images PNG, JPEG et EMF ; plan et rapport modificateur), sans cache."""
+    pytest.importorskip("docx")
+    pytest.importorskip("PIL")
+    from vtools import rich_project
+    from reqtrack.core.analysis import analyse
+    from reqtrack.core.project_io import load_project
+    return analyse(load_project(rich_project(tmp_path / "riche")), use_cache=False)
 
 
 @pytest.fixture

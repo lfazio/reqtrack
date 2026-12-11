@@ -1,4 +1,5 @@
-"""Extracteur DOCX (SDD_REQTRACK_FR_0120_a, SDD_REQTRACK_FR_0570_a, SDD_REQTRACK_FR_0580_a).
+"""Extracteur DOCX (SDD_REQTRACK_FR_0120_a, SDD_REQTRACK_FR_0570_a, SDD_REQTRACK_FR_0580_a,
+SDD_REQTRACK_FR_0680_a).
 
 Parcourt le corps du document dans l'ordre (paragraphes et tableaux, tableaux imbriqués
 compris). Chaque cellule commence sur sa propre ligne ; les cellules fusionnées ne sont
@@ -9,19 +10,36 @@ qu'ouvert en lecture. Options :
 * ``style_prefix`` (bool) : préfixe chaque paragraphe par ``[[Nom du style]] `` ;
 * ``headers_footers`` (bool) : ajoute en-têtes (début) et pieds de page (fin) ;
 * ``revisions`` (``final`` par défaut, ou ``original``) : version analysée ;
-* ``heading_styles`` (expression) : noms de style des titres, groupe ``level`` facultatif.
+* ``heading_styles`` (expression) : noms de style des titres, groupe ``level`` facultatif ;
+* ``images`` (bool, vrai par défaut) : relève les images.
+
+La structure des tableaux de premier niveau (cellules, fusions, lignes d'en-tête) et les images
+(contenu, format, dimensions, texte de remplacement) sont relevées à côté du texte, qu'elles ne
+modifient pas.
 """
 from __future__ import annotations
 
+import hashlib
 import re
 from pathlib import Path
 
 from ..compat import require
-from ..core.model import DEFAULT_HEADING_STYLES, Heading, Location, Revision, TextBuilder, TextSource, split_number
+from ..core.model import (DEFAULT_HEADING_STYLES, Heading, ImageRef, Location, Revision, RichTable, TableCell,
+                          TextBuilder, TextSource, split_number)
+from ..log import logger
 
 HEADER_STYLE = "En-tête"
 FOOTER_STYLE = "Pied de page"
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+WP = "{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}"
+MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
+V = "{urn:schemas-microsoft-com:vml}"
+O = "{urn:schemas-microsoft-com:office:office}"
+EMU_PER_PIXEL = 9525                      # 914 400 EMU par pouce, 96 pixels par pouce
+CSS_UNITS = {"pt": 96 / 72, "px": 1.0, "in": 96.0, "cm": 96 / 2.54, "mm": 96 / 25.4, "pc": 16.0}
+_IMAGES = (W + "drawing", W + "pict", W + "object")
 BODY_TEXT_LEVEL = 9                       # w:outlineLvl 9 : corps de texte, pas un titre
 
 # Éléments parcourus comme du contenu en ligne (python-docx ne lit que w:r et w:hyperlink).
@@ -31,10 +49,27 @@ _REVISIONS = {W + "ins": ("insertion", "final"), W + "moveTo": ("déplacement", 
               W + "del": ("suppression", "original"), W + "moveFrom": ("déplacement", "original")}
 
 
-def _run_text(run, parts: list[str]) -> None:
+def _alternate(element):
+    """Branche lue d'un ``mc:AlternateContent`` : ``mc:Choice`` s'il porte une image, sinon ``mc:Fallback``."""
+    for branch in (element.find(MC + "Choice"), element.find(MC + "Fallback")):
+        if branch is not None and any(c.tag in _IMAGES for c in branch.iterchildren()):
+            return branch
+    return None
+
+
+def _run_text(run, parts: list[str], on_image=None) -> None:
     for child in run.iterchildren():
         tag = child.tag
-        if tag in (W + "t", W + "delText"):
+        if on_image is not None and tag in _IMAGES:
+            on_image(child)
+        elif on_image is not None and tag == MC + "AlternateContent":
+            branch = _alternate(child)
+            if branch is not None:
+                for sub in branch.iterchildren():
+                    if sub.tag in _IMAGES:
+                        on_image(sub)
+                        break
+        elif tag in (W + "t", W + "delText"):
             parts.append(child.text or "")
         elif tag in (W + "tab", W + "ptab"):
             parts.append("\t")
@@ -47,11 +82,15 @@ def _run_text(run, parts: list[str]) -> None:
             parts.append("-")
 
 
-def paragraph_text(p_element, version: str = "final") -> tuple[str, list[Revision]]:
+def paragraph_text(p_element, version: str = "final", images: list | None = None) -> tuple[str, list[Revision]]:
     """Texte d'un paragraphe (élément ``w:p``) dans la version demandée et révisions rencontrées,
-    positionnées dans ce texte ; un passage exclu de la version donne une étendue nulle."""
+    positionnées dans ce texte ; un passage exclu de la version donne une étendue nulle.
+
+    Si ``images`` est une liste, chaque image de la version analysée y est ajoutée sous la forme
+    (position dans le texte, nœud ``w:drawing`` / ``w:pict`` / ``w:object``)."""
     parts: list[str] = []
     revisions: list[Revision] = []
+    on_image = None if images is None else (lambda node: images.append((size(), node)))
 
     def size() -> int:
         if len(parts) > 1:
@@ -63,7 +102,7 @@ def paragraph_text(p_element, version: str = "final") -> tuple[str, list[Revisio
         for child in element.iterchildren():
             tag = child.tag
             if tag == W + "r":
-                _run_text(child, parts)
+                _run_text(child, parts, on_image)
             elif tag in _CONTAINERS:
                 walk(child)
             elif tag == W + "sdt":
@@ -167,9 +206,38 @@ def _roman(n: int) -> str:
     return out
 
 
+def _flag(value, default: bool = True) -> bool:
+    if value is None:
+        return default
+    if isinstance(value, str):
+        return value.strip().lower() not in ("0", "false", "non", "no", "off", "")
+    return bool(value)
+
+
+def _css_length(style: str, name: str) -> int:
+    """Longueur ``name`` d'un style VML (``width:120pt;height:40pt``) en pixels à 96 ppp."""
+    m = re.search(rf"(?:^|;)\s*{name}\s*:\s*([\d.]+)\s*([a-z]*)", style or "", re.IGNORECASE)
+    if not m:
+        return 0
+    try:
+        return round(float(m.group(1)) * CSS_UNITS.get(m.group(2).lower() or "px", 1.0))
+    except ValueError:
+        return 0
+
+
+def _header_row(tr) -> bool:
+    trpr = tr.find(W + "trPr")
+    flag = trpr.find(W + "tblHeader") if trpr is not None else None
+    return flag is not None and flag.get(W + "val", "true").lower() not in ("0", "false", "off")
+
+
 class _Walker:
     def __init__(self, document, options: dict) -> None:
         self.builder = TextBuilder()
+        self.with_images = _flag(options.get("images"), True)
+        self.table_depth = 0
+        # Cellule de tableau de premier niveau en cours : (position de début de son texte, images)
+        self.cell: tuple[int, list[ImageRef]] | None = None
         self.prefix = bool(options.get("style_prefix", False))
         self.version = str(options.get("revisions") or "final")
         self.heading_styles = re.compile(str(options.get("heading_styles") or DEFAULT_HEADING_STYLES),
@@ -185,6 +253,7 @@ class _Walker:
         docx_table = require("docx.table", "python-docx")
         self.Paragraph = docx_text.Paragraph
         self.Table = docx_table.Table
+        self.Cell = docx_table._Cell
 
     # ------------------------------------------------------------------ titres
     def _style(self, par) -> tuple[str | None, tuple[int | None, str | None, int | None]]:
@@ -242,19 +311,77 @@ class _Walker:
         number, title = split_number(text)
         return Heading(0, level, auto or number, title if not auto else " ".join(text.split()))
 
+    # ------------------------------------------------------------------ images
+    def _image(self, par, node, offset: int) -> ImageRef | None:
+        """Image désignée par un nœud ``w:drawing`` (DrawingML) ou ``w:pict`` / ``w:object`` (VML) ;
+        None pour une image liée, absente ou illisible."""
+        alt = name = ""
+        width = height = 0
+        if node.tag == W + "drawing":
+            blip = next(node.iter(A + "blip"), None)
+            rid = blip.get(R + "embed") if blip is not None else None
+            extent = next(node.iter(WP + "extent"), None)
+            if extent is not None:
+                try:
+                    width = round(int(extent.get("cx", "0")) / EMU_PER_PIXEL)
+                    height = round(int(extent.get("cy", "0")) / EMU_PER_PIXEL)
+                except ValueError:
+                    pass
+            doc_pr = next(node.iter(WP + "docPr"), None)
+            if doc_pr is not None:
+                alt = (doc_pr.get("descr") or doc_pr.get("title") or "").strip()
+                name = (doc_pr.get("name") or "").strip()
+        else:
+            data = next(node.iter(V + "imagedata"), None)
+            rid = data.get(R + "id") if data is not None else None
+            shape = next(node.iter(V + "shape"), None)
+            if shape is not None:
+                style = shape.get("style", "")
+                width, height = _css_length(style, "width"), _css_length(style, "height")
+                alt = (shape.get("alt") or "").strip()
+            if not alt and data is not None:
+                alt = (data.get(O + "title") or "").strip()
+        if not rid:
+            return None
+        try:
+            part = par.part.related_parts[rid]
+            blob = part.blob
+        except (KeyError, AttributeError, ValueError) as exc:
+            logger.warning("image %s illisible : %s", rid, exc)
+            return None
+        if not blob:
+            return None
+        sha = hashlib.sha256(blob).hexdigest()
+        self.builder.add_image_data(sha, blob)
+        partname = str(getattr(part, "partname", "") or "").rsplit("/", 1)[-1]
+        return ImageRef(offset, sha, str(getattr(part, "content_type", "") or ""), width, height, alt,
+                        name or partname)
+
     # ------------------------------------------------------------------ parcours
     def paragraph(self, par, style_override: str | None = None, headings: bool = True) -> None:
         self.counter += 1
         style = style_override or self._style(par)[0]
-        text, revisions = paragraph_text(par._p, self.version)
+        found: list | None = [] if self.with_images else None
+        text, revisions = paragraph_text(par._p, self.version, found)
         heading = self._heading(par, style, text) if headings else None
+        shift = 0
         if self.prefix and style:
             shift = len(f"[[{style}]] ")
             text = f"[[{style}]] {text}"
             revisions = [r.shifted(shift) for r in revisions]
             if heading is not None:
                 heading = Heading(shift, heading.level, heading.number, heading.title)
+        base = self.builder.pos + shift
         self.builder.add(text, Location(paragraph=self.counter, style=style), revisions, heading)
+        for pos, node in found or ():
+            image = self._image(par, node, base + pos)
+            if image is None:
+                continue
+            if self.cell is not None:
+                cell_start, cell_images = self.cell
+                cell_images.append(image.shifted(-cell_start))
+            else:
+                self.builder.add_image(image)
 
     def blocks(self, container_element, parent) -> None:
         """Parcourt les enfants w:p / w:tbl (et contrôles de contenu w:sdt) dans l'ordre."""
@@ -269,15 +396,56 @@ class _Walker:
                     self.blocks(content, parent)
 
     def table(self, table) -> None:
-        # L'ensemble conserve les nœuds lxml eux-mêmes : tant qu'ils sont référencés, lxml
-        # renvoie le même objet mandataire pour un même nœud (un id() seul serait recyclé).
-        seen: set = set()
-        for row in table.rows:
-            for cell in row.cells:
-                if cell._tc in seen:
-                    continue
-                seen.add(cell._tc)
-                self.blocks(cell._tc, cell)
+        """Chaque cellule commence sur sa propre ligne, une seule fois : une cellule fusionnée
+        horizontalement (``w:gridSpan``) n'est lue qu'une fois et la cellule de continuation d'une
+        fusion verticale (``w:vMerge``) n'est pas relue. Un tableau de premier niveau est aussi
+        enregistré avec sa structure ; un tableau imbriqué reste du texte de sa cellule."""
+        top = self.table_depth == 0
+        self.table_depth += 1
+        start = self.builder.pos
+        rows: list[list[list]] = []                  # [texte, colspan, rowspan, images]
+        spans: list[tuple[int, int]] = []
+        header_rows, header_open = 0, True
+        origin: dict[int, tuple[int, int]] = {}      # colonne de grille → (ligne, rang) de la cellule
+        try:
+            for r, tr in enumerate(table._tbl.tr_lst):
+                row_start = self.builder.pos
+                cells: list[list] = []
+                col = int(getattr(tr, "grid_before", 0) or 0)
+                for tc in tr.tc_lst:
+                    span = max(int(tc.grid_span or 1), 1)
+                    if tc.vMerge == "continue" and col in origin:
+                        o_row, o_idx = origin[col]
+                        if top and o_row < r:
+                            rows[o_row][o_idx][2] = r - o_row + 1
+                        col += span
+                        continue
+                    outer, mark = self.cell, self.builder.mark()
+                    images: list[ImageRef] = []
+                    if top:
+                        self.cell = (self.builder.pos, images)
+                    try:
+                        self.blocks(tc, self.Cell(tc, table))
+                    finally:
+                        self.cell = outer
+                    if top:
+                        cells.append([self.builder.text_from(mark), span, 1, images])
+                    origin[col] = (r, len(cells) - 1)
+                    col += span
+                if top:
+                    rows.append(cells)
+                    spans.append((row_start, self.builder.pos))
+                    if header_open and _header_row(tr):
+                        header_rows += 1
+                    else:
+                        header_open = False
+        finally:
+            self.table_depth -= 1
+        if top and rows:
+            self.builder.add_table(RichTable(
+                start, self.builder.pos,
+                tuple(tuple(TableCell(t, cs, rs, tuple(imgs)) for t, cs, rs, imgs in row) for row in rows),
+                tuple(spans), header_rows))
 
     def header_footer(self, parts, style: str) -> None:
         seen: set[str] = set()

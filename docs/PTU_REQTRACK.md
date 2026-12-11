@@ -619,3 +619,72 @@ Python 3.12, pytest, pytest-cov, reportlab (génération de PDF), Xvfb pour les 
 6. Exporter les types et les vérifications vers une bibliothèque.
 
 [Résultat attendu] Aucun bouton rogné ; projet mis à jour à chaque étape et marqué modifié ; origines et paramètres affichés ; type de bibliothèque copié dans le projet avant édition, suppression refusée ; paramètres du document enregistrés ; essai sur le type instancié ; seules les redéfinitions enregistrées, vérification concrète après copie ; bibliothèque exportée relisible.
+
+[Test] TU_REQTRACK_0500_a : Tableaux et images DOCX, rattachement aux éléments
+
+[Source] SDD_REQTRACK_FR_0680_a, SDD_REQTRACK_FR_0690_a, SDD_REQTRACK_FR_0700_a, SDD_REQTRACK_FR_0010_a, SDD_REQTRACK_FR_0040_a
+
+[Méthode] T
+
+[Prérequis] DOCX synthétiques produits dans un répertoire temporaire par python-docx : tableaux, fusions, ligne d'en-tête, tableau imbriqué, images PNG en ligne, dans une cellule, au format VML et dans une suppression suivie.
+
+[Procédure]
+
+1. Extraire chaque document, avec et sans l'option `images`, et comparer le texte à celui de l'extraction sans lecture des tableaux et des images.
+2. Lire la structure des tableaux (lignes, cellules, `colspan`, `rowspan`, lignes d'en-tête, tableau imbriqué) et les images (format, dimensions, texte de remplacement, empreinte, cellule).
+3. Capturer un tableau compris dans une exigence, puis un tableau dont chaque ligne est une exigence ; capturer avec lignes ignorées et zone d'analyse.
+4. Capturer avec et sans `stop_at_heading`, avec et sans règle de fin.
+5. Enregistrer puis relire le cache ; supprimer une image du cache ; calculer les condensats d'impact d'un élément avec et sans image.
+
+[Résultat attendu] Texte identique avec et sans tableaux et images ; structures et images conformes au document, image supprimée absente de la version révisée ; chaque élément reçoit ses tableaux et ses images, positions relatives à son début, et seulement ses lignes d'un tableau partagé, en-tête compris ; positions recalées ; fin au titre suivant la plus proche ; contenu riche relu identique depuis le cache, entrée ignorée si une image manque ; condensat inchangé sans image et modifié par une image.
+
+[Test] TU_REQTRACK_0510_a : Blocs, plan et rapports enrichis
+
+[Source] SDD_REQTRACK_FR_0710_a, SDD_REQTRACK_FR_0730_a
+
+[Méthode] T
+
+[Prérequis] Résultat d'analyse d'un projet dont un DOCX synthétique comporte titres, tableaux et images ; répertoire temporaire.
+
+[Procédure]
+
+1. Calculer les blocs et le texte à plat d'éléments avec et sans contenu riche, dont un élément dont la description mêle texte, tableaux, images seules sur leur ligne, image placée dans une ligne de texte, et cellule de tableau à texte et images entremêlés, avec et sans préfixes de style.
+2. Calculer le plan du document, y compris un élément porté par un titre et un document modificateur.
+3. Générer un rapport comportant la colonne `text` et la section `document`, ainsi que le rapport type `presentation_documents`, dans les trois formats ; relire chaque fichier.
+
+[Résultat attendu] Blocs dans l'ordre du texte, tableaux à la place de leur étendue, élément sans contenu riche réduit à son texte ; plan conforme aux titres, éléments sous leur titre ; HTML : tableaux et images en `data:` ; DOCX : tableaux imbriqués et images relus par python-docx ; XLSX : texte et mention des images ; format non affichable remplacé par son cadre ; rapports d'éléments sans contenu riche inchangés.
+
+[Test] TU_REQTRACK_0520_a : Onglet Document et détail enrichi
+
+[Source] SDD_REQTRACK_FR_0720_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py` ; affichage virtuel ; résultat d'analyse du DOCX synthétique de TU_REQTRACK_0510_a, avec une image PNG, une image JPEG et une image EMF.
+
+[Procédure]
+
+1. Afficher l'onglet Document : liste des documents, plan, page rendue par tranches ; mesurer la durée de chaque passage de la boucle d'événements.
+2. Lire les marques, les tableaux et les images insérés dans la page.
+3. Choisir un élément dans le plan, puis l'ouvrir par un double clic ; depuis l'onglet Éléments, choisir « Voir dans le document ».
+4. Afficher le détail enrichi d'un élément dans l'onglet Éléments.
+5. Afficher un élément dont la description mêle texte, tableaux et images, dont une image placée dans une ligne de texte et une cellule à texte et image entremêlés.
+
+[Résultat attendu] Plan conforme au document ; titres, éléments, tableaux et images présents dans la page, image EMF remplacée par son cadre ; navigation dans les deux sens ; chaque passage sous 200 ms ; détail comportant le tableau et l'image ; contenu entremêlé affiché dans son ordre, l'image en ligne restant dans sa ligne de texte.
+
+[Test] TU_REQTRACK_0530_a : Numérotation des titres et page Structure de l'éditeur
+
+[Source] SDD_REQTRACK_FR_0590_a, SDD_REQTRACK_FR_0450_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py` ; textes et DOCX synthétiques à numérotations « A.2 », « II-3 » et « Annexe B » ; affichage virtuel pour l'éditeur.
+
+[Procédure]
+
+1. Découper des titres par l'expression de numérotation par défaut puis par des expressions personnalisées ; calculer la profondeur de numéros avec plusieurs séparateurs.
+2. Appliquer la numérotation aux titres d'une expression de titre (avec et sans groupe `number`) et aux titres fournis par l'extracteur DOCX et Markdown.
+3. Relire et réécrire la structure en YAML ; contrôler les erreurs d'une expression de numérotation sans groupe `number`, d'un séparateur vide et d'un niveau maximal hors bornes.
+4. Dans l'éditeur de type : lire et modifier la page Structure, construire le type, essayer le type sur un document et lire le plan obtenu ; vérifier que la case « S'arrêter au titre suivant » est conservée.
+
+[Résultat attendu] Numéros, intitulés et niveaux conformes ; titres non reconnus gardés tels quels ; aller-retour YAML identique, valeurs par défaut non écrites ; erreurs signalées avec leur chemin de clé ; le type construit porte la structure saisie et l'essai présente le plan attendu.

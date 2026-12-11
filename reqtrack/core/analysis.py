@@ -20,12 +20,13 @@ from ..extractors import extract
 from ..i18n import tr
 from ..log import logger
 from .cache import CaptureCache
-from .capture import capture
+from .capture import capture_document
 from .structure import authors
 from .checks import CHECKS, CheckContext, Issue, run_checks
 from .graph import LinkCoverage, TraceGraph
 from .library import document_type
-from .model import Element, Location, Project
+from .model import Element, Heading, Location, Project
+from .richtext import ImageStore
 from .project_io import validate_project
 from .vv import VVResult, analyse_vv
 
@@ -55,6 +56,9 @@ class AnalysisResult:
     doc_stats: tuple[DocStat, ...] = ()
     started: datetime = field(default_factory=datetime.now)
     duration: float = 0.0
+    # titres de chaque document (positions des éléments) et images des éléments (SDD_REQTRACK_FR_0700_a)
+    doc_headings: Mapping[str, tuple[Heading, ...]] = field(default_factory=dict)
+    images: ImageStore = field(default_factory=ImageStore)
 
     def count(self, severity: str) -> int:
         return sum(1 for i in self.issues if i.severity == severity)
@@ -88,6 +92,8 @@ def analyse(project: Project, progress: Progress | None = None,
     guard.protect_project(project)
     cache = CaptureCache(Path(project.base_dir) / str(project.setting("cache_dir")))
     elements_by_doc: dict[str, list[Element]] = {}
+    doc_headings: dict[str, tuple[Heading, ...]] = {}
+    image_data: dict[str, bytes] = {}
     doc_errors: dict[str, str] = {}
     stats: list[DocStat] = []
     extra_issues: list[Issue] = []
@@ -100,6 +106,7 @@ def analyse(project: Project, progress: Progress | None = None,
         path = project.resolve_path(doc)
         from_cache = False
         info: dict = {}
+        headings: tuple[Heading, ...] = ()
         try:
             if not path.is_file():
                 raise ExtractionError(tr("ext.missing"), str(path))
@@ -107,17 +114,20 @@ def analyse(project: Project, progress: Progress | None = None,
             entry = cache.load(doc.alias, key) if key else None
             if entry is not None:
                 elements, info = entry
+                headings = tuple(info.get("headings") or ())
                 from_cache = True
             else:
                 source = extract(path, dt.extractor_options, dt.extractor)
                 for warning in source.warnings:
                     extra_issues.append(Issue("info", "extraction_warning", doc.alias, "", warning))
-                elements = capture(source, doc.alias, dt)
+                captured = capture_document(source, doc.alias, dt)
+                elements, headings = captured.elements, captured.headings
+                image_data.update(captured.image_data)
                 if source.revisions:
                     info = {"revisions": len(source.revisions), "revision_authors": authors(source.revisions)}
                 if key:
                     try:
-                        cache.put(doc.alias, key, elements, info)
+                        cache.put(doc.alias, key, elements, info, headings, captured.image_data)
                     except (OSError, ReqtrackError) as exc:
                         logger.warning("cache non écrit pour %s : %s", doc.alias, exc)
             if info.get("revisions"):
@@ -133,6 +143,7 @@ def analyse(project: Project, progress: Progress | None = None,
             extra_issues.append(Issue("error", "document_error", doc.alias, "",
                                       tr("issue.document_error", error=exc), Location()))
         elements_by_doc[doc.alias] = elements
+        doc_headings[doc.alias] = headings
         duration = time.perf_counter() - d0
         stats.append(DocStat(doc.alias, len(elements), duration, from_cache, doc_errors.get(doc.alias, ""),
                              int(info.get("revisions") or 0), tuple(info.get("revision_authors") or ())))
@@ -160,6 +171,8 @@ def analyse(project: Project, progress: Progress | None = None,
         doc_stats=tuple(stats),
         started=started,
         duration=time.perf_counter() - t0,
+        doc_headings=MappingProxyType(doc_headings),
+        images=ImageStore(image_data, cache.image_dir if use_cache else None),
     )
     logger.info("analyse terminée en %.3f s : %d anomalies (%d erreurs)", result.duration,
                 len(result.issues), result.count("error"))

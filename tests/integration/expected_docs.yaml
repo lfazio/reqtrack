@@ -1,21 +1,21 @@
 # Invariants attendus de l'analyse de la documentation REQTRACK (TI_REQTRACK_0050_a).
 # À mettre à jour lorsque la documentation évolue (ajout ou suppression d'éléments).
 elements:
-  BU: 27
-  SRS: 106
-  SDS: 36
-  SDD: 76
-  PTA: 17
-  PTV: 48
-  PTI: 17
-  PTU: 49
+  BU: 29
+  SRS: 113
+  SDS: 37
+  SDD: 82
+  PTA: 18
+  PTV: 51
+  PTI: 18
+  PTU: 53
 
 # Documents modificateurs : document modifié et nombre de blocs (un par cas de test).
 modifiers:
-  RTA: {target: PTA, blocks: 17}
-  RTV: {target: PTV, blocks: 48}
-  RTI: {target: PTI, blocks: 17}
-  RTU: {target: PTU, blocks: 49}
+  RTA: {target: PTA, blocks: 18}
+  RTV: {target: PTV, blocks: 51}
+  RTI: {target: PTI, blocks: 18}
+  RTU: {target: PTU, blocks: 53}
 
 # Couverture de chaque lien déclaré dans le projet, en pourcentage.
 coverage_percent: 100.0

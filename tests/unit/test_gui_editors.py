@@ -266,11 +266,12 @@ def test_TU_REQTRACK_0360_a_doctype_editor_validation(mini_app):
 
 def test_TU_REQTRACK_0360_a_doctype_editor_layout(mini_app):
     editor = mini_app.tab("project").type_editor("REQ", modal=False)
-    general, rules, params, _trial = editor.pages.tabs()
+    general, rules, params, structure, _trial = editor.pages.tabs()
     assert str(editor.ignore_lines.master) == general            # lignes ignorées : page Général
     assert str(editor.references.master) == rules and str(editor.attributes.master) == rules
     assert str(editor.params.master) == params
-    for page in range(4):                                         # à la taille par défaut, boutons visibles
+    assert str(editor.numbering_field.master) == structure and str(editor.heading_field.master) == structure
+    for page in range(5):                                         # à la taille par défaut, boutons visibles
         editor.pages.select(page)
         editor.update()
         assert editor.buttons.winfo_ismapped()
@@ -326,7 +327,7 @@ def test_TU_REQTRACK_0360_a_doctype_editor_trial(mini_app, pump):
     assert editor.trial_status.cget("text") == tr("gui.type.trying", path=up)
     pump(editor, lambda: editor.trial_worker.finished)
     assert [e.id for e in editor.trial_elements] == ["A_1_a", "A_2_a", "A_3_a"]
-    assert editor.trial_status.cget("text") == tr("gui.type.trial_done", count=3)
+    assert editor.trial_status.cget("text") == tr("gui.type.trial_done", count=3, headings=0)
     assert editor.trial_view.rows()[0][:2] == ("A_1_a", "Alpha") and "justification=T" in editor.trial_view.rows()[0][4]
     assert up.read_bytes() == before                     # essai en lecture seule
 

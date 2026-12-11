@@ -1,9 +1,10 @@
 """Construit le projet d'exemple de REQTRACK (``examples/demo/``) : quatre documents de formats et de
 conventions d'identifiants différents, décrits par ``demo.rqtk.yaml`` (essai TA_REQTRACK_0002_a).
 
-- ``specification.docx`` : exigences fonctionnelles ``EXF-NNN`` dans un tableau et exigences non
-  fonctionnelles ``ENF-NNN`` en paragraphes de style « Exigence », sous des titres de niveaux 1 et 2 ;
-  deux modifications suivies non acceptées (EXF-002, ENF-003) ;
+- ``specification.docx`` : exigences fonctionnelles ``EXF-NNN`` dans un tableau (une ligne par
+  exigence, ligne d'en-tête répétée) et exigences non fonctionnelles ``ENF-NNN`` en paragraphes de
+  style « Exigence », sous des titres de niveaux 1 et 2 ; deux modifications suivies non acceptées
+  (EXF-002, ENF-003) ; un schéma (image PNG) dans EXF-001 et un tableau de délais dans ENF-002 ;
 - ``conception.pdf`` : éléments de conception ``CPT_NNN`` (en-tête et pied de page sur chaque page,
   une exigence à cheval sur deux pages) sous des titres numérotés repris en signets, citant la
   spécification par ``Couvre :`` ;
@@ -165,6 +166,44 @@ reports:
 
 
 REVISION_IDS = itertools.count(1)          # identifiants uniques des révisions du document
+DIAGRAM_ALT = "Schéma de la chaîne d'acquisition"
+DELAYS = [("Commande", "Délai maximal"), ("Démarrage d'une pompe", "2 s"), ("Arrêt d'une pompe", "2 s"),
+          ("Acquittement d'une alarme", "1 s")]
+
+
+def acquisition_diagram() -> bytes:
+    """Schéma de la chaîne d'acquisition (PNG dessiné avec Pillow, fourni avec pdfplumber)."""
+    import io
+
+    from PIL import Image, ImageDraw, ImageFont
+    image = Image.new("RGB", (560, 120), "white")
+    draw = ImageDraw.Draw(image)
+    try:
+        font = ImageFont.load_default(size=16)
+    except TypeError:                       # Pillow < 10.1 : police bitmap par défaut
+        font = ImageFont.load_default()
+    boxes = [("Pompe", 20), ("Automate", 210), ("Supervision", 400)]
+    for label, x in boxes:
+        draw.rounded_rectangle((x, 35, x + 140, 85), radius=10, outline="#1f4e79", width=3, fill="#eaf1f8")
+        width = draw.textlength(label, font=font)
+        draw.text((x + 70 - width / 2, 50), label, fill="#1f3864", font=font)
+    for ((_, x1), (_, x2)), link in zip(zip(boxes, boxes[1:]), ("capteurs", "Modbus TCP")):
+        draw.line((x1 + 145, 60, x2 - 8, 60), fill="#555555", width=3)
+        draw.polygon([(x2 - 4, 60), (x2 - 16, 53), (x2 - 16, 67)], fill="#555555")
+        middle = (x1 + 140 + x2) / 2
+        draw.text((middle - draw.textlength(link, font=font) / 2, 95), link, fill="#555555", font=font)
+    buf = io.BytesIO()
+    image.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def mark_header(row) -> None:
+    """Ligne d'en-tête répétée en haut de chaque page (``w:tblHeader``)."""
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    flag = OxmlElement("w:tblHeader")
+    flag.set(qn("w:val"), "true")
+    row._tr.get_or_add_trPr().append(flag)
 
 
 def tracked(paragraph, kept: str, deleted: str, inserted: str, author: str, date: str, end: str = ".") -> None:
@@ -188,8 +227,11 @@ def tracked(paragraph, kept: str, deleted: str, inserted: str, author: str, date
 
 
 def write_docx(path: Path) -> None:
+    import io
+
     import docx
     from docx.enum.style import WD_STYLE_TYPE
+    from docx.shared import Cm
     doc = docx.Document()
     style = doc.styles.add_style("Exigence", WD_STYLE_TYPE.PARAGRAPH)
     style.base_style = doc.styles["Normal"]
@@ -201,6 +243,7 @@ def write_docx(path: Path) -> None:
     table.style = "Table Grid"
     for cell, text in zip(table.rows[0].cells, ("Exigence", "Description", "Priorité")):
         cell.text = text
+    mark_header(table.rows[0])
     for ident, title, text, prio in FUNCTIONAL:
         cells = table.add_row().cells
         cells[0].text, cells[2].text = f"{ident} : {title}", f"Priorité : {prio}"
@@ -208,6 +251,9 @@ def write_docx(path: Path) -> None:
             tracked(cells[1].paragraphs[0], *REVISIONS[ident])
         else:
             cells[1].text = text
+        if ident == "EXF-001":
+            shape = cells[1].add_paragraph().add_run().add_picture(io.BytesIO(acquisition_diagram()), width=Cm(8))
+            shape._inline.docPr.set("descr", DIAGRAM_ALT)
     doc.add_paragraph("2. Exigences non fonctionnelles", style="Heading 1")
     for ident, title, text, prio in NON_FUNCTIONAL:
         if ident in NF_SECTIONS:
@@ -217,6 +263,13 @@ def write_docx(path: Path) -> None:
             tracked(doc.add_paragraph(), *REVISIONS[ident])
         else:
             doc.add_paragraph(text)
+        if ident == "ENF-002":
+            delays = doc.add_table(rows=len(DELAYS), cols=2)
+            delays.style = "Table Grid"
+            for row, values in zip(delays.rows, DELAYS):
+                for cell, value in zip(row.cells, values):
+                    cell.text = value
+            mark_header(delays.rows[0])
         doc.add_paragraph(f"Priorité : {prio}")
     doc.add_paragraph("3. Glossaire", style="Heading 1")
     doc.add_paragraph("Automate : contrôleur programmable piloté par la supervision.")

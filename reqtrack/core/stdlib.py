@@ -23,11 +23,12 @@ doc_types:
       balise: {description: "Balise qui ouvre un élément, sans crochets", default: Exigence}
       identifiant: {description: "Expression des identifiants (fragment d'expression régulière)"}
       source: {description: "Expression des identifiants cités par [Source] (aucun par défaut)", default: '(?!)'}
-      fin: {description: "Expression de fin d'élément (par défaut : titre Markdown suivant)", default: '^(?=#{1,6}\s)'}
+      fin: {description: "Expression de fin d'élément, en plus du titre suivant (par défaut : titre Markdown suivant)", default: '^(?=#{1,6}\s)'}
     role: exigence
     element:
       start: '^\[{{balise}}\]\s+(?P<id>{{identifiant}})\s*:\s*(?P<title>.+?)\s*$'
       end: '{{fin}}'
+      stop_at_heading: true
     references:
       - name: source
         pattern: '^\[Source\]\s*(?P<refs>.+)$'
@@ -49,11 +50,12 @@ doc_types:
       balise: {description: "Balise qui ouvre un cas de test, sans crochets", default: Test}
       identifiant: {description: "Expression des identifiants des cas de test"}
       source: {description: "Expression des identifiants vérifiés, cités par [Source]"}
-      fin: {description: "Expression de fin d'élément (par défaut : titre Markdown suivant)", default: '^(?=#{1,6}\s)'}
+      fin: {description: "Expression de fin d'élément, en plus du titre suivant (par défaut : titre Markdown suivant)", default: '^(?=#{1,6}\s)'}
     role: test
     element:
       start: '^\[{{balise}}\]\s+(?P<id>{{identifiant}})\s*:\s*(?P<title>.+?)\s*$'
       end: '{{fin}}'
+      stop_at_heading: true
     references:
       - name: source
         pattern: '^\[Source\]\s*(?P<refs>.+)$'
@@ -70,11 +72,12 @@ doc_types:
     params:
       balise: {description: "Balise qui ouvre un résultat, sans crochets", default: Test}
       identifiant: {description: "Expression des identifiants des cas de test"}
-      fin: {description: "Expression de fin d'élément (par défaut : titre Markdown suivant)", default: '^(?=#{1,6}\s)'}
+      fin: {description: "Expression de fin d'élément, en plus du titre suivant (par défaut : titre Markdown suivant)", default: '^(?=#{1,6}\s)'}
     role: résultat
     element:
       start: '^\[{{balise}}\]\s+(?P<id>{{identifiant}})(?:\s*:\s*(?P<title>.+?))?\s*$'
       end: '{{fin}}'
+      stop_at_heading: true
     attributes:
       - name: verdict
         pattern: '^\[R[eé]sultat\]\s*(?P<value>\S+)\s*$'

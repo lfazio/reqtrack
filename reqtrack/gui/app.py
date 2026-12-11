@@ -24,6 +24,7 @@ from ..log import LOG_FILE, logger, setup_logging
 from .checks_tab import ChecksTab
 from .coverage_tab import CoverageTab
 from .dashboard_tab import DashboardTab
+from .document_tab import DocumentTab
 from .elements_tab import ElementsTab
 from .graph_tab import GraphTab
 from .impact_tab import ImpactTab
@@ -36,8 +37,8 @@ from .vcycle_tab import VCycleTab
 from .widgets import PAD, Dialogs, FormDialog
 from .worker import AnalysisWorker, TaskWorker
 
-TAB_CLASSES = (ProjectTab, DashboardTab, ChecksTab, ElementsTab, CoverageTab, MatrixTab, VCycleTab, GraphTab,
-               IssuesTab, ImpactTab, RegexTab, ReportsTab)
+TAB_CLASSES = (ProjectTab, DashboardTab, ChecksTab, ElementsTab, DocumentTab, CoverageTab, MatrixTab, VCycleTab,
+               GraphTab, IssuesTab, ImpactTab, RegexTab, ReportsTab)
 PROJECT_TYPES = (("REQTRACK", "*.rqtk.yaml *.yaml *.yml"), ("*", "*"))
 YAML_TYPES = (("YAML", "*.yaml *.yml"), ("*", "*"))
 JUNIT_TYPES = (("JUnit XML", "*.xml"), ("*", "*"))
@@ -213,6 +214,11 @@ class App(tk.Tk):
     def show_document(self, alias: str) -> None:
         self.select_tab("elements")
         self.tab("elements").select_document(alias)
+
+    def show_in_document(self, key: tuple[str, str]) -> bool:
+        """Onglet Document, sur l'élément dans la page de son document ; faux si l'élément est inconnu."""
+        self.select_tab("document")
+        return self.tab("document").select(key)
 
     def show_impact(self, key: tuple[str, str]) -> None:
         self.select_tab("impact")

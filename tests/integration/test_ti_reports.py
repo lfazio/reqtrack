@@ -10,6 +10,8 @@ from reqtrack.core.project_io import load_project
 from reqtrack.reports import (PRESETS, RENDERERS, ReportSpec, build_report, find_spec, generate_report,
                               load_spec, preset, save_spec)
 
+from reqtrack.core.richtext import TableBlock
+
 from _docs import DOCS, DOCS_PROJECT, sha256_tree
 
 NOW = datetime(2026, 12, 8, 12, 0)
@@ -21,7 +23,20 @@ def docs_result():
 
 
 def _expected(data):
-    return len(data.sections), [len(t.rows) for s in data.sections for t in s.tables]
+    """Sections et lignes des tableaux attendus : HTML (tableaux du rapport), DOCX (tableaux du
+    rapport puis tableaux des éléments d'une section ``document``, au premier niveau) et XLSX
+    (une feuille de plus par section ``document``, une ligne par titre ou élément)."""
+    html, docx_rows, xlsx = [], [], []
+    for s in data.sections:
+        html += [len(t.rows) for t in s.tables]
+        docx_rows += [len(t.rows) for t in s.tables]
+        xlsx += [len(t.rows) for t in s.tables]
+        for item in s.flow:
+            blocks = getattr(item, "text", None)
+            docx_rows += [len(b.table.rows) - 1 for b in getattr(blocks, "blocks", ()) if isinstance(b, TableBlock)]
+        if s.flow:
+            xlsx.append(len(s.flow))
+    return len(data.sections), html, docx_rows, xlsx
 
 
 def _read_html(path):
@@ -53,20 +68,20 @@ def test_TI_REQTRACK_0070_a_every_preset_every_format(docs_result, tmp_path, log
         spec = preset(name, **params.get(name, {}))
         spec.author, spec.logo = "Équipe REQTRACK", str(logo_png)
         data = build_report(docs_result, spec, now=NOW)
-        n_sections, rows = _expected(data)
+        n_sections, rows, docx_rows, xlsx_rows = _expected(data)
         assert n_sections and data.header["project"] == "REQTRACK — documentation d'ingénierie"
         html = generate_report(docs_result, spec, tmp_path / f"{name}.html")
         n, got, text = _read_html(html)
         assert (n, got) == (n_sections, rows), name
         assert "data:image/png;base64," in text and "Équipe REQTRACK" in text
         n, got, doc = _read_docx(generate_report(docs_result, spec, tmp_path / f"{name}.docx"))
-        assert (n, got) == (n_sections, rows), name
+        assert (n, got) == (n_sections, docx_rows), name
         assert doc.paragraphs[1].style.name == "Title" and len(doc.inline_shapes) == 1
         titles, got, wb = _read_xlsx(generate_report(docs_result, spec, tmp_path / f"{name}.xlsx"))
-        assert got == rows and all(s.title in titles for s in data.sections), name
+        assert got == xlsx_rows and all(s.title in titles for s in data.sections), name
         assert all(ws.freeze_panes == "A2" and ws.auto_filter.ref for ws in wb.worksheets[1:])
         produced += [f"{name}.{fmt}" for fmt in ("html", "docx", "xlsx")]
-    assert len(produced) == 33 and all((tmp_path / f).stat().st_size > 0 for f in produced)
+    assert len(produced) == 36 and all((tmp_path / f).stat().st_size > 0 for f in produced)
     # contenu attendu de quelques rapports sur la documentation
     synth = build_report(docs_result, PRESETS["synthese_couverture"], now=NOW)
     coverage = synth.sections[1].tables[0]

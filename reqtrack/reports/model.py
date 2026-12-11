@@ -203,6 +203,40 @@ class Table:
         return self.row_status[i] if i < len(self.row_status) else None
 
 
+class RichText(str):
+    """Texte d'un élément à contenu riche (SDD_REQTRACK_FR_0730_a) : la chaîne est le texte à plat
+    (images mentionnées), utilisé tel quel par le rendu XLSX ; ``blocks`` (texte, tableaux, images)
+    et ``store`` (magasin d'images du résultat) servent aux rendus HTML et DOCX."""
+
+    def __new__(cls, text: str = "", blocks=(), store=None):
+        obj = super().__new__(cls, text)
+        obj.blocks = list(blocks)
+        obj.store = store
+        return obj
+
+    def __reduce__(self):
+        return (RichText, (str(self), self.blocks, self.store))
+
+
+@dataclass
+class FlowHeading:
+    """Titre de la présentation d'un document : niveau 0 pour le document, puis niveaux des titres."""
+
+    level: int
+    text: str
+
+
+@dataclass
+class FlowElement:
+    """Élément de la présentation d'un document, à sa place sous ses titres."""
+
+    element_id: str
+    title: str = ""
+    text: str = ""                                       # str ou RichText
+    details: list[tuple[str, str]] = field(default_factory=list)
+    status: str | None = None                            # "ok" | "ko" | "warn" | None
+
+
 @dataclass
 class Section:
     title: str
@@ -211,6 +245,7 @@ class Section:
     tables: list[Table] = field(default_factory=list)
     landscape: bool = False
     figure: str = ""            # image SVG insérée par le rendu HTML (graphe des documents)
+    flow: list = field(default_factory=list)             # FlowHeading | FlowElement (section « document »)
 
 
 @dataclass

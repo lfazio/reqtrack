@@ -25,7 +25,7 @@ Ce document décrit l'architecture logicielle de REQTRACK : décomposition en co
   +---------------------------------------+-----------------------------------------+
                                           v
   +---------------------------------- reqtrack.core --------------------------------+
-  | model | project_io (YAML) | capture | graph | checks | vv | impact | analysis   |
+  | model, project_io, capture, graph, checks, vv, impact, analysis, richtext       |
   +-------------------+-------------------------------------------------------------+
                       v
   +------------------------------ reqtrack.extractors ------------------------------+
@@ -117,27 +117,27 @@ Le module `core.library` charge les bibliothèques déclarées par un projet et 
 
 [Exigence] AL_REQTRACK_FR_0030_a : Interface d'extraction
 
-Un extracteur est une fonction recevant un chemin et un dictionnaire d'options et retournant un objet `TextSource` composé du texte concaténé et d'une table de segments associant à chaque position du texte une localisation. Le registre des extracteurs associe extensions de fichier et nom d'extracteur ; l'option `extractor` du type de document prévaut sur l'extension.
+Un extracteur est une fonction recevant un chemin et un dictionnaire d'options et retournant un objet `TextSource` composé du texte concaténé et d'une table de segments associant à chaque position du texte une localisation. Le `TextSource` peut aussi porter, repérés par leurs positions dans le texte, la structure des tableaux, les images et le contenu de chaque image. Le registre des extracteurs associe extensions de fichier et nom d'extracteur ; l'option `extractor` du type de document prévaut sur l'extension.
 
 [Source] SP_REQTRACK_FR_0306_a, SP_REQTRACK_FR_0307_a
 
 [Exigence] AL_REQTRACK_FR_0040_a : Extracteurs fournis
 
-Le paquet `extractors` fournit les extracteurs `docx` (paragraphes et tableaux dans l'ordre, en-têtes et pieds optionnels, préfixe de style optionnel), `pdf` (page par page, pdfplumber puis pypdf), `text` (Markdown et texte brut) et `junit` (rendu normalisé des cas de test).
+Le paquet `extractors` fournit les extracteurs `docx` (paragraphes et tableaux dans l'ordre, en-têtes et pieds optionnels, préfixe de style optionnel), `pdf` (page par page, pdfplumber puis pypdf), `text` (Markdown et texte brut) et `junit` (rendu normalisé des cas de test). L'extracteur `docx` relève en plus la structure de chaque tableau (lignes, cellules, fusions, lignes d'en-tête) et les images du corps et des cellules, dans la version analysée du texte, sans changer le texte extrait.
 
-[Source] SP_REQTRACK_FR_0301_a, SP_REQTRACK_FR_0302_a, SP_REQTRACK_FR_0303_a, SP_REQTRACK_FR_0304_a, SP_REQTRACK_FR_0305_a
+[Source] SP_REQTRACK_FR_0301_a, SP_REQTRACK_FR_0302_a, SP_REQTRACK_FR_0303_a, SP_REQTRACK_FR_0304_a, SP_REQTRACK_FR_0305_a, SP_REQTRACK_FR_0312_a, SP_REQTRACK_FR_0313_a
 
 [Exigence] AL_REQTRACK_FR_0050_a : Composant Capture
 
-Le module `core.capture` compile et valide les règles d'un type de document, prétraite le texte (lignes ignorées, zone d'analyse) en conservant la correspondance des positions, découpe le texte en éléments, puis applique à chaque bloc les règles de référence et d'attribut pour produire la liste des éléments du document.
+Le module `core.capture` compile et valide les règles d'un type de document, prétraite le texte (lignes ignorées, zone d'analyse) en conservant la correspondance des positions, découpe le texte en éléments, puis applique à chaque bloc les règles de référence et d'attribut pour produire la liste des éléments du document. Sur option de la règle de début, un élément s'arrête au premier titre de la structure qui suit sa ligne de début. Le composant rattache à chaque élément les tableaux et les images de son étendue ; d'un tableau qui le dépasse, il ne garde que les lignes qui le recoupent et les lignes d'en-tête. Il rend aussi les titres et les images du document.
 
-[Source] SP_REQTRACK_FR_0202_a, SP_REQTRACK_FR_0203_a, SP_REQTRACK_FR_0204_a, SP_REQTRACK_FR_0205_a, SP_REQTRACK_FR_0206_a, SP_REQTRACK_FR_0207_a, SP_REQTRACK_FR_0208_a, SP_REQTRACK_FR_0209_a, SP_REQTRACK_FR_0210_a, SP_REQTRACK_FR_0401_a, SP_REQTRACK_FR_0402_a, SP_REQTRACK_FR_0403_a
+[Source] SP_REQTRACK_FR_0215_a, SP_REQTRACK_FR_0312_a, SP_REQTRACK_FR_0313_a, SP_REQTRACK_FR_0202_a, SP_REQTRACK_FR_0203_a, SP_REQTRACK_FR_0204_a, SP_REQTRACK_FR_0205_a, SP_REQTRACK_FR_0206_a, SP_REQTRACK_FR_0207_a, SP_REQTRACK_FR_0208_a, SP_REQTRACK_FR_0209_a, SP_REQTRACK_FR_0210_a, SP_REQTRACK_FR_0401_a, SP_REQTRACK_FR_0402_a, SP_REQTRACK_FR_0403_a
 
 [Exigence] AL_REQTRACK_FR_0060_a : Cache de capture
 
-Le module `core.cache` mémorise, dans un fichier YAML par document situé dans le répertoire de cache du projet, les éléments capturés et une empreinte calculée à partir du chemin, de la taille, de la date de modification du fichier et de la définition sérialisée du type de document.
+Le module `core.cache` mémorise, dans un fichier YAML par document situé dans le répertoire de cache du projet, les éléments capturés, leur contenu riche, les titres du document et une empreinte calculée à partir du chemin, de la taille, de la date de modification du fichier et de la définition sérialisée du type de document. Les images sont écrites à part, une fois chacune, sous un nom tiré de l'empreinte de leur contenu ; une entrée dont une image manque n'est pas réutilisée.
 
-[Source] SP_REQTRACK_FR_0405_a, SP_REQTRACK_NFR_0030_a
+[Source] SP_REQTRACK_FR_0405_a, SP_REQTRACK_FR_0407_a, SP_REQTRACK_NFR_0030_a
 
 [Exigence] AL_REQTRACK_FR_0250_a : Révisions des documents Word
 
@@ -158,7 +158,9 @@ Le module `core/structure.py` :
 
 Le composant Capture renseigne la section de chaque élément, conservée dans le cache.
 
-[Source] SP_REQTRACK_FR_0311_a, SP_REQTRACK_FR_0406_a
+Le type de document peut aussi définir la numérotation de ses titres : une expression qui sépare le numéro de l'intitulé, appliquée à chaque titre retenu, et les séparateurs des niveaux d'un numéro, qui en donnent la profondeur quand le niveau n'est pas connu autrement.
+
+[Source] SP_REQTRACK_FR_0311_a, SP_REQTRACK_FR_0406_a, SP_REQTRACK_FR_0314_a
 
 ### 3.4 Analyse
 
@@ -194,9 +196,9 @@ Le module `core.vv` détermine le verdict de chaque résultat, le statut de chaq
 
 [Exigence] AL_REQTRACK_FR_0100_a : Composant Impact et évolutions
 
-Le module `core.impact` calcule les parcours amont et aval d'un élément sur le graphe des éléments, enregistre et relit les instantanés YAML et compare l'analyse courante à un instantané.
+Le module `core.impact` calcule les parcours amont et aval d'un élément sur le graphe des éléments, enregistre et relit les instantanés YAML et compare l'analyse courante à un instantané. L'empreinte du texte d'un élément y comprend celles de ses images.
 
-[Source] SP_REQTRACK_FR_0801_a, SP_REQTRACK_FR_0802_a, SP_REQTRACK_FR_0803_a, SP_REQTRACK_FR_0804_a
+[Source] SP_REQTRACK_FR_0407_a, SP_REQTRACK_FR_0801_a, SP_REQTRACK_FR_0802_a, SP_REQTRACK_FR_0803_a, SP_REQTRACK_FR_0804_a
 
 [Exigence] AL_REQTRACK_FR_0110_a : Orchestrateur d'analyse
 
@@ -206,23 +208,23 @@ Le module `core.analysis` enchaîne validation, extraction, capture, graphe, vé
 
 [Exigence] AL_REQTRACK_FR_0220_a : Flux de données de l'analyse
 
-Les données circulent d'un composant à l'autre exclusivement par les objets du modèle : `TextSource` de l'extraction vers la capture, listes d'éléments de la capture vers le graphe, `AnalysisResult` vers l'IHM, la CLI et les rapports ; aucun composant aval ne relit les documents sources.
+Les données circulent d'un composant à l'autre exclusivement par les objets du modèle : `TextSource` de l'extraction vers la capture, listes d'éléments de la capture vers le graphe, `AnalysisResult` vers l'IHM, la CLI et les rapports ; aucun composant aval ne relit les documents sources. L'`AnalysisResult` porte les titres de chaque document et un magasin d'images en lecture seule, alimenté par l'extraction ou par le cache.
 
-[Source] SP_REQTRACK_FR_0401_a, SP_REQTRACK_FR_0601_a
+[Source] SP_REQTRACK_FR_0401_a, SP_REQTRACK_FR_0407_a, SP_REQTRACK_FR_0601_a
 
 ### 3.5 Rapports et conversion
 
 [Exigence] AL_REQTRACK_FR_0120_a : Modèle des rapports
 
-Le module `reports.model` définit la spécification de rapport (en-tête, format, sections ; chaque section avec type, documents, liens, colonnes, filtres et tri) sérialisable en YAML, et le modèle de données produit (sections composées de paragraphes et de tableaux typés). Des constructeurs de section, enregistrés par type, transforment un `AnalysisResult` et une spécification de section en données de section. Le module `reports.presets` définit les rapports types sous forme de spécifications.
+Le module `reports.model` définit la spécification de rapport (en-tête, format, sections ; chaque section avec type, documents, liens, colonnes, filtres et tri) sérialisable en YAML, et le modèle de données produit (sections composées de paragraphes, de tableaux typés et, pour la présentation d'un document, d'une suite de titres et d'éléments ; une cellule peut porter un contenu riche). Des constructeurs de section, enregistrés par type, transforment un `AnalysisResult` et une spécification de section en données de section. Le module `reports.presets` définit les rapports types sous forme de spécifications.
 
-[Source] SP_REQTRACK_FR_1001_a, SP_REQTRACK_FR_1002_a, SP_REQTRACK_FR_1003_a, SP_REQTRACK_FR_1007_a, SP_REQTRACK_FR_1008_a
+[Source] SP_REQTRACK_FR_1001_a, SP_REQTRACK_FR_1002_a, SP_REQTRACK_FR_1003_a, SP_REQTRACK_FR_1007_a, SP_REQTRACK_FR_1008_a, SP_REQTRACK_FR_1010_a
 
 [Exigence] AL_REQTRACK_FR_0130_a : Rendus de rapport
 
-Les rendus HTML, DOCX et XLSX, enregistrés dans un registre par format, transforment les données de rapport en fichier ; ils ne contiennent aucune logique d'analyse.
+Les rendus HTML, DOCX et XLSX, enregistrés dans un registre par format, transforment les données de rapport en fichier ; ils ne contiennent aucune logique d'analyse. Les rendus HTML et DOCX restituent les tableaux et les images du contenu riche ; le rendu XLSX le restitue en texte.
 
-[Source] SP_REQTRACK_FR_1004_a, SP_REQTRACK_FR_1005_a, SP_REQTRACK_FR_1006_a
+[Source] SP_REQTRACK_FR_1004_a, SP_REQTRACK_FR_1005_a, SP_REQTRACK_FR_1006_a, SP_REQTRACK_FR_1010_a
 
 [Exigence] AL_REQTRACK_FR_0140_a : Conversion JUnit
 
@@ -246,15 +248,15 @@ Le paquet `gui` comprend une application principale (fenêtre, menus, barre d'ou
 
 [Exigence] AL_REQTRACK_FR_0170_a : Éditeurs de configuration
 
-L'IHM comprend un onglet Projet (documents et paramètres de leur type, liens, types avec leur origine, réglages), un dialogue des bibliothèques, un éditeur de type de document en fenêtre modale (paramètres compris) et un onglet Vérifications (vérifications du projet et vérifications de bibliothèque) ; toute modification marque le projet comme modifié.
+L'IHM comprend un onglet Projet (documents et paramètres de leur type, liens, types avec leur origine, réglages), un dialogue des bibliothèques, un éditeur de type de document en fenêtre modale (paramètres et structure des titres compris, essai présentant les éléments et le plan obtenus) et un onglet Vérifications (vérifications du projet et vérifications de bibliothèque) ; toute modification marque le projet comme modifié.
 
-[Source] SP_REQTRACK_FR_0902_a, SP_REQTRACK_FR_0903_a, SP_REQTRACK_FR_0904_a, SP_REQTRACK_FR_0917_a
+[Source] SP_REQTRACK_FR_0902_a, SP_REQTRACK_FR_0903_a, SP_REQTRACK_FR_0904_a, SP_REQTRACK_FR_0917_a, SP_REQTRACK_FR_0314_a
 
 [Exigence] AL_REQTRACK_FR_0180_a : Vues d'analyse
 
-L'IHM comprend les onglets Éléments, Couverture, Matrice, Cycle en V, Anomalies et Impact ; une sélection d'élément dans un onglet peut être transmise aux autres onglets par l'application, et chaque élément peut être ouvert dans son document source. Les vues Éléments, Couverture et Cycle en V exploitent la classification de dérivation pour l'affichage, le filtrage et la coloration.
+L'IHM comprend les onglets Éléments, Document, Couverture, Matrice, Cycle en V, Anomalies et Impact ; une sélection d'élément dans un onglet peut être transmise aux autres onglets par l'application, et chaque élément peut être ouvert dans son document source. Les vues Éléments, Couverture et Cycle en V exploitent la classification de dérivation pour l'affichage, le filtrage et la coloration.
 
-[Source] SP_REQTRACK_FR_0914_a, SP_REQTRACK_FR_0905_a, SP_REQTRACK_FR_0906_a, SP_REQTRACK_FR_0907_a, SP_REQTRACK_FR_0908_a, SP_REQTRACK_FR_0909_a, SP_REQTRACK_FR_0910_a, SP_REQTRACK_FR_0912_a
+[Source] SP_REQTRACK_FR_0914_a, SP_REQTRACK_FR_0918_a, SP_REQTRACK_FR_0905_a, SP_REQTRACK_FR_0906_a, SP_REQTRACK_FR_0907_a, SP_REQTRACK_FR_0908_a, SP_REQTRACK_FR_0909_a, SP_REQTRACK_FR_0910_a, SP_REQTRACK_FR_0912_a
 
 [Exigence] AL_REQTRACK_FR_0190_a : Testeur d'expressions régulières
 
@@ -273,3 +275,8 @@ L'IHM comporte deux vues supplémentaires : le tableau de bord et le graphe des 
 
 [Source] SP_REQTRACK_FR_0915_a, SP_REQTRACK_FR_0916_a, SP_REQTRACK_FR_1009_a
 
+[Exigence] AL_REQTRACK_FR_0290_a : Contenu riche et vue Document
+
+Le module `core/richtext.py`, sans dépendance à tkinter, fournit deux fonctions pures du résultat d'analyse : la suite des blocs d'un élément (texte, tableau, image) et le plan d'un document (arbre de ses titres, avec chaque élément sous le titre le plus profond qui le précède). Il fournit aussi le magasin d'images du résultat. La vue Document de l'IHM, le détail de l'explorateur d'éléments, la colonne de texte des rapports et la section de présentation d'un document s'appuient sur ces fonctions. Un rendu d'image commun à l'IHM remplace un format non affichable par un cadre.
+
+[Source] SP_REQTRACK_FR_0407_a, SP_REQTRACK_FR_0918_a, SP_REQTRACK_FR_1010_a

@@ -77,6 +77,11 @@ doc_types:
         flags: [MULTILINE, IGNORECASE]
       end: '^(?!\\[\\[Exigence\\]\\])'          # le corps s'arrête au premier autre style
     ignore_lines: ['^\\[\\[Commentaire\\]\\]']
+    # Titres Word reconnus par leur style ; numérotation à lettres ou romaine (« A.2 », « II-3 ») :
+    # structure:
+    #   numbering: '^(?P<number>[A-Z](?:\\.\\d+)*|[IVX]+(?:-\\d+)*)\\.?\\s+(?P<title>\\S.*)$'
+    #   level_separators: '.-'      # « II-3 » est de niveau 2
+    #   max_level: 3
 
   # Plan de tests (cas de test vérifiant la spécification)
   PLAN_TEST:
