@@ -21,13 +21,13 @@ reqtrack/
     __init__.py  __main__.py  cli.py  i18n.py  errors.py  compat.py  system.py  log.py  guard.py
     core/        model.py  project_io.py  capture.py  cache.py  graph.py  checks.py
                  vv.py  impact.py  analysis.py  junit.py  templates.py  structure.py
-                 library.py  stdlib.py  overview.py  richtext.py
+                 library.py  stdlib.py  overview.py  richtext.py  conformity.py
     extractors/  __init__.py (registre)  base.py  docx_ext.py  pdf_ext.py  text_ext.py  junit_ext.py
     reports/     model.py  builders.py  presets.py  html_render.py  docx_render.py  xlsx_render.py  __init__.py
     gui/         app.py  worker.py  widgets.py  project_tab.py  doctype_editor.py  checks_tab.py
                  elements_tab.py  coverage_tab.py  matrix_tab.py  vcycle_tab.py  issues_tab.py
                  impact_tab.py  regex_tab.py  reports_tab.py  report_wizard.py  dashboard_tab.py
-                 graph_tab.py  library_dialog.py  document_tab.py  rich_view.py
+                 graph_tab.py  library_dialog.py  document_tab.py  rich_view.py  conformity_tab.py
   tests/       docs/       examples/
 ```
 
@@ -151,7 +151,7 @@ Le module `guard.py` tient l'ensemble des chemins protégés (chemins résolus p
 
 [Exigence] SDD_REQTRACK_FR_0100_a : Schéma du fichier projet
 
-Le fichier projet respecte le schéma suivant (extrait) : `schema_version: 1` ; `project: {name, version, description}` ; `settings: {propagate_status: bool, cache_dir: ".reqtrack_cache", fail_on: "error"}` ; `plugins: [module]` ; `libraries: [chemin]` ; `doc_types: {NOM: {params: {nom: {description, default}}, role, extractor, extractor_options: {revisions, heading_styles, images, …}, ignore_lines: [{pattern, flags}], scope_start, scope_end, element: {start: {pattern, flags}, end, stop_at_heading}, references: [{name, pattern, flags, item_pattern, kind}], attributes: [{name, pattern, flags, multiple, split}], revision, verdict_attribute, verdict_map, date_attribute, derived: {marker, justification_attribute}}}` ; `documents: [{alias, path, type, modifies, description, params}]` ; `links: [{downstream, upstream, kind}]` ; `checks: [{name, kind | use, severity, documents, params}]` ; `reports: [ReportSpec]`. Une expression peut être écrite sous forme abrégée (chaîne seule) équivalente à `{pattern: chaîne, flags: [MULTILINE]}`.
+Le fichier projet respecte le schéma suivant (extrait) : `schema_version: 1` ; `project: {name, version, description}` ; `settings: {propagate_status: bool, cache_dir: ".reqtrack_cache", fail_on: "error"}` ; `plugins: [module]` ; `libraries: [chemin]` ; `doc_types: {NOM: {params: {nom: {description, default}}, role, extractor, extractor_options: {revisions, heading_styles, images, …}, ignore_lines: [{pattern, flags}], scope_start, scope_end, element: {start: {pattern, flags}, end, stop_at_heading}, references: [{name, pattern, flags, item_pattern, kind}], attributes: [{name, pattern, flags, multiple, split}], revision, verdict_attribute, verdict_map, date_attribute, derived: {marker, justification_attribute}}}` ; `documents: [{alias, path, type, modifies, description, params}]` ; `links: [{downstream, upstream, kind}]` ; `checks: [{name, kind | use, severity, documents, params}]` ; `reports: [ReportSpec]` ; `conformity: {file, documents: [alias], attribute: conformite, levels: [C, PC, NC, N/A], not_applicable: N/A}` (facultatif, écrit seulement s'il est déclaré). Une expression peut être écrite sous forme abrégée (chaîne seule) équivalente à `{pattern: chaîne, flags: [MULTILINE]}`.
 
 [Source] AL_REQTRACK_FR_0210_a
 
@@ -507,6 +507,7 @@ Types fournis, paramètres dans `params` : `id_pattern {pattern}` (fullmatch de 
 - anomalies par sévérité ;
 - éléments dérivés justifiés et non justifiés ;
 - documents révisés (alias, nombre de révisions, auteurs) ;
+- par document de la matrice de conformité (`ConformityStat`) : exigences, exigences convenues au niveau le plus conforme, exigences applicables, écarts, exigences sans accord et taux de conformité ;
 - date et durée de l'analyse.
 
 `graph_layout(project, result=None) -> GraphLayout` dispose les documents en couches :
@@ -543,11 +544,64 @@ Un élément est placé sous le dernier titre qui le précède. Un titre porté 
 
 [Source] AL_REQTRACK_FR_0290_a
 
+[Exigence] SDD_REQTRACK_FR_0740_a : Configuration et fichier des accords de conformité
+
+`ConformityConfig(file, documents: list[str], attribute = "conformite", levels = [C, PC, NC, N/A], not_applicable = "N/A")` (`core/model.py`) : `to_dict` et `from_dict` (erreurs avec le chemin `conformity.<clé>` ; une liste de niveaux peut être écrite en chaîne séparée par des virgules) ; `Project.conformity` vaut `None` sans la clé `conformity`, qui n'est alors pas écrite. Deux champs non enregistrés du projet portent les accords lus (`agreements`) et l'erreur de lecture (`agreements_error`).
+
+`core/conformity.py` : `Agreement(level, comment, date)` ; `Agreements(entries: {alias: {id: Agreement}}, dirty)`. Le fichier des accords est `{schema_version, project, agreements: {ALIAS: {ID: {level, comment, date}}}}` ; la forme courte `ID: niveau` est acceptée. `agreements_path(project)` le résout par rapport au répertoire du projet. `load_agreements(path)` rend des accords vides pour un fichier absent et lève `ProjectError` avec le chemin de clé (`agreements.ALIAS.ID.level`) pour un fichier invalide. `load_project_agreements(project)`, appelé par `project_io.load_project`, range l'erreur dans `project.agreements_error` sans empêcher l'ouverture. `save_agreements(project)` appelle `guard.protect_project` puis écrit par `guard.atomic_write_text`, documents et identifiants triés, accords vides omis, et remet `dirty` à faux ; `project_io.save_project` l'appelle lorsque les accords sont modifiés, ou lorsque le projet change de répertoire et en a. `set_agreement(agreements, key, level, comment, today, graph)` enregistre le niveau, le commentaire et la date du jour ; un niveau vide supprime l'accord ; avec le graphe, les accords des indices antérieurs du même élément (`graph.revision_base`) sont retirés.
+
+Validation (`project_io.validate_project`) :
+
+| Défaut | Chemin de clé | Sévérité |
+|---|---|---|
+| Aucun document concerné | `conformity.documents` | erreur |
+| Document inconnu ou document modificateur | `conformity.documents[i]` | erreur |
+| Niveaux absents ou en double | `conformity.levels` | erreur |
+| Niveau non applicable absent des niveaux | `conformity.not_applicable` | erreur |
+| Fichier des accords absent de la configuration, égal à un document déclaré ou illisible | `conformity.file` | erreur |
+
+`conformity_config_issues(project, config)` applique ces contrôles à une configuration proposée (dialogue « Configurer… » de l'IHM), sans modifier le projet.
+
+La bibliothèque standard (`core/stdlib.py`) ajoute au type `EXIGENCE_BALISEE` l'attribut `conformite` (`^\[Conformit[eé]\]\s*(?P<value>.+?)\s*$`) et fournit la vérification générique `CONFORMITE_VALEURS` (`attribute_values` sur `conformite`, valeurs C, PC, NC, N/A), utile à un projet qui ne déclare pas de matrice.
+
+[Source] AL_REQTRACK_FR_0300_a, AL_REQTRACK_FR_0020_a, AL_REQTRACK_FR_0210_a, AL_REQTRACK_FR_0280_a
+
+[Exigence] SDD_REQTRACK_FR_0750_a : Matrice, justification et synthèse de conformité
+
+`conformity_reports(project, graph, vv, agreements=None, config=None, justifications=None) -> (dict[alias, ConformityReport], list[Issue])` établit, pour chaque document concerné présent dans le graphe, `ConformityReport(alias, rows, summary)`.
+
+`conformity_rows(graph, vv, config, agreements, alias, justifications=None)` donne une `ConformityRow` par élément de `graph.document_elements(alias)` : `expected` (valeur de l'attribut, surcouche des modificateurs comprise), `agreed`, `comment`, `date`, `agreed_id` (identifiant de l'accord : un indice antérieur si aucun accord ne porte sur l'identifiant courant), `gap` (rang du niveau convenu dans `levels` supérieur à celui du niveau attendu, les deux étant valides), `vstatus` (`vv.status`), `justification` et `issues`. Le dictionnaire facultatif `justifications` (clé → `Justification`) mémorise les justifications calculées : elles ne dépendent que du graphe et de la V&V, ce qui permet à l'IHM de recalculer la matrice après chaque saisie sans reparcourir l'aval.
+
+`justification(graph, vv, key) -> Justification(covered_by, tests)` parcourt l'aval de l'élément (`impact.downstream`, sans limite de profondeur). Les éléments de rôle `test` donnent des `TestEvidence(element, verdict)`, verdict de `vv.test_status` (résultats des documents modificateurs compris) ; les éléments de rôle `résultat` sont omis ; les autres couvrent l'exigence. Les deux listes sont groupées par document dans l'ordre du projet. `Justification.text()` rend « Couverte par SRS : SP_1, SP_2 ; SDS : AL_1 — vérifiée par PTA : TA_1 (Réussi) », ou « Non couverte » sans élément aval.
+
+`conformity_summary(alias, config, rows) -> ConformitySummary` : décomptes par niveau attendu et convenu (clé `""` pour une valeur absente ou hors de l'échelle), `applicable` (lignes dont le niveau convenu n'est pas `not_applicable`), `compliant` (lignes convenues au premier niveau), `verified` (… et au statut Vérifiée), `gaps`, `missing` (lignes sans accord) et `rate` = 100 × `compliant` / `applicable`, arrondi au dixième (`None` sans exigence applicable).
+
+[Source] AL_REQTRACK_FR_0300_a
+
+[Exigence] SDD_REQTRACK_FR_0760_a : Anomalies de conformité
+
+Chaque ligne porte ses anomalies, rattachées à l'élément (`issue_for`) ; un accord sans élément est rattaché à son document :
+
+| Code | Condition | Sévérité |
+|---|---|---|
+| `conformity_invalid` | niveau attendu ou convenu hors de `levels` | erreur |
+| `conformity_expected_missing` | attribut du niveau attendu absent ou vide | avertissement |
+| `conformity_missing` | aucun accord | avertissement |
+| `conformity_comment_missing` | niveau convenu autre que le premier, ou écart, sans commentaire | avertissement |
+| `conformity_unverified` | niveau convenu égal au premier, et justification vide ou statut Échec, Non exécutée ou Non testée | avertissement |
+| `conformity_gap` | écart commenté | information |
+| `conformity_unknown` | accord d'un identifiant absent du document (indice antérieur excepté) ou d'un document non concerné | avertissement |
+| `conformity_obsolete` | accord porté par un indice antérieur de l'élément | avertissement |
+
+Les libellés sont dans `i18n` (`issue.conformity_*`).
+
+[Source] AL_REQTRACK_FR_0300_a
+
 ### 3.7 Orchestrateur et conversion
 
 [Exigence] SDD_REQTRACK_FR_0330_a : Orchestrateur
 
-`analyse(project, progress=None, cancel=None, use_cache=True) -> AnalysisResult`. Étapes : validation (erreurs bloquantes → `ProjectError`), puis pour chaque document (progression de 5 % à 80 % au prorata) : cache, extraction, prétraitement, capture ; puis graphe (85 %), vérifications (90 %), V&V (95 %), fin (100 %). `progress(pourcentage, message)` est appelée à chaque étape ; si `cancel.is_set()`, l'analyse lève `AnalysisCancelled`. `AnalysisResult` (dataclass gelée) : `project`, `elements_by_doc`, `graph`, `coverage`, `issues`, `vv`, `doc_errors`, `started`, `duration`.
+`analyse(project, progress=None, cancel=None, use_cache=True) -> AnalysisResult`. Étapes : validation (erreurs bloquantes → `ProjectError`), puis pour chaque document (progression de 5 % à 80 % au prorata) : cache, extraction, prétraitement, capture ; puis graphe (85 %), vérifications (90 %), V&V puis matrice de conformité (95 %), fin (100 %). `progress(pourcentage, message)` est appelée à chaque étape ; si `cancel.is_set()`, l'analyse lève `AnalysisCancelled`. `AnalysisResult` (dataclass gelée) : `project`, `elements_by_doc`, `graph`, `coverage`, `issues`, `vv`, `doc_errors`, `started`, `duration`, `conformity` (`{alias: ConformityReport}`, vide sans configuration). La matrice est établie par `conformity_reports` avec les accords du projet en mémoire (`project.agreements`, lus au chargement), et ses anomalies rejoignent celles de l'analyse.
 
 [Source] AL_REQTRACK_FR_0110_a, AL_REQTRACK_FR_0220_a
 
@@ -643,6 +697,19 @@ Le rapport type `presentation_documents` contient cette seule section ; le param
 
 [Source] AL_REQTRACK_FR_0120_a, AL_REQTRACK_FR_0130_a, AL_REQTRACK_FR_0290_a
 
+[Exigence] SDD_REQTRACK_FR_0780_a : Section, rapport type et ligne de commande de la conformité
+
+Section `conformity` (`build_conformity`), colonnes `doc, id, title, expected, agreed, gap, comment, date, vstatus, justification` et préfixe `attr:` (par défaut `id, title, expected, agreed, gap, vstatus, comment, justification`), filtres des éléments et tri, options `levels` (niveaux convenus retenus, `none` pour les exigences sans accord), `gaps_only` et `landscape` (vrai par défaut). Elle reprend `result.conformity` pour les documents de la section (tous les documents concernés par défaut) :
+- un paragraphe par document : exigences, taux de conformité, écarts, exigences sans accord, exigences convenues conformes et vérifiées ;
+- un tableau de synthèse (document, niveau, attendu, convenu ; ligne « non renseigné ») ;
+- la matrice, une ligne par exigence, de statut `ok` pour le premier niveau, `ko` pour le dernier niveau applicable ou l'absence d'accord, `warn` pour un niveau intermédiaire, sans statut pour le niveau non applicable ; l'écart vaut « oui » ou rien.
+
+Sans matrice configurée, la section contient un seul paragraphe qui le dit. Le rapport type `matrice_conformite` contient cette seule section : page en paysage en DOCX, volets figés et filtres en XLSX comme tout tableau.
+
+`reqtrack analyse` affiche, après les documents modificateurs, un bloc « Conformité » : pour chaque document concerné, le nombre d'exigences, les décomptes par niveau convenu, les exigences sans accord, le taux et les écarts. Le modèle de `reqtrack init` comporte un exemple commenté de la clé `conformity`.
+
+[Source] AL_REQTRACK_FR_0120_a, AL_REQTRACK_FR_0130_a, AL_REQTRACK_FR_0150_a, AL_REQTRACK_FR_0300_a
+
 ### 3.9 Ligne de commande
 
 [Exigence] SDD_REQTRACK_FR_0420_a : Commandes
@@ -661,7 +728,7 @@ Le rapport type `presentation_documents` contient cette seule section ; le param
 
 [Exigence] SDD_REQTRACK_FR_0440_a : Onglet Projet
 
-Champs nom, version, description, case « propager les statuts » ; `ttk.Treeview` des documents (alias, type, chemin, nombre d'éléments, état) avec boutons Ajouter (sélection de fichier), Modifier, Supprimer, Ouvrir ; le sélecteur de « Ajouter » et le bouton « … » du dialogue de document sont filtrés par `widgets.document_filetypes()` : « Documents pris en charge » (toutes les extensions de `extractors.supported_extensions()`, modules d'extension compris), une entrée par extracteur, puis « Tous les fichiers » ; le dossier initial est celui du fichier courant, résolu par rapport au dossier du projet, sinon le dossier du projet ; le chemin choisi est enregistré relatif au projet par `portable_path` ; `Treeview` des liens (aval, nature, amont) avec ajout par listes déroulantes ; liste des types avec Nouveau, Éditer, Dupliquer, Supprimer. Les boutons d'une liste sont placés avant elle et restent visibles quelle que soit la largeur de la fenêtre ; les listes des liens et des types occupent chacune la moitié de la largeur.
+Champs nom, version, description, case « propager les statuts » ; `ttk.Treeview` des documents (alias, type, chemin, nombre d'éléments, état) avec boutons Ajouter (sélection de fichier), Modifier, Supprimer, Ouvrir ; le sélecteur de « Ajouter » et le bouton « … » du dialogue de document sont filtrés par `widgets.document_filetypes()` : « Documents pris en charge » (toutes les extensions de `extractors.supported_extensions()`, modules d'extension compris), une entrée par extracteur, puis « Tous les fichiers » ; le dossier initial est celui du fichier courant, résolu par rapport au dossier du projet, sinon le dossier du projet ; le chemin choisi est enregistré relatif au projet par `portable_path` (un chemin relatif saisi s'entend par rapport au dossier du projet, jamais par rapport au répertoire courant) ; `Treeview` des liens (aval, nature, amont) avec ajout par listes déroulantes ; liste des types avec Nouveau, Éditer, Dupliquer, Supprimer. Les boutons d'une liste sont placés avant elle et restent visibles quelle que soit la largeur de la fenêtre ; les listes des liens et des types occupent chacune la moitié de la largeur.
 
 [Source] AL_REQTRACK_FR_0170_a
 
@@ -727,7 +794,7 @@ Liste des rapports types et personnalisés ; boutons Générer, Nouveau, Modifie
 - anomalies par sévérité ;
 - liste des documents révisés.
 
-Chaque indicateur est une zone cliquable qui ouvre la vue correspondante : Couverture sur le lien, Éléments filtrés sur le document, Anomalies filtrées sur la sévérité.
+Chaque indicateur est une zone cliquable qui ouvre la vue correspondante : Couverture sur le lien, Éléments filtrés sur le document, Anomalies filtrées sur la sévérité, Conformité sur le document. La section « Conformité », présente si le projet déclare une matrice, montre par document une barre des exigences convenues au niveau le plus conforme sur les exigences applicables, avec le taux, les écarts et les exigences sans accord.
 
 `GraphTab` dessine `graph_layout` :
 - nœuds en rectangles ;
@@ -785,3 +852,17 @@ Méthodes pilotables : `show(alias)`, `select(key)`, `finish()` (termine le rend
 Onglet Éléments : le détail rend le texte de l'élément par `RichRenderer` (tableaux et images, préfixes de style retirés) ; `element_detail()` reste la version texte.
 
 [Source] AL_REQTRACK_FR_0180_a, AL_REQTRACK_FR_0290_a
+
+[Exigence] SDD_REQTRACK_FR_0770_a : Onglet Conformité
+
+`ConformityTab` (`gui/conformity_tab.py`), placé après l'onglet Matrice :
+- barre : liste déroulante des documents concernés, filtre du niveau convenu (tous, un niveau, « non convenu »), cases « écarts seulement » et « avec anomalie », synthèse du document (exigences, décomptes par niveau convenu, sans accord, taux, écarts) ;
+- matrice (`ScrolledTree`, sélection multiple) : identifiant, titre, attendu, convenu, écart, statut V&V, commentaire, justification ; étiquette de ligne selon la classe du niveau convenu (`conformity.level_class` : `best`, `mid`, `worst`, `na`, `none`) : premier niveau en vert, niveau intermédiaire en orange, dernier niveau applicable en rouge, niveau non applicable en gris, sans accord en rouge clair ; le niveau est toujours écrit dans sa colonne ;
+- volet de l'accord : identifiant et titre, niveau attendu (lecture seule), niveau convenu (liste des niveaux et « non convenu »), commentaire (`tk.Text`), date du dernier accord, anomalies de la ligne, boutons « Appliquer » (aux lignes sélectionnées) et « Reprendre l'attendu » (lignes sélectionnées sans accord, niveau attendu valide) ;
+- justification détaillée (`Treeview` : un nœud par document, puis ses éléments ; cas de test avec leur verdict) : un double clic ouvre l'élément dans l'onglet Éléments.
+
+L'onglet modifie les accords en mémoire du projet (`project.agreements`, `set_agreement` avec le graphe du résultat) puis recalcule la matrice par `conformity_reports` à partir du graphe et de la V&V du dernier résultat, sans relancer l'analyse, avec les justifications déjà calculées ; il marque le projet modifié (`App.mark_modified`) et transmet la matrice recalculée à `App.update_conformity(reports, issues)`, qui remplace la matrice et les anomalies de conformité du résultat courant (les autres onglets, dont le tableau de bord, sont rafraîchis à leur affichage). Un changement de projet réinitialise les filtres. `App._save_to` enregistre le projet, ce qui écrit aussi le fichier des accords modifiés. Sans configuration, l'onglet affiche un message et un bouton « Configurer… » (`FormDialog` : fichier des accords, documents, attribut, niveaux, niveau non applicable ; valeurs proposées par `default_config` : premier document d'exigences dont des éléments portent l'attribut, sinon le premier document d'exigences, et fichier `<projet>.conformite.yaml`). Le dialogue contrôle la configuration par `conformity_config_issues` ; un fichier saisi relatif s'entend par rapport au dossier du projet. La configuration validée marque le projet modifié et relit les accords. `App.show_conformity(alias)` ouvre l'onglet sur un document.
+
+Méthodes pilotables : `show(alias)`, `select(keys)`, `set_filters(level, gaps_only, issues_only)`, `set_level(keys, level, comment)`, `adopt_expected(keys)`, `apply_config(config)` (nom distinct du `configure` de Tk), `rows()`, `summary_text()`, `justification_items()`.
+
+[Source] AL_REQTRACK_FR_0180_a, AL_REQTRACK_FR_0270_a

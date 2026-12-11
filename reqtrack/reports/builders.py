@@ -16,6 +16,7 @@ from typing import Any, Callable, Iterable
 
 from ..compat import yaml_error_types
 from ..core.checks import ParamSpec
+from ..core.conformity import level_class
 from ..core.graph import OBSOLETE, UNKNOWN
 from ..core.impact import diff_snapshot, downstream, load_snapshot, upstream
 from ..core.model import Derivation, Element, Link
@@ -634,6 +635,57 @@ def build_document(ctx, sec, opts):
     return section
 
 
+CONFORMITY_COLUMNS = ("doc", "id", "title", "expected", "agreed", "gap", "comment", "date", "vstatus", "justification")
+NO_AGREEMENT = "none"
+
+
+def conformity_row_status(config, level: str) -> str | None:
+    """Statut de ligne selon le niveau convenu : premier niveau ok, dernier niveau applicable (ou
+    absence d'accord) ko, niveau intermédiaire warn, niveau non applicable sans statut."""
+    return {"best": OK, "mid": WARN, "worst": KO, "none": KO, "na": None}[level_class(config, level)]
+
+
+def build_conformity(ctx, sec, opts):
+    """Matrice de conformité (SDD_REQTRACK_FR_0780_a) : synthèse et une ligne par exigence."""
+    stype = SECTION_BUILDERS[sec.kind]
+    config = ctx.project.conformity
+    reports = getattr(ctx.result, "conformity", None) or {}
+    section = Section(_title(sec), sec.kind, landscape=_flag(opts.get("landscape", True)))
+    if config is None:
+        section.paragraphs.append(tr("report.para.no_conformity"))
+        return section
+    aliases = [a for a in (sec.documents or config.documents) if a in reports]
+    levels = [str(l) for l in (opts.get("levels") or [])]
+    gaps_only = _flag(opts.get("gaps_only", False))
+    names = _needed(sec, stype)
+    summary_rows, records = [], []
+    for alias in aliases:
+        report = reports[alias]
+        s = report.summary
+        rate = "—" if s.rate is None else f"{s.rate:.1f} %"
+        section.paragraphs.append(tr("report.para.conformity", doc=alias, total=s.total, rate=rate, gaps=s.gaps,
+                                     missing=s.missing, compliant=s.compliant, verified=s.verified))
+        for level in list(config.levels) + [""]:
+            summary_rows.append({"doc": alias, "level": level or tr("report.value.unset"),
+                                 "expected": str(s.expected.get(level, 0)), "agreed": str(s.agreed.get(level, 0)),
+                                 "_status": conformity_row_status(config, level) if level else None})
+        kept = {e.key for e in apply_filters(ctx, [r.element for r in report.rows], sec)}
+        for row in report.rows:
+            if row.key not in kept or (gaps_only and not row.gap):
+                continue
+            if levels and (row.agreed or NO_AGREEMENT) not in levels:
+                continue
+            records.append({**element_record(ctx, row.element, names), "expected": row.expected,
+                            "agreed": row.agreed, "gap": tr("report.value.yes") if row.gap else "",
+                            "comment": row.comment, "date": row.date, "justification": row.justification.text(),
+                            "_status": conformity_row_status(config, row.agreed)})
+    sort_records(records, sec.sort)
+    section.tables.append(make_table(summary_rows, ("doc", "level", "expected", "agreed"),
+                                     tr("report.table.conformity_summary")))
+    section.tables.append(make_table(records, _columns(sec, stype), tr("report.table.conformity_matrix")))
+    return _empty(section, records)
+
+
 def _flag(value) -> bool:
     if isinstance(value, str):
         return value.strip().lower() not in ("0", "false", "non", "no", "off", "")
@@ -690,6 +742,11 @@ register_section("document", build_document,
                           ParamSpec("status", "bool", False, True)],
                  description="Présentation des documents : titres et éléments dans l'ordre du document.",
                  filters=True)
+register_section("conformity", build_conformity, CONFORMITY_COLUMNS,
+                 ("id", "title", "expected", "agreed", "gap", "vstatus", "comment", "justification"), (ATTR,),
+                 [ParamSpec("levels", "list", False, []), ParamSpec("gaps_only", "bool", False, False),
+                  ParamSpec("landscape", "bool", False, True)],
+                 "Matrice de conformité : niveaux attendu et convenu, écarts et justification.", filters=True)
 register_section("derived", build_derived, _EL, ("doc", "id", "title", "derivation", "derived_justification", "location"),
                  (ATTR,), [ParamSpec("counts_only", "bool", False, False)],
                  "Décomptes de dérivation par document et liste des éléments dérivés.", filters=True)

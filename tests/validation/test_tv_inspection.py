@@ -136,7 +136,7 @@ def _documentation():
     readme = read_text(ROOT / "README.md")
     for heading in ("## Installation", "## Démarrage rapide", "## Concepts", "## Guide des expressions régulières",
                     "## Interface graphique", "## Ligne de commande", "## Rapports", "## Boucle de tests JUnit",
-                    "## Documents modificateurs"):
+                    "## Documents modificateurs", "## Matrice de conformité"):
         assert heading in readme, heading
     guide = readme.split("## Guide des expressions régulières", 1)[1].split("\n## ", 1)[0]
     for word in ("(?P<id>", "title", "refs", "item_pattern", "value", "MULTILINE", "(?="):

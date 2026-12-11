@@ -81,7 +81,7 @@ def test_TI_REQTRACK_0070_a_every_preset_every_format(docs_result, tmp_path, log
         assert got == xlsx_rows and all(s.title in titles for s in data.sections), name
         assert all(ws.freeze_panes == "A2" and ws.auto_filter.ref for ws in wb.worksheets[1:])
         produced += [f"{name}.{fmt}" for fmt in ("html", "docx", "xlsx")]
-    assert len(produced) == 36 and all((tmp_path / f).stat().st_size > 0 for f in produced)
+    assert len(produced) == 39 and all((tmp_path / f).stat().st_size > 0 for f in produced)
     # contenu attendu de quelques rapports sur la documentation
     synth = build_report(docs_result, PRESETS["synthese_couverture"], now=NOW)
     coverage = synth.sections[1].tables[0]

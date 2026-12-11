@@ -17,7 +17,8 @@ from reqtrack.core.vv import Verdict, VStatus
 from reqtrack.i18n import tr
 from reqtrack.reports import build_report, preset
 
-from vtools import ROOT, cli, edit_element, fingerprints, open_and_analyse, pump_until, replace_source
+from vtools import (ROOT, campaign_warnings, cli, edit_element, fingerprints, open_and_analyse, pump_until,
+                    replace_source)
 
 DOCS_FILES = sorted((ROOT / "docs").glob("*.md"))
 
@@ -92,7 +93,8 @@ def test_TA_REQTRACK_0001_a_documentation_traceability(make_app, docs_copy, expe
         assert matrix.drawn_cells > 0, label
     screenshot(app, "TA_0001_matrice")
     app.select_tab("issues")
-    assert len(app.tab("issues").rows()) == len(r.issues) == len(expected_docs["issues"]["info"])
+    unverified = campaign_warnings(r)                 # besoins convenus « C » mais pas encore vérifiés
+    assert len(app.tab("issues").rows()) == len(r.issues) == len(expected_docs["issues"]["info"]) + len(unverified)
 
     # 4. une [Source] de la SDS vers un identifiant inexistant
     covering = Counter(ref.target for e in g.elements("SDS") for ref in e.references if ref.resolved_doc == "SRS")

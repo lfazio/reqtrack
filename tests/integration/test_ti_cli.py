@@ -7,6 +7,7 @@ import subprocess
 import sys
 
 from _docs import ROOT, sha256_tree
+from vtools import analyse_file, campaign_warnings
 
 from reqtrack.core.project_io import load_project
 
@@ -22,18 +23,20 @@ def reqtrack(*args, cwd):
 def test_TI_REQTRACK_0090_a_cli_end_to_end(docs_copy, tmp_path, junit_file, expected_docs):
     docs = docs_copy.parent
     before = {**sha256_tree(docs), **sha256_tree(docs, "*.docx")}      # documents lus en Markdown et en DOCX
+    accords = (docs / "reqtrack_docs.conformite.yaml").read_bytes()
     work = tmp_path / "travail"
     work.mkdir()
 
     code, out, err = reqtrack("analyse", docs_copy, cwd=work)
     assert code == 0, err
     total = sum(expected_docs["elements"].values())
-    assert f"12 documents, {total} éléments" in out and out.count("100.0 %") == 7 + 4
+    assert f"12 documents, {total} éléments" in out and out.count("100.0 %") == 7 + 4 + 1     # liens, modificateurs, conformité
     assert "Documents modificateurs" in out
     for report, info in expected_docs["modifiers"].items():
         plan, n = info["target"], info["blocks"]
         assert any(line.split()[:4] == [report, "→", plan, str(n)] and f"{n}/{n}" in line for line in out.splitlines())
-    assert "Anomalies : 0 erreur(s), 0 avertissement(s), 1 information(s)" in out
+    unverified = campaign_warnings(analyse_file(docs_copy))
+    assert f"Anomalies : 0 erreur(s), {len(unverified)} avertissement(s), 1 information(s)" in out
     code, out, _ = reqtrack("analyse", docs_copy, "--fail-on", "info", "--quiet", cwd=work)
     assert code == 1 and "Seuil « info » atteint" in out
 
@@ -82,4 +85,6 @@ def test_TI_REQTRACK_0090_a_cli_end_to_end(docs_copy, tmp_path, junit_file, expe
     assert reqtrack("bogus", cwd=work)[0] == 2
 
     assert {**sha256_tree(docs), **sha256_tree(docs, "*.docx")} == before
-    assert sorted(p.name for p in docs.iterdir() if p.is_file()) == sorted(before) + ["reqtrack_docs.rqtk.yaml"]
+    assert sorted(p.name for p in docs.iterdir() if p.is_file()) == \
+        sorted(before) + ["reqtrack_docs.conformite.yaml", "reqtrack_docs.rqtk.yaml"]
+    assert (docs / "reqtrack_docs.conformite.yaml").read_bytes() == accords        # accords relus, jamais réécrits

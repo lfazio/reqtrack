@@ -73,7 +73,7 @@ def test_TV_REQTRACK_0310_a_presets_in_every_format(docs_copy, tmp_path, logo_pn
             assert docx_["rows"] == html["rows"] and xlsx["rows"] == html["rows"], name
         for ws in xlsx["wb"].worksheets[1:]:
             assert ws.freeze_panes == "A2" and ws.auto_filter.ref, (name, ws.title)
-    assert len(produced) == 3 * len(PRESETS) == 36 and all(p.stat().st_size for p in produced)
+    assert len(produced) == 3 * len(PRESETS) == 39 and all(p.stat().st_size for p in produced)
     # statuts : classes HTML et remplissages XLSX présents dans les rapports de couverture et de V&V
     text = read_html(work / "synthese_couverture.html")["text"]
     assert 'class="st-ok"' in text

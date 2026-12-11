@@ -71,6 +71,20 @@ class RevisedDoc:
 
 
 @dataclass(frozen=True)
+class ConformityStat:
+    """Synthèse de conformité d'un document (SDD_REQTRACK_FR_0600_a)."""
+
+    alias: str
+    total: int
+    compliant: int          # exigences convenues au niveau le plus conforme
+    applicable: int         # exigences dont le niveau convenu n'est pas « non applicable »
+    gaps: int
+    missing: int            # exigences sans accord
+    rate: float | None      # taux de conformité (%)
+    best: str = "C"         # niveau le plus conforme de l'échelle
+
+
+@dataclass(frozen=True)
 class Dashboard:
     project: str
     version: str
@@ -86,6 +100,7 @@ class Dashboard:
     doc_errors: tuple[str, ...]
     started: datetime | None
     duration: float
+    conformity: tuple[ConformityStat, ...] = ()
 
     @property
     def coverage_percent(self) -> float | None:
@@ -145,7 +160,11 @@ def dashboard_data(result) -> Dashboard:
         modifiers=tuple(modifier_stats(result)),
         issues={sev: result.count(sev) for sev in ("error", "warning", "info")},
         derived_justified=justified, derived_unjustified=unjustified, revised=revised,
-        doc_errors=tuple(sorted(result.doc_errors)), started=result.started, duration=result.duration)
+        doc_errors=tuple(sorted(result.doc_errors)), started=result.started, duration=result.duration,
+        conformity=tuple(ConformityStat(alias, r.summary.total, r.summary.compliant, r.summary.applicable,
+                                        r.summary.gaps, r.summary.missing, r.summary.rate,
+                                        r.summary.levels[0] if r.summary.levels else "")
+                         for alias, r in (getattr(result, "conformity", None) or {}).items()))
 
 
 # --------------------------------------------------------------------------- graphe des documents

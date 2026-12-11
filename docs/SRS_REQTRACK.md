@@ -53,6 +53,9 @@ Une exigence dérivée (sans besoin source) remplace la liste des sources par `[
 | Indice de révision | Partie d'un identifiant désignant sa version (ex. suffixe `_a`). |
 | Instantané | Copie YAML de l'état des éléments capturés, servant de référence de comparaison. |
 | Verdict | Résultat d'exécution d'un cas de test : réussi, échoué, non exécuté, non applicable. |
+| Niveau de conformité | Degré de conformité d'une exigence, sur une échelle ordonnée, par défaut C (conforme), PC (partiellement conforme), NC (non conforme) et N/A (non applicable). |
+| Matrice de conformité | Tableau des exigences d'un document avec le niveau attendu (écrit dans le document), le niveau convenu avec le client (saisi dans REQTRACK), le commentaire de l'accord et la justification. |
+| Fichier des accords | Fichier YAML déclaré par le projet, où REQTRACK range les niveaux convenus ; ce n'est jamais un document du projet. |
 
 ## 2. Description générale
 
@@ -804,6 +807,20 @@ Un choix dans le plan fait défiler la page. Un élément s'ouvre depuis cette v
 
 [Justification] D
 
+[Exigence] SP_REQTRACK_FR_0919_a : Matrice de conformité dans l'interface
+
+L'interface doit présenter la matrice de conformité de chaque document concerné, avec pour chaque exigence l'identifiant, le titre, les niveaux attendu et convenu, l'écart, le statut de vérification, le commentaire et la justification, chaque ligne étant colorée selon le niveau convenu et accompagnée de son libellé. Elle doit permettre :
+- de filtrer la matrice par niveau convenu, sur les seuls écarts ou sur les seules exigences présentant une anomalie ;
+- de convenir du niveau d'une ou de plusieurs exigences, avec un commentaire, et de reprendre le niveau attendu pour les exigences sans accord ;
+- de consulter la justification détaillée d'une exigence et d'ouvrir chacun de ses éléments ;
+- de configurer la matrice d'un projet qui n'en a pas.
+
+La synthèse (décomptes par niveau, taux de conformité, écarts) doit être affichée dans la vue et dans le tableau de bord. Un niveau convenu saisi marque le projet modifié ; l'enregistrement du projet écrit aussi le fichier des accords.
+
+[Source] BU_REQTRACK_0030, BU_REQTRACK_0011
+
+[Justification] D
+
 ### 3.10 Rapports
 
 [Exigence] SP_REQTRACK_FR_1001_a : Rapports types
@@ -886,6 +903,14 @@ Dans les rapports HTML et DOCX, le texte d'un élément doit être accompagné d
 
 [Justification] T
 
+[Exigence] SP_REQTRACK_FR_1011_a : Matrice de conformité dans les rapports
+
+Une section de rapport doit restituer la matrice de conformité des documents concernés, avec une synthèse par document (décomptes par niveau attendu et convenu, taux de conformité, écarts) et, pour chaque exigence, les niveaux attendu et convenu, l'écart, le commentaire, la date de l'accord, le statut de vérification et la justification. Elle doit pouvoir être limitée à des documents, à des niveaux convenus ou aux seuls écarts. L'outil doit fournir le rapport type correspondant, dans les formats HTML, DOCX et XLSX.
+
+[Source] BU_REQTRACK_0030, BU_REQTRACK_0010
+
+[Justification] T
+
 ### 3.11 Ligne de commande
 
 [Exigence] SP_REQTRACK_FR_1101_a : Analyse en ligne de commande
@@ -917,6 +942,59 @@ L'outil doit fournir une commande créant un projet YAML modèle, commenté, con
 L'outil doit fournir une commande listant les bibliothèques d'un projet, ou la seule bibliothèque standard, avec pour chacune ses types (rôle, paramètres et valeurs par défaut) et ses vérifications (nature, sévérité, description), ainsi que les erreurs de chargement et les noms masqués.
 
 [Source] BU_REQTRACK_0027, BU_REQTRACK_0012
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_1105_a : Conformité en ligne de commande
+
+La commande d'analyse doit afficher, pour chaque document concerné par la matrice de conformité, les décomptes par niveau convenu, le nombre d'exigences sans accord, le taux de conformité et le nombre d'écarts.
+
+[Source] BU_REQTRACK_0030, BU_REQTRACK_0012
+
+[Justification] T
+
+### 3.12 Conformité
+
+[Exigence] SP_REQTRACK_FR_1201_a : Configuration de la matrice de conformité
+
+Le projet doit pouvoir déclarer une matrice de conformité : les documents concernés, l'attribut qui porte le niveau attendu (`conformite` par défaut), les niveaux de conformité ordonnés du plus au moins conforme (C, PC, NC et N/A par défaut), le niveau qui signifie « non applicable » (N/A par défaut) et le chemin du fichier des accords. Une configuration incohérente doit être signalée avec le chemin de sa clé : document inconnu, niveaux absents ou en double, niveau non applicable absent des niveaux, fichier des accords égal à un document du projet, fichier des accords illisible.
+
+[Source] BU_REQTRACK_0030, BU_REQTRACK_0003
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_1202_a : Niveau de conformité attendu
+
+Le niveau attendu de chaque exigence doit être capturé dans le document, comme tout attribut, par une règle de son type de document. Le type standard des exigences balisées doit capturer l'attribut `conformite` d'une ligne `[Conformité] niveau`.
+
+[Source] BU_REQTRACK_0030, BU_REQTRACK_0002
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_1203_a : Niveaux convenus
+
+L'outil doit permettre de convenir, pour chaque exigence d'un document concerné, d'un niveau de conformité avec un commentaire ; la date de l'accord est enregistrée. Les niveaux convenus doivent être rangés dans le fichier des accords, en YAML, écrit par REQTRACK seul et jamais dans un document du projet. Un accord est rattaché à l'identifiant de l'exigence ; un accord qui porte sur un indice de révision antérieur doit s'appliquer à l'indice courant avec un avertissement, et un nouvel accord sur l'indice courant le remplace. Un fichier des accords absent équivaut à l'absence d'accord.
+
+[Source] BU_REQTRACK_0030, BU_REQTRACK_0021, BU_REQTRACK_0013
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_1204_a : Justification et synthèse de conformité
+
+L'outil doit construire automatiquement la justification de chaque exigence : les éléments aval qui la couvrent, récursivement, regroupés par document dans l'ordre du projet, puis les cas de test qui la vérifient avec leur verdict, résultats des documents modificateurs compris ; une exigence sans élément aval est « non couverte ». L'écart d'une exigence est un niveau convenu moins conforme que le niveau attendu. La synthèse de chaque document doit donner les décomptes par niveau attendu et par niveau convenu, le nombre d'exigences sans accord, le nombre d'écarts et le taux de conformité, rapport des exigences convenues au niveau le plus conforme aux exigences applicables (celles dont le niveau convenu n'est pas le niveau non applicable).
+
+[Source] BU_REQTRACK_0030, BU_REQTRACK_0005, BU_REQTRACK_0007
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_1205_a : Incohérences de conformité
+
+L'outil doit signaler, parmi les anomalies de l'analyse :
+- en erreur, un niveau attendu ou convenu absent de l'échelle ;
+- en avertissement, une exigence sans niveau attendu, une exigence sans niveau convenu, un niveau convenu autre que le plus conforme ou un écart sans commentaire, une exigence convenue au niveau le plus conforme mais non couverte ou dont la vérification est en échec, non exécutée ou absente, un accord dont l'exigence est inconnue, un accord qui porte sur un indice de révision antérieur ;
+- en information, un écart commenté.
+
+[Source] BU_REQTRACK_0030, BU_REQTRACK_0005
 
 [Justification] T
 

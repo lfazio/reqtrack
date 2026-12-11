@@ -246,7 +246,7 @@ def test_TU_REQTRACK_0480_a_standard_library(tmp_path, junit_file):
     std = libs.standard_library()
     assert std.standard and std is libs.standard_library()           # lue une seule fois
     assert set(std.doc_types) == {"EXIGENCE_BALISEE", "PLAN_TEST_BALISE", "RAPPORT_TEST_BALISE", "RESULTATS_JUNIT"}
-    assert len(std.checks) == 9 and all(c.kind in CHECKS for c in std.checks.values())
+    assert len(std.checks) == 10 and all(c.kind in CHECKS for c in std.checks.values())
     for dt in std.doc_types.values():
         assert rule_errors(dt) == [] and libs.undeclared_params(dt) == []
     req, test, res = (capture_text(textwrap.dedent(text), libs.instantiate(std.doc_types[n], values))

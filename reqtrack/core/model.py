@@ -810,6 +810,48 @@ class CheckSpec:
                    _get(data, "name", path, required=False, default=""), use)
 
 
+DEFAULT_LEVELS = ("C", "PC", "NC", "N/A")
+
+
+def _levels(value: Any, path: str) -> list[str]:
+    """Niveaux de conformité : liste, ou chaîne séparée par des virgules."""
+    if isinstance(value, str):
+        return [v.strip() for v in value.split(",") if v.strip()]
+    if not isinstance(value, list):
+        raise ProjectError(tr("project.type", expected="list"), path)
+    return [_scalar_text(v, f"{path}[{i}]").strip() for i, v in enumerate(value)]
+
+
+@dataclass
+class ConformityConfig:
+    """Matrice de conformité (SDD_REQTRACK_FR_0740_a) : documents concernés, attribut du niveau
+    attendu, niveaux ordonnés du plus au moins conforme, niveau « non applicable », fichier des
+    accords (niveaux convenus, relatif au répertoire du projet)."""
+
+    file: str = ""
+    documents: list[str] = field(default_factory=list)
+    attribute: str = "conformite"
+    levels: list[str] = field(default_factory=lambda: list(DEFAULT_LEVELS))
+    not_applicable: str = "N/A"
+
+    def to_dict(self) -> dict:
+        return {"file": self.file, "documents": list(self.documents), "attribute": self.attribute,
+                "levels": list(self.levels), "not_applicable": self.not_applicable}
+
+    @classmethod
+    def from_dict(cls, data: Any, path: str = "conformity") -> "ConformityConfig":
+        data = _mapping(data, path)
+        docs = _get(data, "documents", path, (list, str), required=False, default=[])
+        docs = [d.strip() for d in docs.split(",") if d.strip()] if isinstance(docs, str) else docs
+        levels = data.get("levels")
+        return cls(file=_scalar_text(data.get("file") or "", f"{path}.file").strip(),
+                   documents=[_scalar_text(d, f"{path}.documents[{i}]") for i, d in enumerate(docs)],
+                   attribute=_scalar_text(data.get("attribute") or "conformite", f"{path}.attribute").strip(),
+                   levels=list(DEFAULT_LEVELS) if levels is None else _levels(levels, f"{path}.levels"),
+                   not_applicable=_scalar_text(data.get("not_applicable", "N/A") or "", f"{path}.not_applicable"
+                                               ).strip())
+
+
 DEFAULT_SETTINGS = {"propagate_status": True, "cache_dir": ".reqtrack_cache", "fail_on": "error"}
 
 
@@ -828,9 +870,13 @@ class Project:
     links: list[Link] = field(default_factory=list)
     checks: list[CheckSpec] = field(default_factory=list)
     reports: list[dict] = field(default_factory=list)
+    conformity: ConformityConfig | None = None                 # matrice de conformité (SDD_REQTRACK_FR_0740_a)
     # non enregistrés : bibliothèques chargées (None si en erreur) et erreurs de chargement par indice
     loaded_libraries: list = field(default_factory=list, compare=False, repr=False)
     library_errors: dict[int, str] = field(default_factory=dict, compare=False, repr=False)
+    # non enregistrés : accords de conformité lus (core.conformity.Agreements) et erreur de lecture
+    agreements: object = field(default=None, compare=False, repr=False)
+    agreements_error: str = field(default="", compare=False, repr=False)
 
     def document(self, alias: str) -> DocumentRef | None:
         return next((d for d in self.documents if d.alias == alias), None)

@@ -737,3 +737,190 @@ def rich_project(directory: Path) -> Path:
     write(directory / "plan.md", RICH_PLAN)
     write(directory / "rapport.md", RICH_REPORT)
     return write(directory / "rich.rqtk.yaml", RICH_PROJECT)
+
+
+# --------------------------------------------------------------------------- matrice de conformité
+# Projet de TU_REQTRACK_0540_a, repris par TU_REQTRACK_0550_a (IHM), TV_REQTRACK_0520_a et TV_REQTRACK_0530_a.
+CONFORMITY_NEEDS = """# Besoins du client
+
+[Besoin] BES_001_a : Saisie des mesures
+Le système doit permettre la saisie des mesures.
+[Conformité] C
+
+[Besoin] BES_002_a : Export des mesures
+Le système doit exporter les mesures.
+[Conformité] C
+
+[Besoin] BES_003_a : Import des mesures
+Le système doit importer les mesures d'un autre outil.
+[Conformité] PC
+
+[Besoin] BES_004_a : Archivage papier
+Le système doit imprimer une archive papier.
+[Conformité] N/A
+
+[Besoin] BES_005_a : Impression des rapports
+Le système doit imprimer les rapports.
+
+[Besoin] BES_006_a : Sauvegarde
+Le système doit sauvegarder les mesures.
+[Conformité] TOTAL
+
+[Besoin] BES_007_b : Recherche
+Le système doit rechercher une mesure par date.
+[Conformité] C
+
+[Besoin] BES_008_a : Statistiques
+Le système doit calculer des statistiques.
+[Conformité] C
+
+[Besoin] BES_009_a : Alarmes
+Le système doit signaler les dépassements.
+[Conformité] NC
+"""
+CONFORMITY_SPEC = """# Spécification
+
+[Exigence] SP_001_a : Formulaire de saisie
+[Source] BES_001_a
+
+[Exigence] SP_002_a : Export CSV
+[Source] BES_002_a
+
+[Exigence] SP_003_a : Import CSV
+[Source] BES_003_a
+
+[Exigence] SP_007_a : Recherche par date
+[Source] BES_007_b
+
+[Exigence] SP_008_a : Moyenne et écart type
+[Source] BES_008_a, BES_001_a
+"""
+CONFORMITY_PLAN = """# Plan de validation
+
+[Test] TV_001_a : Saisie et statistiques
+[Source] SP_001_a, SP_008_a
+[Méthode] T
+
+[Test] TV_002_a : Export
+[Source] SP_002_a
+[Méthode] T
+
+[Test] TV_003_a : Import
+[Source] SP_003_a
+[Méthode] T
+
+[Test] TV_007_a : Recherche
+[Source] SP_007_a
+[Méthode] T
+"""
+CONFORMITY_RESULTS = """# Rapport de validation
+
+[Test] TV_001_a
+[Resultat] PASS
+
+[Test] TV_002_a
+[Resultat] FAIL
+[Justification] export incomplet
+
+[Test] TV_003_a
+[Resultat] PASS
+
+[Test] TV_007_a
+[Resultat] PASS
+"""
+CONFORMITY_AGREEMENTS = """# Accords d'essai
+schema_version: 1
+agreements:
+  BES:
+    BES_001_a: C
+    BES_002_a: {level: C, date: '2026-12-01'}
+    BES_003_a: {level: PC, date: '2026-12-01'}
+    BES_004_a: {level: N/A, comment: Sans objet pour ce client, date: '2026-12-01'}
+    BES_005_a: {level: C, date: '2026-12-01'}
+    BES_007_a: {level: C, comment: Accord sur l'indice a, date: '2026-11-20'}
+    BES_008_a: {level: PC, comment: Statistiques limitées à la moyenne, date: '2026-12-01'}
+    BES_099_a: {level: NC, comment: Besoin retiré, date: '2026-12-01'}
+"""
+# anomalies de conformité attendues, par exigence ("" : anomalie sans élément)
+CONFORMITY_ISSUES = {
+    "BES_002_a": ["conformity_unverified"],
+    "BES_003_a": ["conformity_comment_missing"],
+    "BES_005_a": ["conformity_expected_missing", "conformity_unverified"],
+    "BES_006_a": ["conformity_invalid", "conformity_missing"],
+    "BES_007_b": ["conformity_obsolete"],
+    "BES_008_a": ["conformity_gap"],
+    "BES_009_a": ["conformity_missing"],
+    "": ["conformity_unknown"],
+}
+
+
+def _conformity_data(needs_path: str, needs_type: str = "md") -> dict:
+    tag = {"balise": "Besoin", "identifiant": r"BES_\d{3}_[a-z]"}
+    if needs_type == "docx":
+        tag["fin"] = r"^(?=\[Besoin\])"
+    return {
+        "documents": [
+            {"alias": "BES", "path": needs_path, "type": "EXIGENCE_BALISEE", "params": tag},
+            {"alias": "SRS", "path": "spec.md", "type": "EXIGENCE_BALISEE",
+             "params": {"identifiant": r"SP_\d{3}_[a-z]", "source": r"BES_\d{3}_[a-z]"}},
+            {"alias": "PTV", "path": "plan.md", "type": "PLAN_TEST_BALISE",
+             "params": {"identifiant": r"TV_\d{3}_[a-z]", "source": r"SP_\d{3}_[a-z]"}},
+            {"alias": "RTV", "path": "rapport.md", "type": "RAPPORT_TEST_BALISE", "modifies": "PTV",
+             "params": {"identifiant": r"TV_\d{3}_[a-z]"}},
+        ],
+        "links": [{"downstream": "SRS", "upstream": "BES", "kind": "couvre"},
+                  {"downstream": "PTV", "upstream": "SRS", "kind": "vérifie"}],
+        "conformity": {"file": "projet.conformite.yaml", "documents": ["BES"]},
+    }
+
+
+def needs_docx(path: Path, text: str = CONFORMITY_NEEDS) -> Path:
+    """Besoins de ``conformity_project`` en Word : un titre de niveau 1, un paragraphe par ligne."""
+    import docx
+    doc = docx.Document()
+    for line in text.splitlines():
+        if line.startswith("# "):
+            doc.add_heading(line[2:], level=1)
+        elif line.strip():
+            doc.add_paragraph(line)
+    doc.save(path)
+    return path
+
+
+def conformity_project(directory: Path, agreements: bool = True, configured: bool = True,
+                       word: bool = False) -> Path:
+    """Besoins aux niveaux attendus C, C, PC, N/A, absent, invalide, C (indice b), C, NC ; une SRS, un
+    plan et son rapport (PASS et FAIL) ; fichier des accords couvrant chaque cas d'anomalie. ``word`` :
+    besoins lus dans un DOCX (mêmes paragraphes) ; ``configured=False`` : projet sans matrice."""
+    directory.mkdir(parents=True, exist_ok=True)
+    needs = "besoins.md"
+    if word:
+        needs = "besoins.docx"
+        needs_docx(directory / needs)
+    data = _conformity_data(needs, "docx" if word else "md")
+    if not configured:
+        del data["conformity"]
+    files = {"spec__md": CONFORMITY_SPEC, "plan__md": CONFORMITY_PLAN, "rapport__md": CONFORMITY_RESULTS}
+    if not word:
+        files["besoins__md"] = CONFORMITY_NEEDS
+    if agreements and configured:
+        files["projet__conformite__yaml"] = CONFORMITY_AGREEMENTS
+    return yaml_project(directory, data, **files)
+
+
+def campaign_warnings(result, needs: str = "BU") -> set[str]:
+    """Avertissements de l'analyse de ``docs/`` qui dépendent des verdicts de la dernière campagne.
+
+    Les besoins sont convenus « C » avec le client : tant que la V&V ne le déclare pas vérifié (un
+    essai en échec, ou TA_REQTRACK_0008_a sans les résultats de l'intégration continue), l'analyse
+    signale ``conformity_unverified``. L'essai vérifie que ces avertissements désignent exactement les
+    besoins non vérifiés, et retourne leurs identifiants : les autres comptes ne dépendent pas de la
+    campagne et restent comparés à ``expected_docs.yaml``."""
+    from reqtrack.core.vv import VStatus
+
+    got = {i.element for i in result.issues if i.code == "conformity_unverified"}
+    assert all(i.severity == "warning" and i.doc == needs for i in result.issues if i.code == "conformity_unverified")
+    unverified = {row.element.id for row in result.conformity[needs].rows
+                  if row.agreed == "C" and result.vv.req_status[row.element.key] != VStatus.VERIFIED}
+    assert got == unverified
+    return got

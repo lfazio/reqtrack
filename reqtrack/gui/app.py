@@ -11,6 +11,7 @@ import sys
 import tkinter as tk
 from pathlib import Path
 from tkinter import ttk
+from types import MappingProxyType
 from typing import Callable
 
 from .. import __version__, guard, system
@@ -22,6 +23,7 @@ from ..errors import AnalysisCancelled, ReqtrackError
 from ..i18n import tr
 from ..log import LOG_FILE, logger, setup_logging
 from .checks_tab import ChecksTab
+from .conformity_tab import ConformityTab
 from .coverage_tab import CoverageTab
 from .dashboard_tab import DashboardTab
 from .document_tab import DocumentTab
@@ -37,8 +39,8 @@ from .vcycle_tab import VCycleTab
 from .widgets import PAD, Dialogs, FormDialog
 from .worker import AnalysisWorker, TaskWorker
 
-TAB_CLASSES = (ProjectTab, DashboardTab, ChecksTab, ElementsTab, DocumentTab, CoverageTab, MatrixTab, VCycleTab,
-               GraphTab, IssuesTab, ImpactTab, RegexTab, ReportsTab)
+TAB_CLASSES = (ProjectTab, DashboardTab, ChecksTab, ElementsTab, DocumentTab, CoverageTab, MatrixTab,
+               ConformityTab, VCycleTab, GraphTab, IssuesTab, ImpactTab, RegexTab, ReportsTab)
 PROJECT_TYPES = (("REQTRACK", "*.rqtk.yaml *.yaml *.yml"), ("*", "*"))
 YAML_TYPES = (("YAML", "*.yaml *.yml"), ("*", "*"))
 JUNIT_TYPES = (("JUnit XML", "*.xml"), ("*", "*"))
@@ -231,6 +233,22 @@ class App(tk.Tk):
     def show_matrix(self, label: str) -> None:
         self.select_tab("matrix")
         self.tab("matrix").show_link(label)
+
+    def show_conformity(self, alias: str | None = None) -> bool:
+        """Onglet Conformité, sur la matrice d'un document s'il est donné."""
+        self.select_tab("conformity")
+        return self.tab("conformity").show(alias) if alias else True
+
+    def update_conformity(self, reports, issues, source=None) -> None:
+        """Matrice de conformité recalculée après une saisie : le résultat courant reçoit la nouvelle
+        matrice et les nouvelles anomalies de conformité ; les autres onglets sont à rafraîchir."""
+        if self.result is None:
+            return
+        kept = tuple(i for i in self.result.issues if not i.code.startswith("conformity_"))
+        self.result = dataclasses.replace(self.result, conformity=MappingProxyType(dict(reports)),
+                                          issues=kept + tuple(issues))
+        self._update_summary()
+        self._stale = {k for k, tab in self.tabs.items() if tab is not source}
 
     def show_issues(self, severity: str | None = None) -> None:
         """Onglet Anomalies, limité à une sévérité si elle est donnée."""
@@ -427,9 +445,7 @@ class App(tk.Tk):
     def on_result(self, result) -> None:
         self.result = result
         self.progress_var.set(100)
-        n = sum(len(result.graph.elements(a)) for a in result.graph.doc_order)
-        self.summary_var.set(tr("gui.summary", elements=n, error=result.count("error"),
-                                warning=result.count("warning"), info=result.count("info")))
+        self._update_summary()
         self.set_status(tr("gui.status.done", duration=result.duration))
         self.refresh_views()
 
@@ -567,6 +583,12 @@ class App(tk.Tk):
         system.open_file(system.config_dir() / LOG_FILE)
 
     # ================================================================== messages
+    def _update_summary(self) -> None:
+        result = self.result
+        n = sum(len(result.graph.elements(a)) for a in result.graph.doc_order)
+        self.summary_var.set(tr("gui.summary", elements=n, error=result.count("error"),
+                                warning=result.count("warning"), info=result.count("info")))
+
     def set_status(self, text: str) -> None:
         self.status_var.set(text)
 

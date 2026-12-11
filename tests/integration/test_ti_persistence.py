@@ -6,7 +6,7 @@ from reqtrack.core.project_io import load_project, project_to_dict, save_project
 from _docs import DOCS, DOCS_PROJECT, sha256_tree
 
 TOP_KEYS = ["schema_version", "project", "settings", "plugins", "doc_types", "documents",
-            "links", "checks", "reports"]
+            "links", "checks", "conformity", "reports"]
 
 
 def _model(p):

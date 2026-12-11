@@ -17,7 +17,7 @@ library:
 
 doc_types:
 
-  # [Exigence] ID : titre — suivi de [Source], [Justification], [Dérivée]
+  # [Exigence] ID : titre — suivi de [Source], [Justification], [Dérivée], [Conformité]
   EXIGENCE_BALISEE:
     params:
       balise: {description: "Balise qui ouvre un élément, sans crochets", default: Exigence}
@@ -39,6 +39,8 @@ doc_types:
         pattern: '^\[Justification\]\s*(?P<value>.+?)\s*$'
       - name: derivee
         pattern: '^\[Dérivée\]\s*(?P<value>.+?)\s*$'
+      - name: conformite
+        pattern: '^\[Conformit[eé]\]\s*(?P<value>.+?)\s*$'
     revision: '^(?P<base>.+)_(?P<rev>[a-z])$'
     derived:
       marker: '^\[Source\]\s*Dérivée\s*$'
@@ -153,4 +155,9 @@ checks:
     kind: attribute_required
     severity: error
     params: {attribute: justification, when_attribute: verdict, when_pattern: FAIL}
+  CONFORMITE_VALEURS:
+    description: Niveau de conformité attendu valide
+    kind: attribute_values
+    severity: error
+    params: {attribute: conformite, values: [C, PC, NC, N/A]}
 """

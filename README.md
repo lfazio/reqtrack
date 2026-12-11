@@ -44,8 +44,9 @@ régulières, ligne de commande).
 9. [Rapports](#rapports)
 10. [Boucle de tests JUnit](#boucle-de-tests-junit)
 11. [Documents modificateurs](#documents-modificateurs)
-12. [Exemple : la documentation de REQTRACK](#exemple--la-documentation-de-reqtrack)
-13. [Développement et tests](#développement-et-tests)
+12. [Matrice de conformité](#matrice-de-conformité)
+13. [Exemple : la documentation de REQTRACK](#exemple--la-documentation-de-reqtrack)
+14. [Développement et tests](#développement-et-tests)
 
 ---
 
@@ -402,6 +403,7 @@ reqtrack-gui [PROJET]
 | Document | Un document lu comme l'original : à gauche son plan (titres et sous-titres, puis éléments à leur place, colorés selon leur statut), à droite sa page (titres hiérarchisés, éléments avec leurs tableaux et leurs images ; un format non affichable, EMF par exemple, est remplacé par un cadre portant son nom). Un clic dans le plan fait défiler la page ; un double clic ouvre l'élément dans l'onglet Éléments. Les préfixes de style (`style_prefix`) n'y sont pas montrés. |
 | Couverture | Lien (taux) → élément amont (vert : couvert, rouge : non couvert) → éléments aval ; éléments dérivés en violet. |
 | Matrice | Matrice amont × aval virtualisée, avec en-têtes figés et infobulle. |
+| Conformité | Matrice de conformité d'un document de besoins : niveau attendu (lu dans le document), niveau convenu avec le client, écart, statut V&V, commentaire et justification ; lignes colorées selon le niveau convenu ; filtres (niveau, écarts, anomalies) et synthèse. Le volet de l'accord saisit le niveau et le commentaire d'une ou plusieurs exigences, ou reprend le niveau attendu ; la justification détaillée ouvre l'élément par un double clic. « Configurer… » déclare la matrice d'un projet qui n'en a pas. |
 | Cycle en V | Exigences à gauche par niveau, plans de test à droite, rapports de résultats à côté ; taux de couverture et de vérification ; dérivées en violet. Un clic ouvre les éléments du document. |
 | Graphe des documents | Documents en couches, de l'amont vers l'aval, colorés selon leur couverture ; une flèche par lien avec sa nature et son taux, en pointillés pour un document modificateur. Clic sur un document : ses éléments ; clic sur une flèche : la matrice du lien. Les documents se déplacent à la souris ; leur position est mémorisée par projet jusqu'à « Disposition automatique ». |
 | Anomalies | Liste triable et filtrable ; un double-clic sélectionne l'élément. |
@@ -419,7 +421,7 @@ documents) sont stockées dans le répertoire de configuration de l'utilisateur.
 
 | Commande | Rôle |
 |---|---|
-| `reqtrack analyse PROJET [--no-cache] [--fail-on error\|warning\|info\|never] [--quiet]` | Couverture par lien et anomalies. |
+| `reqtrack analyse PROJET [--no-cache] [--fail-on error\|warning\|info\|never] [--quiet]` | Couverture par lien, documents modificateurs, matrice de conformité (décomptes par niveau convenu, taux, écarts) et anomalies. |
 | `reqtrack report PROJET (--preset NOM \| --spec FICHIER [--name NOM] \| --name NOM) [--format html\|docx\|xlsx] [-o SORTIE] [--param clé=valeur]…` | Génère un rapport type, un rapport du projet ou un rapport défini dans un fichier séparé. Sans `-o`, la sortie est l'`output` de la spécification. |
 | `reqtrack presets` | Liste des rapports types. |
 | `reqtrack library [PROJET]` | Bibliothèques du projet puis bibliothèque standard : types et paramètres, vérifications, noms masqués. Code 2 si une bibliothèque est illisible. |
@@ -457,11 +459,13 @@ Rapports types (`reqtrack presets`) :
 | `impact` | Analyse d'impact | `--param element=DOC:ID` |
 | `comparaison` | Comparaison avec un instantané | `--param snapshot=FICHIER` |
 | `presentation_documents` | Présentation des documents (plan, éléments, tableaux, images) | `--param documents=ALIAS` (facultatif) |
+| `matrice_conformite` | Matrice de conformité (synthèse, niveaux attendus et convenus, justification) | — |
 
 Un rapport personnalisé est une liste de sections décrite dans la clé `reports` du projet, ou
-dans un fichier séparé. Les quatorze types de section sont : `summary`, `coverage`, `matrix`,
+dans un fichier séparé. Les quinze types de section sont : `summary`, `coverage`, `matrix`,
 `uncovered`, `elements`, `issues`, `verification_matrix`, `vv_summary`, `failed_tests`,
-`impact`, `diff`, `derived`, `documents_graph` et `document`. Chaque section peut préciser :
+`impact`, `diff`, `derived`, `documents_graph`, `document` et `conformity`. Chaque section peut
+préciser :
 
 - ses documents et ses liens ;
 - ses colonnes, y compris `attr:<nom>`, `section` et `revisions` (« nombre (auteurs) ») ;
@@ -578,16 +582,69 @@ lien `résultat`, et ses blocs citent le cas par une règle de référence. L'ex
 `examples/demo` illustre ce mode ; la documentation `docs/` et le modèle `reqtrack init`
 utilisent le mode modificateur.
 
+## Matrice de conformité
+
+Le document de besoins porte, pour chaque exigence, le **niveau de conformité attendu**. Le
+**niveau convenu** avec le client est saisi dans REQTRACK, avec un commentaire, et rangé dans un
+fichier YAML dédié : il n'est jamais écrit dans un document.
+
+```yaml
+conformity:
+  file: reqtrack_docs.conformite.yaml   # niveaux convenus, écrit par REQTRACK
+  documents: [BU]                       # documents de besoins concernés
+  attribute: conformite                 # attribut du niveau attendu, capturé dans le document
+  levels: [C, PC, NC, N/A]              # du plus au moins conforme
+  not_applicable: N/A
+```
+
+- **Niveau attendu.** C'est un attribut capturé comme les autres. Le type standard
+  `EXIGENCE_BALISEE` lit la ligne `[Conformité] C` (ou PC, NC, N/A) ; la vérification standard
+  `CONFORMITE_VALEURS` contrôle ses valeurs.
+- **Niveaux convenus.** Le fichier des accords est écrit par l'onglet Conformité, à
+  l'enregistrement du projet, ou par l'API (`set_agreement`, `save_agreements`), toujours par la
+  garde : il ne peut pas désigner un document déclaré. Chaque accord porte le niveau, le
+  commentaire et la date ; la forme courte `ID: C` est acceptée.
+
+  ```yaml
+  agreements:
+    BU:
+      BU_REQTRACK_0001: {level: C, date: '2026-12-11'}
+      BU_REQTRACK_0014: {level: PC, comment: Exécutable Windows livré séparément, date: '2026-12-11'}
+  ```
+- **Justification automatique.** Elle est construite à partir de la traçabilité : éléments aval,
+  par document, puis cas de test avec leur verdict, par exemple « Couverte par SRS : SP_…, SP_… ;
+  SDS : AL_… — vérifiée par PTA : TA_… (Réussi) ». Une exigence sans élément aval est « Non
+  couverte ».
+- **Synthèse.** Pour chaque document : décomptes par niveau attendu et par niveau convenu,
+  exigences sans accord, écarts (niveau convenu moins conforme que l'attendu), taux de
+  conformité (exigences convenues au premier niveau sur les exigences applicables, hors N/A).
+- **Anomalies.**
+
+  | Code | Sévérité | Cas |
+  |---|---|---|
+  | `conformity_invalid` | erreur | niveau attendu ou convenu hors des niveaux |
+  | `conformity_expected_missing` | avertissement | exigence sans niveau attendu |
+  | `conformity_missing` | avertissement | exigence sans niveau convenu |
+  | `conformity_comment_missing` | avertissement | niveau convenu autre que le premier, ou en écart, sans commentaire |
+  | `conformity_unverified` | avertissement | premier niveau convenu, mais exigence non couverte, ou en échec, non exécutée, non testée |
+  | `conformity_gap` | information | écart commenté |
+  | `conformity_unknown` | avertissement | accord d'un identifiant absent ou d'un document non concerné |
+  | `conformity_obsolete` | avertissement | accord d'un indice antérieur, appliqué à l'indice courant |
+- **Rapport.** La section `conformity` (options `levels`, avec `none` pour « sans accord », et
+  `gaps_only`) et le rapport type `matrice_conformite` donnent la synthèse puis une ligne par
+  exigence, en HTML, DOCX (paysage) et XLSX (filtres, volets figés).
+
 ## Exemple : la documentation de REQTRACK
 
 Le répertoire `docs/` contient la documentation d'ingénierie de l'outil, écrite au format
 qu'il analyse : besoin (BU), SRS, SDS, SDD, plans de test (PTA, PTV, PTI, PTU) et rapports de
 test (RTA, RTV, RTI, RTU). Les rapports sont des documents modificateurs de leur plan : on
-compte 12 documents, 401 éléments et 140 blocs de résultat. Le projet
+compte 12 documents, 422 éléments et 146 blocs de résultat. Le projet
 `docs/reqtrack_docs.rqtk.yaml` les décrit, uniquement avec les types et les vérifications de la
 bibliothèque standard. Le besoin, la SRS, la SDS et la SDD y sont lus dans leur version Word
 (`docs/*.docx`) ; les plans et les rapports de test, que la campagne réécrit, restent en
-Markdown. REQTRACK s'analyse donc lui-même :
+Markdown. Chaque besoin porte son niveau de conformité attendu (`[Conformité] C`), et le fichier
+`docs/reqtrack_docs.conformite.yaml` les niveaux convenus. REQTRACK s'analyse donc lui-même :
 
 ```bash
 reqtrack analyse docs/reqtrack_docs.rqtk.yaml
@@ -598,12 +655,21 @@ reqtrack report docs/reqtrack_docs.rqtk.yaml --preset synthese_vv -o build/synth
 ```
 
 ```bash
+reqtrack report docs/reqtrack_docs.rqtk.yaml --preset matrice_conformite -o build/matrice_conformite.xlsx
+```
+
+```bash
 reqtrack-gui docs/reqtrack_docs.rqtk.yaml
 ```
 
 Les fichiers `docs/*.docx` sont générés à partir des sources Markdown par
 `python3 docs/build_docx.py`. Un essai d'intégration vérifie que chaque DOCX lu par le projet
 capture les mêmes éléments, titres, références et attributs que sa source.
+
+La matrice de conformité reflète la dernière campagne : un besoin convenu C que les rapports de
+test ne déclarent pas vérifié est signalé par l'avertissement `conformity_unverified`. C'est le
+cas de BU_REQTRACK_0014 (portabilité) tant que TA_REQTRACK_0008_a n'a pas reçu les résultats de
+l'intégration continue (`--portabilite`, ci-dessous).
 
 ## Développement et tests
 

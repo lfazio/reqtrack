@@ -39,8 +39,12 @@ def _file_options(parent, title: str, filetypes=(), **options) -> dict:
 
 
 def portable_path(path: str | Path, base: Path) -> str:
-    """Chemin relatif au répertoire du projet s'il s'y trouve, absolu sinon."""
-    target = Path(path).expanduser().resolve()
+    """Chemin relatif au répertoire du projet s'il s'y trouve, absolu sinon. Un chemin relatif saisi
+    s'entend par rapport au répertoire du projet, jamais par rapport au répertoire courant."""
+    target = Path(path).expanduser()
+    if not target.is_absolute():
+        target = Path(base) / target
+    target = target.resolve()
     try:
         return target.relative_to(Path(base).resolve()).as_posix()
     except ValueError:

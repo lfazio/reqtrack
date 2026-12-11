@@ -101,7 +101,7 @@ class DashboardTab(Tab):
             return
         d = self.data
         labels = [f"{l.downstream} → {l.upstream} ({l.kind})" for l in d.links] + [v.alias for v in d.vv] + \
-            [f"{m.alias} → {m.target}" for m in d.modifiers]
+            [f"{m.alias} → {m.target}" for m in d.modifiers] + [self._conformity_label(s) for s in d.conformity]
         default = tkfont.nametofont("TkDefaultFont")
         self.label_w = max([LABEL_MIN] + [default.measure(s) + 16 for s in labels])
         y = MARGIN
@@ -125,6 +125,13 @@ class DashboardTab(Tab):
             for m in d.modifiers:
                 y = self._bar_row(y, width, f"{m.alias} → {m.target}", m.completed, m.total, "document", m.target,
                                   value=tr("gui.dashboard.completed", done=m.completed, total=m.total))
+        if d.conformity:
+            y = self._section(y, tr("gui.dashboard.conformity"))
+            for s in d.conformity:
+                rate = "—" if s.rate is None else f"{s.rate:.0f} %"
+                y = self._bar_row(y, width, self._conformity_label(s), s.compliant, s.applicable, "conformity",
+                                  s.alias, value=tr("gui.dashboard.conformity_value", done=s.compliant,
+                                                    total=s.applicable, rate=rate, best=s.best))
         y = self._section(y, tr("gui.dashboard.issues"))
         x = MARGIN
         for sev in ("error", "warning", "info"):
@@ -149,6 +156,10 @@ class DashboardTab(Tab):
             self._zone(box[0] - 4, box[1] - 2, box[2] + 4, box[3] + 2, "document", doc.alias)
             y += ROW_H - 6
         c.configure(scrollregion=(0, 0, width + 2 * MARGIN, y + MARGIN))
+
+    @staticmethod
+    def _conformity_label(s) -> str:
+        return tr("gui.dashboard.conformity_label", alias=s.alias, gaps=s.gaps, missing=s.missing)
 
     def _zone(self, x1, y1, x2, y2, action: str, arg: str = "") -> None:
         self.zones.append(Zone(x1, y1, x2, y2, action, arg))
@@ -252,6 +263,8 @@ class DashboardTab(Tab):
             app.show_document(arg)
         elif action == "issues":
             app.show_issues(arg or None)
+        elif action == "conformity":
+            app.show_conformity(arg)
         elif action == "derived":
             unjustified = self.data is not None and self.data.derived_unjustified
             wanted = Derivation.DERIVED_UNJUSTIFIED if unjustified else Derivation.DERIVED_JUSTIFIED

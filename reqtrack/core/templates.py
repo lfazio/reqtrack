@@ -147,6 +147,17 @@ checks:
   - use: SOURCE_OBLIGATOIRE
     documents: [SPEC, CONCEPTION, TESTS]
 
+# Matrice de conformité (facultatif) : le niveau attendu est écrit dans le document (ligne
+# « [Conformité] C », attribut conformite du type EXIGENCE_BALISEE) ; le niveau convenu avec le
+# client est saisi dans l'onglet Conformité et rangé dans le fichier des accords, écrit par
+# REQTRACK seul. Retirer les « # » pour l'activer :
+# conformity:
+#   file: mon_projet.conformite.yaml   # niveaux convenus (relatif à ce fichier)
+#   documents: [BESOINS]
+#   attribute: conformite
+#   levels: [C, PC, NC, N/A]           # du plus au moins conforme
+#   not_applicable: N/A
+
 reports:
   - name: exigences_non_couvertes
     title: Exigences non couvertes

@@ -66,7 +66,7 @@ def test_TA_REQTRACK_0011_a_quality_review(unit_campaign, docs_copy):
     headings = re.findall(r"^## (.+)$", readme, re.M)
     for wanted in ("Installation", "Démarrage rapide", "Concepts", "Guide des expressions régulières",
                    "Interface graphique", "Ligne de commande", "Rapports", "Boucle de tests JUnit",
-                   "Documents modificateurs", "Développement et tests"):
+                   "Documents modificateurs", "Matrice de conformité", "Développement et tests"):
         assert wanted in headings, wanted
     guide = readme.split("## Guide des expressions régulières", 1)[1].split("\n## ", 1)[0]
     assert len(guide.splitlines()) > 40 and "(?P<id>" in guide and "(?P<refs>" in guide

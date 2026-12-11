@@ -29,6 +29,8 @@ def test_TU_REQTRACK_0360_a_helpers(tmp_path):
     assert unique_name("SRS", ["SRS", "SRS_2"]) == "SRS_3"
     (tmp_path / "sous").mkdir()
     assert portable_path(tmp_path / "sous" / "a.md", tmp_path) == "sous/a.md"
+    assert portable_path("sous/a.md", tmp_path) == "sous/a.md"            # relatif : au projet, pas au répertoire courant
+    assert portable_path("../b.md", tmp_path / "p") == str((tmp_path / "b.md").resolve())
     assert portable_path(tmp_path.parent / "b.md", tmp_path) == str((tmp_path.parent / "b.md").resolve())
     assert split_list(" a, b ,,c ") == ["a", "b", "c"] and split_list(None) == []
     assert regex_error(r"(?P<id>\d+)", 0, ("id",)) == ""

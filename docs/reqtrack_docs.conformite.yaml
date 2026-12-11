@@ -1,0 +1,96 @@
+# Niveaux de conformité convenus avec le client (REQTRACK).
+# Fichier écrit par REQTRACK : il n'est pas un document du projet.
+schema_version: 1
+project: REQTRACK — documentation d'ingénierie
+agreements:
+  BU:
+    BU_REQTRACK_0001:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0002:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0003:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0004:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0005:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0006:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0007:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0008:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0009:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0010:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0011:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0012:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0013:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0014:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0015:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0016:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0017:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0018:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0019:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0020:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0021:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0022:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0023:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0024:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0025:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0026:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0027:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0028:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0029:
+      level: C
+      date: '2026-12-11'
+    BU_REQTRACK_0030:
+      level: C
+      date: '2026-12-11'

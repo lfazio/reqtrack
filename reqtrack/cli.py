@@ -147,6 +147,14 @@ def cmd_analyse(args) -> int:
                 pct = 100.0 * done / total if total else 0.0
                 _out(f"  {alias + ' → ' + target:<24} {tr('cli.modifier_blocks', n=len(g.modifier_elements(alias))):<10} "
                      f"{done:>5}/{total:<5} {pct:>6.1f} %")
+        if result.conformity:
+            _out(tr("cli.conformity"))
+            for alias, report in result.conformity.items():
+                s = report.summary
+                levels = "  ".join(f"{level} {s.agreed.get(level, 0)}" for level in s.levels)
+                rate = "—" if s.rate is None else f"{s.rate:.1f} %"
+                _out(f"  {alias:<24} " + tr("cli.conformity_line", total=s.total, levels=levels, missing=s.missing,
+                                             rate=rate, gaps=s.gaps))
     _out(tr("cli.issues", error=result.count("error"), warning=result.count("warning"), info=result.count("info")))
     if not args.quiet:
         for issue in result.issues:

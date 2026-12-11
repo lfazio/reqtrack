@@ -454,12 +454,14 @@ def expected_docs() -> dict:
 
 @pytest.fixture
 def docs_copy(tmp_path) -> Path:
-    """Copie des sources Markdown, des documents déclarés (BU, SRS, SDS et SDD sont lus en DOCX) et
-    du projet de la documentation ; retourne le fichier projet. Les documents d'origine (``docs/``)
-    ne sont jamais modifiés : les essais travaillent sur la copie."""
+    """Copie des sources Markdown, des documents déclarés (BU, SRS, SDS et SDD sont lus en DOCX), du
+    fichier des accords de conformité et du projet de la documentation ; retourne le fichier projet.
+    Les documents d'origine (``docs/``) ne sont jamais modifiés : les essais travaillent sur la copie."""
     from reqtrack.compat import read_text, yaml_load
-    declared = [DOCS_DIR / d["path"] for d in yaml_load(read_text(DOCS_PROJECT_FILE))["documents"]]
-    _copy_files(sorted({*DOCS_DIR.glob("*.md"), *declared, DOCS_PROJECT_FILE}), tmp_path / "docs")
+    data = yaml_load(read_text(DOCS_PROJECT_FILE))
+    declared = [DOCS_DIR / d["path"] for d in data["documents"]]
+    agreements = [DOCS_DIR / data["conformity"]["file"]] if data.get("conformity") else []
+    _copy_files(sorted({*DOCS_DIR.glob("*.md"), *declared, *agreements, DOCS_PROJECT_FILE}), tmp_path / "docs")
     return tmp_path / "docs" / DOCS_PROJECT_FILE.name
 
 

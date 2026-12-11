@@ -20,7 +20,7 @@ from reqtrack.errors import AnalysisCancelled
 from reqtrack.extractors import base
 
 from _docs import DOCS, DOCS_PROJECT, sha256_tree
-from vtools import spy_open
+from vtools import campaign_warnings, spy_open
 
 WRITE_MODES = set("wax+")
 
@@ -116,7 +116,8 @@ def test_TI_REQTRACK_0050_a_end_to_end(expected_docs, open_log):
         {l.label: expected_docs["coverage_percent"] for l in p.links}
     # anomalies
     exp = expected_docs["issues"]
-    assert r.count("error") == exp["error"] and r.count("warning") == exp["warning"]
+    unverified = campaign_warnings(r)                 # besoins convenus « C » mais pas encore vérifiés
+    assert r.count("error") == exp["error"] and r.count("warning") - len(unverified) == exp["warning"]
     assert [{"code": i.code, "doc": i.doc, "element": i.element} for i in r.issues if i.severity == "info"] \
         == exp["info"]
     assert not r.max_severity_reached(p.setting("fail_on"))
@@ -137,6 +138,12 @@ def test_TI_REQTRACK_0050_a_end_to_end(expected_docs, open_log):
             assert raw == results[0].attr(dt.verdict_attribute)
             assert r.vv.test_status[test.key] == Verdict[dt.verdict_map[raw]]
     assert not r.vv.tests_without_result
+    # matrice de conformité (SDD_REQTRACK_FR_0750_a) : niveaux attendus du BU, accords du fichier dédié
+    assert {a: {"total": s.total, "expected": {lv: n for lv, n in s.expected.items() if n},
+                "agreed": {lv: n for lv, n in s.agreed.items() if n}, "missing": s.missing, "gaps": s.gaps,
+                "rate": s.rate}
+            for a, s in ((a, rep.summary) for a, rep in r.conformity.items())} == expected_docs["conformity"]
+    assert r.conformity["BU"].summary.verified == expected_docs["elements"]["BU"] - len(unverified)
     forbidden = {VStatus[s] for s in expected_docs["forbidden_requirement_status"]}
     statuses = Counter(r.vv.req_status[e.key] for a in ("BU", "SRS", "SDS", "SDD") for e in r.graph.elements(a))
     assert sum(statuses.values()) == sum(expected_docs["elements"][a] for a in ("BU", "SRS", "SDS", "SDD"))

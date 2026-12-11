@@ -3,8 +3,8 @@
 | Champ | Valeur |
 |---|---|
 | Document | NOTICE_REQTRACK |
-| Version du logiciel | 0.1.0 |
-| Date | 2026-12-10 |
+| Version du logiciel | 0.5.0 |
+| Date | 2026-12-11 |
 | Public | Utilisateurs de REQTRACK : rédacteurs d'exigences, responsables de la traçabilité et des essais |
 
 Cette notice décrit l'utilisation de REQTRACK pas à pas, sur l'exemple fourni avec l'outil
@@ -23,8 +23,8 @@ d'une modification et le statut de vérification de chaque exigence. Il produit 
 rapports HTML, DOCX ou XLSX.
 
 **Les documents sont la base de données.** REQTRACK les lit et ne les modifie jamais : il
-n'écrit que le fichier projet (`.rqtk.yaml`), son cache d'analyse, les instantanés, les rapports
-et les conversions que vous demandez. Toute écriture vers un document déclaré du projet est
+n'écrit que le fichier projet (`.rqtk.yaml`), son cache d'analyse, le fichier des accords de
+conformité, les instantanés, les rapports et les conversions que vous demandez. Toute écriture vers un document déclaré du projet est
 refusée.
 
 Vocabulaire :
@@ -37,6 +37,7 @@ Vocabulaire :
 | Lien | Relation entre deux documents : le document **aval** cite les éléments du document **amont**. |
 | Vérification | Règle de contrôle (attribut obligatoire, valeurs permises, justification des dérivées…). |
 | Document modificateur | Rapport de test qui complète les cas d'un plan par leurs résultats. |
+| Matrice de conformité | Niveau de conformité attendu (écrit dans le document) et niveau convenu avec le client (saisi dans REQTRACK) de chaque exigence. |
 
 ## 2. Installation
 
@@ -474,7 +475,48 @@ seules les cases visibles sont dessinées, ce qui garde la matrice fluide sur de
 
 ![Onglet Matrice : conception × spécification](captures/10_matrice.png)
 
-### 7.6 Cycle en V
+### 7.6 Matrice de conformité
+
+La matrice de conformité confronte, pour chaque exigence d'un document de besoins, le niveau de
+conformité **attendu**, écrit dans le document (ligne `[Conformité] C`, PC, NC ou N/A), au
+niveau **convenu** avec le client. Ce dernier se saisit dans l'onglet Conformité et s'enregistre
+avec le projet dans un fichier dédié, le fichier des accords : le document n'est jamais modifié.
+
+Pour un projet qui n'a pas encore de matrice, « Configurer… » propose le document de besoins,
+l'attribut du niveau attendu, les niveaux (du plus au moins conforme) et le nom du fichier des
+accords, à côté du projet.
+
+L'onglet présente :
+
+- en haut, le document, les filtres (niveau convenu, « Écarts seulement », « Avec anomalie ») et
+  la synthèse : décomptes par niveau convenu, exigences sans accord, taux de conformité sur les
+  exigences applicables et nombre d'écarts ;
+- la matrice : identifiant, titre, niveau attendu, niveau convenu, écart, statut de
+  vérification, commentaire et justification. La couleur de la ligne suit le niveau convenu :
+  vert pour C, orange pour PC, rouge pour NC, gris pour N/A, rouge clair sans accord ;
+- en bas à gauche, l'accord de l'exigence choisie : niveau attendu, niveau convenu, commentaire,
+  date, anomalies ;
+- en bas à droite, la justification détaillée, construite par REQTRACK à partir de la
+  traçabilité : les éléments qui couvrent l'exigence, document par document, puis les cas de
+  test avec leur verdict. Un double clic ouvre l'élément dans l'onglet Éléments.
+
+![Onglet Conformité : le besoin de REQTRACK, attendu et convenu C, avec la justification de BU_REQTRACK_0030](captures/08e_conformite.png)
+
+Pour convenir d'un niveau, choisissez une ou plusieurs exigences, puis le niveau et le
+commentaire, et cliquez sur « Appliquer ». « Reprendre l'attendu » convient du niveau attendu
+pour les exigences choisies qui n'ont pas encore d'accord. La matrice, la synthèse et le tableau
+de bord se mettent à jour aussitôt, sans nouvelle analyse ; « Enregistrer » écrit le projet et
+le fichier des accords.
+
+![Un niveau PC convenu avec le client, commenté : l'écart est signalé](captures/08f_conformite_saisie.png)
+
+REQTRACK signale les incohérences dans l'onglet Anomalies : niveau absent ou hors de l'échelle,
+exigence sans accord, niveau autre que C (ou en écart) sans commentaire, C convenu pour une
+exigence non couverte ou dont la vérification n'est pas réussie, accord d'un identifiant
+inconnu ou d'un indice antérieur. Le rapport type `matrice_conformite` produit la matrice pour
+le client, en HTML, DOCX ou XLSX.
+
+### 7.7 Cycle en V
 
 Le schéma place :
 
@@ -494,7 +536,7 @@ plan (section 10.2). La flèche violette en pointillés les relie au plan qu'ils
 
 ![Cycle en V de la documentation de REQTRACK : douze documents, rapports modificateurs](captures/12_cycle_v_docs.png)
 
-### 7.7 Graphe des documents
+### 7.8 Graphe des documents
 
 Le graphe montre les documents et leurs liens : l'amont en haut, l'aval en dessous. Chaque
 document indique son type, son nombre d'éléments et sa couverture par l'aval ; sa couleur suit
@@ -508,7 +550,7 @@ bouton « Disposition automatique ».
 
 ![Graphe des documents de REQTRACK : sept liens et quatre rapports modificateurs](captures/26_graphe_docs.png)
 
-### 7.8 Anomalies
+### 7.9 Anomalies
 
 L'onglet liste les anomalies de l'analyse : références inconnues, doublons, éléments non
 couverts, cas sans résultat, résultats obsolètes, vérifications en échec… Pour chacune, il
@@ -564,6 +606,7 @@ XLSX) est celui du rapport, ou se déduit de l'extension du fichier.
 | `impact` | Analyse d'impact d'un élément. |
 | `comparaison` | Comparaison avec un instantané. |
 | `presentation_documents` | Chaque document comme l'original : titres, puis éléments avec leurs tableaux et leurs images, attributs et statut. |
+| `matrice_conformite` | Matrice de conformité : synthèse par niveau, puis niveau attendu, niveau convenu, écart, statut, commentaire et justification de chaque exigence. |
 
 La section « Graphe des documents » (`documents_graph`) donne le tableau des liens et celui
 des documents modificateurs ; en HTML, elle montre aussi le graphe. Les listes d'éléments

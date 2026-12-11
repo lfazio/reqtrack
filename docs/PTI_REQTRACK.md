@@ -83,7 +83,7 @@ Python 3.12, dépendances de `requirements.txt`, pytest, reportlab, Xvfb pour TI
 
 [Méthode] T
 
-[Prérequis] Projet de la documentation REQTRACK `docs/reqtrack_docs.rqtk.yaml` (douze documents sur quatre niveaux) et ses invariants attendus `tests/integration/expected_docs.yaml` : couverture de 100 % de chaque lien, aucune anomalie d'erreur ni d'avertissement, unique exigence dérivée justifiée SDD_REQTRACK_NFR_0080_a, statut de chaque cas de test égal au verdict de son rapport, aucune exigence non testée.
+[Prérequis] Projet de la documentation REQTRACK `docs/reqtrack_docs.rqtk.yaml` (douze documents sur quatre niveaux) et ses invariants attendus `tests/integration/expected_docs.yaml` : couverture de 100 % de chaque lien, aucune anomalie d'erreur ni d'avertissement hormis l'avertissement `conformity_unverified` de chaque besoin convenu C que la dernière campagne n'a pas vérifié (comparé un à un aux statuts V&V), unique exigence dérivée justifiée SDD_REQTRACK_NFR_0080_a, statut de chaque cas de test égal au verdict de son rapport, aucune exigence non testée.
 
 [Procédure]
 
@@ -291,3 +291,20 @@ Python 3.12, dépendances de `requirements.txt`, pytest, reportlab, Xvfb pour TI
 3. Analyser la copie de la démonstration sans cache puis avec cache, et générer la présentation de sa spécification.
 
 [Résultat attendu] Mêmes identifiants, titres, références et attributs dans le DOCX et dans sa source ; aucun élément ne déborde sur le titre suivant ; 7 liens à 100 %, aucune erreur ; plan de la SRS conforme à ses titres, tableaux rattachés à leurs exigences ; images de la démonstration servies depuis le cache, identiques ; empreintes des documents inchangées.
+
+[Test] TI_REQTRACK_0190_a : Matrice de conformité de bout en bout
+
+[Source] AL_REQTRACK_FR_0300_a, AL_REQTRACK_FR_0020_a, AL_REQTRACK_FR_0110_a, AL_REQTRACK_FR_0120_a, AL_REQTRACK_FR_0130_a, AL_REQTRACK_FR_0280_a
+
+[Méthode] T
+
+[Prérequis] Copie de la documentation REQTRACK, avec son fichier des accords ; répertoire temporaire.
+
+[Procédure]
+
+1. Capturer le besoin depuis son DOCX et depuis sa source Markdown ; comparer les niveaux attendus.
+2. Analyser la copie : lire la matrice du besoin, sa synthèse et les anomalies de conformité.
+3. Modifier un accord par l'API, enregistrer le projet, le recharger et l'analyser de nouveau.
+4. Générer le rapport type `matrice_conformite` dans les trois formats et relire chaque fichier.
+
+[Résultat attendu] Niveaux attendus identiques dans le DOCX et dans sa source ; toutes les exigences du besoin attendues et convenues C et couvertes, taux 100 % ; statut V&V de chaque ligne égal à celui de l'analyse, avertissement `conformity_unverified` pour chaque besoin que la dernière campagne n'a pas vérifié et pour lui seul, aucune autre anomalie de conformité ; accord modifié relu après rechargement et seul fichier des accords réécrit ; rapports conformes à la matrice ; empreintes des documents inchangées.

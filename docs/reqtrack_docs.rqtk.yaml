@@ -91,6 +91,16 @@ checks:
   - {use: VERDICT_PASS_FAIL, documents: [RTA, RTV, RTI, RTU]}
   - {use: JUSTIFICATION_ECHEC, documents: [RTA, RTV, RTI, RTU]}
 
+# Matrice de conformité du besoin : le niveau attendu est écrit dans le BU ([Conformité] C) ; le niveau
+# convenu avec le client est saisi dans REQTRACK et rangé dans le fichier des accords, écrit par
+# REQTRACK seul (ce fichier n'est pas un document du projet).
+conformity:
+  file: reqtrack_docs.conformite.yaml
+  documents: [BU]
+  attribute: conformite
+  levels: [C, PC, NC, N/A]
+  not_applicable: N/A
+
 reports:
   - name: exigences_nfr
     title: Exigences non fonctionnelles de la SRS

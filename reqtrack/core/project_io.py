@@ -3,6 +3,7 @@
 """
 from __future__ import annotations
 
+import copy
 import importlib
 import sys
 from dataclasses import dataclass, field
@@ -16,7 +17,7 @@ from ..i18n import tr
 from ..log import logger
 from . import library as libs
 from .capture import rule_errors
-from .model import (DEFAULT_SETTINGS, LINK_KINDS, ROLES, SEVERITIES, CheckSpec, DocType,
+from .model import (DEFAULT_SETTINGS, LINK_KINDS, ROLES, SEVERITIES, CheckSpec, ConformityConfig, DocType,
                     DocumentRef, Link, Project, _get, _mapping)
 
 PROJECT_HEADER = "# Projet REQTRACK — fichier de configuration (YAML).\n"
@@ -45,6 +46,7 @@ def project_from_dict(data: dict, base_dir: Path) -> Project:
     links = _get(data, "links", "", list, required=False, default=[])
     checks = _get(data, "checks", "", list, required=False, default=[])
     reports = _get(data, "reports", "", list, required=False, default=[])
+    conformity = data.get("conformity")
     return Project(
         name=str(head.get("name") or "Projet"),
         version=str(head.get("version") or ""),
@@ -59,6 +61,7 @@ def project_from_dict(data: dict, base_dir: Path) -> Project:
         links=[Link.from_dict(v, f"links[{i}]") for i, v in enumerate(links)],
         checks=[CheckSpec.from_dict(v, f"checks[{i}]") for i, v in enumerate(checks)],
         reports=[_mapping(r, f"reports[{i}]") for i, r in enumerate(reports)],
+        conformity=None if conformity is None else ConformityConfig.from_dict(conformity, "conformity"),
     )
 
 
@@ -92,6 +95,8 @@ def load_project(path: str | Path, plugins: bool = True) -> Project:
         data = {}
     project = project_from_dict(data, path.resolve().parent)
     libs.load_libraries(project)
+    from .conformity import load_project_agreements
+    load_project_agreements(project)
     if plugins:
         load_plugins(project)
     guard.protect_project(project)
@@ -114,8 +119,10 @@ def project_to_dict(project: Project) -> dict:
         "documents": [d.to_dict() for d in project.documents],
         "links": [l.to_dict() for l in project.links],
         "checks": [c.to_dict() for c in project.checks],
-        "reports": [dict(r) for r in project.reports],
     })
+    if project.conformity is not None:                 # avant les rapports, comme dans le modèle de projet
+        out["conformity"] = project.conformity.to_dict()
+    out["reports"] = [dict(r) for r in project.reports]
     return out
 
 
@@ -134,6 +141,7 @@ def save_project(project: Project, path: str | Path) -> Path:
     """
     path = Path(path)
     new_base = path.resolve().parent
+    moved = Path(project.base_dir).resolve() != new_base
     for doc in project.documents:
         doc.path = _portable_path(project.resolve_path(doc), new_base)
     project.libraries = [_portable_path(libs.library_path(project, entry), new_base) for entry in project.libraries]
@@ -141,6 +149,10 @@ def save_project(project: Project, path: str | Path) -> Path:
     guard.protect_project(project)
     guard.atomic_write_text(path, PROJECT_HEADER + yaml_dump(project_to_dict(project)))
     logger.info("projet enregistré : %s", path)
+    agreements = project.agreements
+    if project.conformity is not None and agreements is not None and (agreements.dirty or (moved and len(agreements))):
+        from .conformity import save_agreements
+        logger.info("accords de conformité enregistrés : %s", save_agreements(project, agreements))
     return path
 
 
@@ -201,6 +213,7 @@ def validate_project(project: Project, check_kinds: Iterable[str] | None = None)
         if link.kind not in LINK_KINDS:
             issues.append(ValidationIssue(f"{kp}.kind", tr("val.link_kind", kind=link.kind,
                                                             expected=", ".join(LINK_KINDS))))
+    issues += _conformity_issues(project, aliases, modifiers)
     known = set(check_kinds) if check_kinds is not None else None
     for i, check in enumerate(project.checks):
         kp = f"checks[{i}]"
@@ -220,6 +233,52 @@ def validate_project(project: Project, check_kinds: Iterable[str] | None = None)
             if alias not in aliases:
                 issues.append(ValidationIssue(f"{kp}.documents[{j}]", tr("val.link_doc_unknown", alias=alias)))
     return issues
+
+
+def _conformity_issues(project: Project, aliases: set[str], modifiers: set[str]) -> list[ValidationIssue]:
+    """Matrice de conformité (SDD_REQTRACK_FR_0740_a) : documents, niveaux, fichier des accords."""
+    config = project.conformity
+    if config is None:
+        return []
+    out = []
+    if not config.documents:
+        out.append(ValidationIssue("conformity.documents", tr("val.conformity_no_document")))
+    for j, alias in enumerate(config.documents):
+        if alias not in aliases:
+            out.append(ValidationIssue(f"conformity.documents[{j}]", tr("val.link_doc_unknown", alias=alias)))
+        elif alias in modifiers:
+            out.append(ValidationIssue(f"conformity.documents[{j}]", tr("val.conformity_modifier", alias=alias)))
+    if not config.levels:
+        out.append(ValidationIssue("conformity.levels", tr("val.conformity_no_level")))
+    else:
+        dups = sorted({l for l in config.levels if config.levels.count(l) > 1 or not l})
+        if dups:
+            out.append(ValidationIssue("conformity.levels", tr("val.conformity_level_dup", levels=", ".join(dups))))
+        if config.not_applicable and config.not_applicable not in config.levels:
+            out.append(ValidationIssue("conformity.not_applicable", tr(
+                "val.conformity_na", level=config.not_applicable, levels=", ".join(config.levels))))
+    if not config.attribute:
+        out.append(ValidationIssue("conformity.attribute", tr("project.required")))
+    if not config.file:
+        out.append(ValidationIssue("conformity.file", tr("project.required")))
+    else:
+        from .conformity import agreements_path
+        target = guard._norm(agreements_path(project))
+        if any(guard._norm(project.resolve_path(d)) == target for d in project.documents):
+            out.append(ValidationIssue("conformity.file", tr("val.conformity_file_document", file=config.file)))
+        elif project.agreements_error:
+            out.append(ValidationIssue("conformity.file", tr("val.conformity_file_error",
+                                                              error=project.agreements_error)))
+    return out
+
+
+def conformity_config_issues(project: Project, config) -> list[ValidationIssue]:
+    """Défauts d'une configuration de conformité proposée pour le projet (dialogue « Configurer… »)."""
+    trial = copy.copy(project)
+    trial.conformity, trial.agreements, trial.agreements_error = config, None, ""
+    aliases = {d.alias for d in project.documents}
+    modifiers = {d.alias for d in project.documents if d.modifies}
+    return _conformity_issues(trial, aliases, modifiers)
 
 
 def _document_type_issues(project: Project, index: int, doc: DocumentRef) -> list[ValidationIssue]:

@@ -25,7 +25,8 @@ Ce document décrit l'architecture logicielle de REQTRACK : décomposition en co
   +---------------------------------------+-----------------------------------------+
                                           v
   +---------------------------------- reqtrack.core --------------------------------+
-  | model, project_io, capture, graph, checks, vv, impact, analysis, richtext       |
+  | model, project_io, capture, graph, checks, vv, impact, conformity,              |
+  | analysis, richtext                                                              |
   +-------------------+-------------------------------------------------------------+
                       v
   +------------------------------ reqtrack.extractors ------------------------------+
@@ -33,7 +34,7 @@ Ce document décrit l'architecture logicielle de REQTRACK : décomposition en co
   +----------------------------------------------------------------------------------+
 ```
 
-Flux d'une analyse : projet YAML → validation → pour chaque document : extraction (TextSource) → capture (éléments, via cache) → graphe de traçabilité (résolution, couverture) → vérifications → statuts V&V → AnalysisResult, consommé par l'IHM, la CLI et les rapports.
+Flux d'une analyse : projet YAML → validation → pour chaque document : extraction (TextSource) → capture (éléments, via cache) → graphe de traçabilité (résolution, couverture) → vérifications → statuts V&V → matrice de conformité → AnalysisResult, consommé par l'IHM, la CLI et les rapports.
 
 ## 3. Exigences de conception
 
@@ -97,21 +98,21 @@ Le module `core.model` définit, sous forme de classes de données sans dépenda
 
 [Exigence] AL_REQTRACK_FR_0020_a : Composant Persistance YAML
 
-Le module `core.project_io` charge et enregistre le projet YAML (chargement sûr, version de schéma et migration, chemins relatifs), valide le projet et produit la liste des défauts avec leur chemin de clé YAML, importe et exporte des bibliothèques de types, et lit et écrit les préférences utilisateur. Au chargement, il fait charger par `core.library` les bibliothèques déclarées par le projet ; la validation signale leurs défauts et ceux des paramètres des documents et des vérifications génériques.
+Le module `core.project_io` charge et enregistre le projet YAML (chargement sûr, version de schéma et migration, chemins relatifs), valide le projet et produit la liste des défauts avec leur chemin de clé YAML, importe et exporte des bibliothèques de types, et lit et écrit les préférences utilisateur. Au chargement, il fait charger par `core.library` les bibliothèques déclarées par le projet ; la validation signale leurs défauts et ceux des paramètres des documents et des vérifications génériques. Il fait aussi lire par `core.conformity` le fichier des accords de conformité, sans empêcher l'ouverture du projet : une erreur de lecture est signalée par la validation et bloque l'analyse.
 
-[Source] SP_REQTRACK_FR_0101_a, SP_REQTRACK_FR_0102_a, SP_REQTRACK_FR_0104_a, SP_REQTRACK_FR_0105_a, SP_REQTRACK_FR_0211_a, SP_REQTRACK_FR_0212_a, SP_REQTRACK_NFR_0070_a
+[Source] SP_REQTRACK_FR_0101_a, SP_REQTRACK_FR_0102_a, SP_REQTRACK_FR_0104_a, SP_REQTRACK_FR_0105_a, SP_REQTRACK_FR_0211_a, SP_REQTRACK_FR_0212_a, SP_REQTRACK_FR_1201_a, SP_REQTRACK_NFR_0070_a
 
 [Exigence] AL_REQTRACK_FR_0210_a : Format du fichier projet
 
-Le fichier projet YAML comporte les clés de premier niveau `schema_version`, `project` (nom, version, description), `settings` (propagation des statuts, répertoire de cache, seuil d'échec), `plugins`, `libraries` (chemins des bibliothèques, facultatif), `doc_types`, `documents`, `links`, `checks` et `reports`. Un document peut porter les valeurs des paramètres de son type (`params`) ; une vérification peut citer une vérification générique (`use`). Les instantanés, le cache et les bibliothèques sont également des fichiers YAML portant `schema_version` ; une bibliothèque comporte les clés `library` (nom, version, description), `doc_types` et `checks`.
+Le fichier projet YAML comporte les clés de premier niveau `schema_version`, `project` (nom, version, description), `settings` (propagation des statuts, répertoire de cache, seuil d'échec), `plugins`, `libraries` (chemins des bibliothèques, facultatif), `doc_types`, `documents`, `links`, `checks`, `reports` et `conformity` (matrice de conformité, facultatif : fichier des accords, documents, attribut du niveau attendu, niveaux, niveau non applicable). Un document peut porter les valeurs des paramètres de son type (`params`) ; une vérification peut citer une vérification générique (`use`). Les instantanés, le cache et les bibliothèques sont également des fichiers YAML portant `schema_version` ; une bibliothèque comporte les clés `library` (nom, version, description), `doc_types` et `checks`. Le fichier des accords de conformité porte `schema_version`, `project` et `agreements` (par document puis par identifiant : niveau, commentaire, date).
 
-[Source] SP_REQTRACK_FR_0101_a, SP_REQTRACK_FR_0103_a, SP_REQTRACK_FR_0501_a, SP_REQTRACK_FR_0213_a, SP_REQTRACK_NFR_0070_a
+[Source] SP_REQTRACK_FR_0101_a, SP_REQTRACK_FR_0103_a, SP_REQTRACK_FR_0501_a, SP_REQTRACK_FR_0213_a, SP_REQTRACK_FR_1201_a, SP_REQTRACK_FR_1203_a, SP_REQTRACK_NFR_0070_a
 
 [Exigence] AL_REQTRACK_FR_0280_a : Composant Bibliothèques
 
-Le module `core.library` charge les bibliothèques déclarées par un projet et la bibliothèque standard, définie dans `core.stdlib`. Il résout un nom de type ou de vérification dans l'ordre projet, bibliothèques déclarées, bibliothèque standard. Il instancie un type générique avec les valeurs de paramètres d'un document : on obtient un type concret, seul connu de la capture, du cache, du graphe et des vues. Il produit aussi la vérification concrète d'une vérification qui cite une vérification générique. Ce module ne dépend ni de l'IHM ni des extracteurs.
+Le module `core.library` charge les bibliothèques déclarées par un projet et la bibliothèque standard, définie dans `core.stdlib`. Il résout un nom de type ou de vérification dans l'ordre projet, bibliothèques déclarées, bibliothèque standard. Il instancie un type générique avec les valeurs de paramètres d'un document : on obtient un type concret, seul connu de la capture, du cache, du graphe et des vues. Il produit aussi la vérification concrète d'une vérification qui cite une vérification générique. Ce module ne dépend ni de l'IHM ni des extracteurs. Le type standard des exigences balisées capture le niveau de conformité attendu (`[Conformité]`).
 
-[Source] SP_REQTRACK_FR_0212_a, SP_REQTRACK_FR_0213_a, SP_REQTRACK_FR_0214_a, SP_REQTRACK_FR_0611_a
+[Source] SP_REQTRACK_FR_0212_a, SP_REQTRACK_FR_0213_a, SP_REQTRACK_FR_0214_a, SP_REQTRACK_FR_0611_a, SP_REQTRACK_FR_1202_a
 
 ### 3.3 Extraction et capture
 
@@ -200,9 +201,15 @@ Le module `core.impact` calcule les parcours amont et aval d'un élément sur le
 
 [Source] SP_REQTRACK_FR_0407_a, SP_REQTRACK_FR_0801_a, SP_REQTRACK_FR_0802_a, SP_REQTRACK_FR_0803_a, SP_REQTRACK_FR_0804_a
 
+[Exigence] AL_REQTRACK_FR_0300_a : Composant Conformité
+
+Le module `core.conformity`, sans dépendance à l'IHM ni aux extracteurs, lit et écrit le fichier des accords de conformité, établit la matrice de conformité des documents concernés à partir du graphe de traçabilité et du résultat de la V&V et produit les anomalies de conformité. Pour chaque exigence, il réunit le niveau attendu (attribut capturé), le niveau convenu (accord), l'écart, le statut de vérification et la justification, construite par le parcours aval de `core.impact`. Il calcule la synthèse de chaque document. Le fichier des accords n'est écrit que par la garde d'écriture, après la protection des documents du projet. La matrice est une fonction pure : l'IHM la recalcule après une saisie sans relancer l'analyse.
+
+[Source] SP_REQTRACK_FR_1201_a, SP_REQTRACK_FR_1203_a, SP_REQTRACK_FR_1204_a, SP_REQTRACK_FR_1205_a, SP_REQTRACK_NFR_0130_a
+
 [Exigence] AL_REQTRACK_FR_0110_a : Orchestrateur d'analyse
 
-Le module `core.analysis` enchaîne validation, extraction, capture, graphe, vérifications et V&V, rapporte la progression par une fonction de rappel, s'interrompt sur demande via un événement d'annulation et retourne un objet `AnalysisResult` immuable rassemblant tous les résultats et la durée de l'analyse.
+Le module `core.analysis` enchaîne validation, extraction, capture, graphe, vérifications, V&V et matrice de conformité, rapporte la progression par une fonction de rappel, s'interrompt sur demande via un événement d'annulation et retourne un objet `AnalysisResult` immuable rassemblant tous les résultats et la durée de l'analyse.
 
 [Source] SP_REQTRACK_FR_0913_a, SP_REQTRACK_NFR_0030_a
 
@@ -216,15 +223,15 @@ Les données circulent d'un composant à l'autre exclusivement par les objets du
 
 [Exigence] AL_REQTRACK_FR_0120_a : Modèle des rapports
 
-Le module `reports.model` définit la spécification de rapport (en-tête, format, sections ; chaque section avec type, documents, liens, colonnes, filtres et tri) sérialisable en YAML, et le modèle de données produit (sections composées de paragraphes, de tableaux typés et, pour la présentation d'un document, d'une suite de titres et d'éléments ; une cellule peut porter un contenu riche). Des constructeurs de section, enregistrés par type, transforment un `AnalysisResult` et une spécification de section en données de section. Le module `reports.presets` définit les rapports types sous forme de spécifications.
+Le module `reports.model` définit la spécification de rapport (en-tête, format, sections ; chaque section avec type, documents, liens, colonnes, filtres et tri) sérialisable en YAML, et le modèle de données produit (sections composées de paragraphes, de tableaux typés et, pour la présentation d'un document, d'une suite de titres et d'éléments ; une cellule peut porter un contenu riche). Des constructeurs de section, enregistrés par type, transforment un `AnalysisResult` et une spécification de section en données de section. Le module `reports.presets` définit les rapports types sous forme de spécifications. La section de matrice de conformité s'appuie sur `core.conformity`.
 
-[Source] SP_REQTRACK_FR_1001_a, SP_REQTRACK_FR_1002_a, SP_REQTRACK_FR_1003_a, SP_REQTRACK_FR_1007_a, SP_REQTRACK_FR_1008_a, SP_REQTRACK_FR_1010_a
+[Source] SP_REQTRACK_FR_1001_a, SP_REQTRACK_FR_1002_a, SP_REQTRACK_FR_1003_a, SP_REQTRACK_FR_1007_a, SP_REQTRACK_FR_1008_a, SP_REQTRACK_FR_1010_a, SP_REQTRACK_FR_1011_a
 
 [Exigence] AL_REQTRACK_FR_0130_a : Rendus de rapport
 
 Les rendus HTML, DOCX et XLSX, enregistrés dans un registre par format, transforment les données de rapport en fichier ; ils ne contiennent aucune logique d'analyse. Les rendus HTML et DOCX restituent les tableaux et les images du contenu riche ; le rendu XLSX le restitue en texte.
 
-[Source] SP_REQTRACK_FR_1004_a, SP_REQTRACK_FR_1005_a, SP_REQTRACK_FR_1006_a, SP_REQTRACK_FR_1010_a
+[Source] SP_REQTRACK_FR_1004_a, SP_REQTRACK_FR_1005_a, SP_REQTRACK_FR_1006_a, SP_REQTRACK_FR_1010_a, SP_REQTRACK_FR_1011_a
 
 [Exigence] AL_REQTRACK_FR_0140_a : Conversion JUnit
 
@@ -236,9 +243,9 @@ Le module `core.junit` lit un rapport JUnit XML, identifie les cas de test par e
 
 [Exigence] AL_REQTRACK_FR_0150_a : Interface en ligne de commande
 
-Le module `cli` fournit, via argparse, la commande `reqtrack` et ses sous-commandes `analyse`, `report`, `presets`, `init`, `junit2md`, `snapshot`, `diff`, `library` (consultation des bibliothèques) et `gui` (lancement de l'IHM, également accessible par la commande `reqtrack-gui`) ; les codes de sortie sont 0 (succès), 1 (anomalies au-delà du seuil) et 2 (erreur d'utilisation ou de projet).
+Le module `cli` fournit, via argparse, la commande `reqtrack` et ses sous-commandes `analyse`, `report`, `presets`, `init`, `junit2md`, `snapshot`, `diff`, `library` (consultation des bibliothèques) et `gui` (lancement de l'IHM, également accessible par la commande `reqtrack-gui`) ; les codes de sortie sont 0 (succès), 1 (anomalies au-delà du seuil) et 2 (erreur d'utilisation ou de projet). La commande `analyse` affiche la synthèse de conformité de chaque document concerné.
 
-[Source] SP_REQTRACK_FR_1101_a, SP_REQTRACK_FR_1102_a, SP_REQTRACK_FR_1103_a, SP_REQTRACK_FR_1104_a
+[Source] SP_REQTRACK_FR_1101_a, SP_REQTRACK_FR_1102_a, SP_REQTRACK_FR_1103_a, SP_REQTRACK_FR_1104_a, SP_REQTRACK_FR_1105_a
 
 [Exigence] AL_REQTRACK_FR_0160_a : Architecture de l'IHM
 
@@ -254,9 +261,9 @@ L'IHM comprend un onglet Projet (documents et paramètres de leur type, liens, t
 
 [Exigence] AL_REQTRACK_FR_0180_a : Vues d'analyse
 
-L'IHM comprend les onglets Éléments, Document, Couverture, Matrice, Cycle en V, Anomalies et Impact ; une sélection d'élément dans un onglet peut être transmise aux autres onglets par l'application, et chaque élément peut être ouvert dans son document source. Les vues Éléments, Couverture et Cycle en V exploitent la classification de dérivation pour l'affichage, le filtrage et la coloration.
+L'IHM comprend les onglets Éléments, Document, Couverture, Matrice, Conformité, Cycle en V, Anomalies et Impact ; une sélection d'élément dans un onglet peut être transmise aux autres onglets par l'application, et chaque élément peut être ouvert dans son document source. Les vues Éléments, Couverture et Cycle en V exploitent la classification de dérivation pour l'affichage, le filtrage et la coloration. L'onglet Conformité garde les niveaux convenus saisis dans les accords du projet en mémoire, recalcule la matrice par `core.conformity` et laisse l'enregistrement du projet écrire le fichier des accords.
 
-[Source] SP_REQTRACK_FR_0914_a, SP_REQTRACK_FR_0918_a, SP_REQTRACK_FR_0905_a, SP_REQTRACK_FR_0906_a, SP_REQTRACK_FR_0907_a, SP_REQTRACK_FR_0908_a, SP_REQTRACK_FR_0909_a, SP_REQTRACK_FR_0910_a, SP_REQTRACK_FR_0912_a
+[Source] SP_REQTRACK_FR_0914_a, SP_REQTRACK_FR_0918_a, SP_REQTRACK_FR_0919_a, SP_REQTRACK_FR_0905_a, SP_REQTRACK_FR_0906_a, SP_REQTRACK_FR_0907_a, SP_REQTRACK_FR_0908_a, SP_REQTRACK_FR_0909_a, SP_REQTRACK_FR_0910_a, SP_REQTRACK_FR_0912_a
 
 [Exigence] AL_REQTRACK_FR_0190_a : Testeur d'expressions régulières
 
@@ -271,9 +278,9 @@ L'IHM comprend un onglet Rapports listant les rapports types et les rapports per
 [Source] SP_REQTRACK_FR_1001_a, SP_REQTRACK_FR_1002_a
 [Exigence] AL_REQTRACK_FR_0270_a : Tableau de bord et graphe des documents
 
-L'IHM comporte deux vues supplémentaires : le tableau de bord et le graphe des documents. Leurs données sont calculées par des fonctions pures du résultat d'analyse dans `core/overview.py` (`dashboard_data`, `graph_layout`, `graph_svg`), sans dépendance à tkinter. La section de rapport `documents_graph` réutilise ces fonctions : image SVG en HTML, tableaux en DOCX et XLSX.
+L'IHM comporte deux vues supplémentaires : le tableau de bord et le graphe des documents. Leurs données sont calculées par des fonctions pures du résultat d'analyse dans `core/overview.py` (`dashboard_data`, `graph_layout`, `graph_svg`), sans dépendance à tkinter. Le tableau de bord reprend la synthèse de conformité. La section de rapport `documents_graph` réutilise ces fonctions : image SVG en HTML, tableaux en DOCX et XLSX.
 
-[Source] SP_REQTRACK_FR_0915_a, SP_REQTRACK_FR_0916_a, SP_REQTRACK_FR_1009_a
+[Source] SP_REQTRACK_FR_0915_a, SP_REQTRACK_FR_0916_a, SP_REQTRACK_FR_1009_a, SP_REQTRACK_FR_0919_a
 
 [Exigence] AL_REQTRACK_FR_0290_a : Contenu riche et vue Document
 

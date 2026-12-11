@@ -797,7 +797,42 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 
 [Résultat attendu] Empreintes, tailles et dates inchangées ; chaque écriture de l'étape 3 est refusée (`ProtectedPathError`, code de sortie 2 en ligne de commande) ; à l'étape 4 la conversion est refusée sans `--force` et réalisée avec.
 
-### 3.8 Exigences non fonctionnelles inspectées
+### 3.8 Conformité
+
+[Test] TV_REQTRACK_0520_a : Matrice de conformité
+
+[Source] SP_REQTRACK_FR_1201_a, SP_REQTRACK_FR_1202_a, SP_REQTRACK_FR_1203_a, SP_REQTRACK_FR_1204_a, SP_REQTRACK_FR_1205_a, SP_REQTRACK_FR_1011_a, SP_REQTRACK_FR_1105_a
+
+[Méthode] T
+
+[Prérequis] Copie de la documentation REQTRACK ; projet d'essai dont le besoin, en Word, porte des niveaux attendus C, PC, NC et N/A, avec un plan de test et son rapport ; répertoire temporaire.
+
+[Procédure]
+
+1. Déclarer la matrice de conformité du projet d'essai avec une configuration incohérente, puis valide ; analyser.
+2. Convenir des niveaux par l'API : accords conformes, écarts commentés et non commentés, accord d'une exigence non vérifiée, accord d'un identifiant inconnu ; enregistrer, puis réviser une exigence (indice suivant) et analyser de nouveau.
+3. Générer le rapport type `matrice_conformite` en HTML, DOCX et XLSX, puis une section limitée aux écarts ; relire chaque fichier.
+4. Exécuter `reqtrack analyse` sur le projet d'essai et sur la copie de la documentation.
+
+[Résultat attendu] Configuration incohérente refusée avec le chemin de sa clé ; niveaux attendus lus dans le document Word ; justification de chaque exigence (éléments aval, cas de test et verdicts) ; chaque incohérence signalée avec sa sévérité, accord de l'indice antérieur signalé et appliqué à l'indice courant ; synthèse et taux conformes ; rapports conformes à la matrice ; bloc « Conformité » de la ligne de commande ; seul le fichier des accords est écrit, les documents sont inchangés.
+
+[Test] TV_REQTRACK_0530_a : Matrice de conformité dans l'interface
+
+[Source] SP_REQTRACK_FR_0919_a
+
+[Méthode] D
+
+[Prérequis] IHM lancée sur une copie de la documentation REQTRACK, puis sur le projet d'essai de TV_REQTRACK_0520_a sans matrice déclarée.
+
+[Procédure]
+
+1. Ouvrir l'onglet Conformité sur le besoin de la documentation ; lire la synthèse ; choisir une exigence, lire sa justification et ouvrir un de ses cas de test.
+2. Convenir d'un niveau PC avec un commentaire, puis reprendre le niveau attendu pour une sélection ; filtrer sur les écarts ; lire la zone Conformité du tableau de bord.
+3. Sur le projet d'essai, configurer la matrice par le bouton « Configurer… », convenir des niveaux, enregistrer, puis rouvrir le projet.
+
+[Résultat attendu] Matrice colorée selon le niveau convenu, chaque niveau écrit ; synthèse et tableau de bord à jour après chaque saisie ; justification détaillée et navigation vers l'élément ; projet marqué modifié, accords relus après réouverture ; captures d'écran jointes.
+
+### 3.9 Exigences non fonctionnelles inspectées
 
 [Test] TV_REQTRACK_0350_a : Inspection de l'environnement, du code et de la documentation
 

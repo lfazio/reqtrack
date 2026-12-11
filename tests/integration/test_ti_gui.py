@@ -13,6 +13,7 @@ pytest.importorskip("tkinter")
 from reqtrack.i18n import tr                       # noqa: E402
 
 from _docs import DOCS, sha256_tree                # noqa: E402
+from vtools import campaign_warnings                 # noqa: E402
 
 MAX_EVENT_S = 0.200
 
@@ -29,7 +30,8 @@ def test_TI_REQTRACK_0100_a_gui_driven_on_reqtrack_docs(make_app, docs_copy, exp
     assert app.result is not None and not app.result.doc_errors
     assert worst < MAX_EVENT_S, f"traitement d'événement de {worst * 1000:.0f} ms"
     total = sum(expected_docs["elements"].values())
-    assert app.summary_var.get() == tr("gui.summary", elements=total, error=0, warning=0, info=1)
+    unverified = campaign_warnings(app.result)       # besoins convenus « C » mais pas encore vérifiés
+    assert app.summary_var.get() == tr("gui.summary", elements=total, error=0, warning=len(unverified), info=1)
 
     # 2. contenu de chaque onglet (rafraîchis à l'affichage, chacun en moins de 200 ms)
     durations = {}
@@ -64,10 +66,13 @@ def test_TI_REQTRACK_0100_a_gui_driven_on_reqtrack_docs(make_app, docs_copy, exp
     assert vcycle.boxes["PTU"].y == vcycle.boxes["SDD"].y and vcycle.boxes["RTU"].side == "result"
     issues = app.tab("issues")
     info = expected_docs["issues"]["info"][0]
-    assert [r[:4] for r in issues.rows()] == [("info", info["code"], info["doc"], info["element"])]
+    assert [r[:4] for r in issues.rows() if r[1] != "conformity_unverified"] == \
+        [("info", info["code"], info["doc"], info["element"])]
+    assert {r[3] for r in issues.rows() if r[1] == "conformity_unverified"} == unverified
 
     # 3. propagation d'une sélection : Anomalies → Éléments → Impact
     app.select_tab("issues")
+    issues.set_filters(severities=["info"])
     issues.activate(issues.view.tree.get_children("")[0])
     assert app.current_tab() == "elements"
     assert elements.selected_key() == (info["doc"], info["element"])

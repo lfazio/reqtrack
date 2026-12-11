@@ -49,7 +49,8 @@ def copy_docs() -> Path:
     # sources Markdown et DOCX : le besoin, la SRS, la SDS et la SDD sont lus dans leur version Word
     for path in (*(ROOT / "docs").glob("*_REQTRACK.md"), *(ROOT / "docs").glob("*_REQTRACK.docx")):
         shutil.copy2(path, target / path.name)
-    shutil.copy2(ROOT / "docs" / "reqtrack_docs.rqtk.yaml", target)
+    for name in ("reqtrack_docs.rqtk.yaml", "reqtrack_docs.conformite.yaml"):   # projet et accords
+        shutil.copy2(ROOT / "docs" / name, target)
     return target / "reqtrack_docs.rqtk.yaml"
 
 
@@ -257,6 +258,15 @@ def docs_tour(app, project: Path) -> None:
     shot(app, "22_projet_docs")
     app.select_tab("graph")
     shot(app, "26_graphe_docs")
+    # matrice de conformité du besoin ; l'accord PC n'est saisi que dans la copie, jamais enregistré
+    app.show_conformity("BU")
+    tab = app.tab("conformity")
+    tab.select(("BU", "BU_REQTRACK_0030"))
+    shot(app, "08e_conformite")
+    tab.set_level(("BU", "BU_REQTRACK_0014"), "PC", "Exécutable Windows livré séparément")
+    tab.select(("BU", "BU_REQTRACK_0014"))
+    shot(app, "08f_conformite_saisie")
+    app.modified = False
 
 
 def html_report(project: Path, name: str = "23_rapport_html", report: str = "synthese_vv",

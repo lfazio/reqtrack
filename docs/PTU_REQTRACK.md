@@ -688,3 +688,40 @@ Python 3.12, pytest, pytest-cov, reportlab (génération de PDF), Xvfb pour les 
 4. Dans l'éditeur de type : lire et modifier la page Structure, construire le type, essayer le type sur un document et lire le plan obtenu ; vérifier que la case « S'arrêter au titre suivant » est conservée.
 
 [Résultat attendu] Numéros, intitulés et niveaux conformes ; titres non reconnus gardés tels quels ; aller-retour YAML identique, valeurs par défaut non écrites ; erreurs signalées avec leur chemin de clé ; le type construit porte la structure saisie et l'essai présente le plan attendu.
+
+[Test] TU_REQTRACK_0540_a : Matrice de conformité
+
+[Source] SDD_REQTRACK_FR_0740_a, SDD_REQTRACK_FR_0750_a, SDD_REQTRACK_FR_0760_a, SDD_REQTRACK_FR_0780_a, SDD_REQTRACK_FR_0100_a, SDD_REQTRACK_FR_0330_a, SDD_REQTRACK_FR_0600_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py` ; projet synthétique de `tests/vtools.py` (`conformity_project`) dans un répertoire temporaire : besoins Markdown aux niveaux attendus C, C, PC, N/A, absent et invalide, une SRS, un plan de test et son rapport (verdicts PASS et FAIL), fichier des accords couvrant chaque cas (C vérifié, C en échec, PC sans commentaire, N/A commenté, écart commenté, identifiant inconnu, indice antérieur).
+
+[Procédure]
+
+1. Relire et réécrire la configuration `conformity` et le fichier des accords ; lire un fichier absent, la forme courte et des fichiers invalides ; valider des configurations incohérentes.
+2. Convenir de niveaux (`set_agreement`), dont la suppression d'un accord et le remplacement d'un accord d'indice antérieur ; enregistrer les accords, puis tenter de les écrire sur un document déclaré.
+3. Analyser le projet ; lire les lignes de la matrice, la justification de chaque exigence, la synthèse, les anomalies de conformité et les données du tableau de bord.
+4. Générer la section `conformity` (options `levels` et `gaps_only`) et le rapport type `matrice_conformite` dans les trois formats ; relire chaque fichier ; générer la section pour un projet sans matrice.
+5. Exécuter `reqtrack analyse` sur le projet.
+
+[Résultat attendu] Aller-retour YAML identique, clé `conformity` absente d'un projet qui ne la déclare pas ; erreurs signalées avec leur chemin de clé ; accords triés, date du jour enregistrée, écriture sur un document refusée par la garde ; niveaux, écarts, statuts V&V, justifications (couverture par document, cas de test et verdicts, « Non couverte ») et synthèse (décomptes, taux sur les exigences applicables) conformes ; chaque code d'anomalie produit pour son cas seulement ; rapports relus avec la synthèse et une ligne par exigence, statuts de ligne selon le niveau convenu ; bloc « Conformité » affiché par la ligne de commande.
+
+[Test] TU_REQTRACK_0550_a : Onglet Conformité
+
+[Source] SDD_REQTRACK_FR_0770_a, SDD_REQTRACK_FR_0610_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py` ; affichage virtuel ; projet synthétique de TU_REQTRACK_0540_a et projet sans matrice.
+
+[Procédure]
+
+1. Ouvrir le projet, analyser, afficher l'onglet Conformité : lignes, couleurs, synthèse ; appliquer chaque filtre.
+2. Choisir une ligne : lire le volet de l'accord, les anomalies et la justification détaillée ; ouvrir un élément de la justification par un double clic.
+3. Convenir d'un niveau avec un commentaire pour une ligne, puis pour plusieurs lignes ; supprimer un accord ; reprendre le niveau attendu pour une sélection ; mesurer la durée de chaque passage de la boucle d'événements.
+4. Enregistrer le projet, le rouvrir et relire les accords.
+5. Sur le projet sans matrice : lire le message, configurer la matrice par le dialogue, puis convenir d'un niveau.
+6. Activer la zone Conformité du tableau de bord.
+
+[Résultat attendu] Matrice conforme au calcul du cœur, filtres appliqués ; volet et justification conformes à la ligne, élément ouvert dans l'onglet Éléments ; matrice et synthèse recalculées après chaque saisie sans nouvelle analyse, projet marqué modifié ; chaque passage sous 200 ms ; accords relus à l'identique après réouverture ; configuration proposée par défaut puis enregistrée ; tableau de bord ouvrant l'onglet Conformité sur le document.

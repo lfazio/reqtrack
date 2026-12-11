@@ -1,7 +1,7 @@
 """Orchestrateur d'analyse (SDD_REQTRACK_FR_0330_a).
 
 validation → (cache | extraction → prétraitement → capture) par document → graphe →
-vérifications → V&V → AnalysisResult. Les documents ne sont lus qu'en lecture ; aucun
+vérifications → V&V → matrice de conformité → AnalysisResult. Les documents ne sont lus qu'en lecture ; aucun
 composant postérieur à la capture n'accède aux fichiers sources.
 """
 from __future__ import annotations
@@ -23,6 +23,7 @@ from .cache import CaptureCache
 from .capture import capture_document
 from .structure import authors
 from .checks import CHECKS, CheckContext, Issue, run_checks
+from .conformity import conformity_reports, load_project_agreements
 from .graph import LinkCoverage, TraceGraph
 from .library import document_type
 from .model import Element, Heading, Location, Project
@@ -59,6 +60,8 @@ class AnalysisResult:
     # titres de chaque document (positions des éléments) et images des éléments (SDD_REQTRACK_FR_0700_a)
     doc_headings: Mapping[str, tuple[Heading, ...]] = field(default_factory=dict)
     images: ImageStore = field(default_factory=ImageStore)
+    # matrice de conformité de chaque document concerné (SDD_REQTRACK_FR_0750_a) : alias → ConformityReport
+    conformity: Mapping[str, object] = field(default_factory=dict)
 
     def count(self, severity: str) -> int:
         return sum(1 for i in self.issues if i.severity == severity)
@@ -86,6 +89,8 @@ def analyse(project: Project, progress: Progress | None = None,
     started = datetime.now()
     t0 = time.perf_counter()
     _report(progress, 0, tr("analysis.validate"))
+    if project.conformity is not None and project.agreements is None:
+        load_project_agreements(project)
     errors = [i for i in validate_project(project, CHECKS.keys()) if i.severity == "error"]
     if errors:
         raise ProjectError("; ".join(str(e) for e in errors))
@@ -155,7 +160,8 @@ def analyse(project: Project, progress: Progress | None = None,
     _check_cancel(cancel)
     _report(progress, 90, tr("analysis.checks"))
     vv = analyse_vv(graph, bool(project.setting("propagate_status")))
-    issues = run_checks(CheckContext(graph, vv)) + extra_issues
+    conformity, conformity_issues = conformity_reports(project, graph, vv)
+    issues = run_checks(CheckContext(graph, vv)) + extra_issues + conformity_issues
     order = graph.doc_order
     issues.sort(key=lambda x: x.sort_key(order))
     _check_cancel(cancel)
@@ -173,6 +179,7 @@ def analyse(project: Project, progress: Progress | None = None,
         duration=time.perf_counter() - t0,
         doc_headings=MappingProxyType(doc_headings),
         images=ImageStore(image_data, cache.image_dir if use_cache else None),
+        conformity=MappingProxyType(conformity),
     )
     logger.info("analyse terminée en %.3f s : %d anomalies (%d erreurs)", result.duration,
                 len(result.issues), result.count("error"))

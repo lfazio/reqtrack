@@ -311,3 +311,20 @@ Ce plan décrit les tests d'acceptation (recette) de REQTRACK, qui démontrent q
 3. Générer la présentation de la spécification en HTML et en DOCX.
 
 [Résultat attendu] La spécification se lit dans son plan, titres et sous-titres compris, avec ses tableaux et son schéma ; le détail des exigences les présente ; les rapports les contiennent ; aucun document n'est modifié.
+
+[Test] TA_REQTRACK_0019_a : Matrice de conformité pour le client
+
+[Source] BU_REQTRACK_0030
+
+[Méthode] D
+
+[Prérequis] Copie de la documentation REQTRACK ; affichage virtuel.
+
+[Procédure]
+
+1. Ouvrir la copie dans l'IHM, analyser, puis afficher la matrice de conformité du besoin.
+2. Convenir avec le client d'un niveau PC, avec un commentaire, pour une exigence attendue C ; lire l'écart signalé et la synthèse.
+3. Enregistrer le projet, le rouvrir et relire l'accord.
+4. Produire la matrice de conformité en XLSX pour le client.
+
+[Résultat attendu] Chaque exigence présente son niveau attendu, lu dans le document, son niveau convenu et une justification construite à partir de la traçabilité et des résultats de test ; l'écart est signalé et commenté ; l'accord est conservé après réouverture ; le classeur contient la synthèse et la matrice ; seul le fichier des accords est écrit, aucun document n'est modifié.
