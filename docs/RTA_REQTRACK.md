@@ -17,19 +17,17 @@ Ce rapport consigne les résultats de l'exécution du plan PTA_REQTRACK. Il est 
 
 Rapport généré par REQTRACK à partir de « junit_acceptance.xml » le 2026-12-11.
 
-Version testée : 0.4.0. Campagne du 2026-12-11 : 19 essais pytest du répertoire `tests/acceptance` (15 réussis, 3 en échec, 1 non exécutés), Python 3.12.3 sous Linux. Un cas est PASS si tous ses essais réussissent, FAIL sinon (échec ou essai non exécuté), avec la justification.
+Version testée : 0.4.0. Campagne du 2026-12-11 : 19 essais pytest du répertoire `tests/acceptance` (18 réussis, 0 en échec, 1 non exécutés), Python 3.12.3 sous Linux. Un cas est PASS si tous ses essais réussissent, FAIL sinon (échec ou essai non exécuté), avec la justification.
 
 | Cas | PASS | FAIL |
 |---|---|---|
-| 18 | 14 | 4 |
+| 18 | 17 | 1 |
 
 ## 3. Résultats
 
 [Test] TA_REQTRACK_0001_a : Traçabilité de la documentation de REQTRACK
 
-[Resultat] FAIL
-
-[Justification] Échec : AssertionError: assert {'RTA': 17, '...18, 'RTU': 53} == {'RTA': 18, '...18, 'RTU': 53} Omitting 3 identical items, use -vv to show Differing items: {'RTA': 17} != {'RTA': 18} Use -v to get more diff (tests.acceptance.test_ta_documentation::test_TA_REQTRACK_0001_a_documentation_traceability)
+[Resultat] PASS
 
 [Test] TA_REQTRACK_0002_a : Projet utilisateur mêlant DOCX, PDF et Markdown
 
@@ -71,9 +69,7 @@ Version testée : 0.4.0. Campagne du 2026-12-11 : 19 essais pytest du répertoir
 
 [Test] TA_REQTRACK_0011_a : Revue de qualité
 
-[Resultat] FAIL
-
-[Justification] Échec : AssertionError: captures/05d_type_structure.png (tests.acceptance.test_ta_qualite::test_TA_REQTRACK_0011_a_quality_review)
+[Resultat] PASS
 
 [Test] TA_REQTRACK_0012_a : Exigences dérivées
 
@@ -85,9 +81,7 @@ Version testée : 0.4.0. Campagne du 2026-12-11 : 19 essais pytest du répertoir
 
 [Test] TA_REQTRACK_0014_a : Rapports de test complétant les plans
 
-[Resultat] FAIL
-
-[Justification] Échec : AssertionError: assert ('PTA' == 'PTA' PTA and '17' == '18' - 18 + 17) (tests.acceptance.test_ta_documentation::test_TA_REQTRACK_0014_a_test_reports_complete_plans)
+[Resultat] PASS
 
 [Test] TA_REQTRACK_0015_a : Documents Word révisés et structure des documents
 
