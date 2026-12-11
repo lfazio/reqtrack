@@ -97,15 +97,21 @@ Le module `core.model` définit, sous forme de classes de données sans dépenda
 
 [Exigence] AL_REQTRACK_FR_0020_a : Composant Persistance YAML
 
-Le module `core.project_io` charge et enregistre le projet YAML (chargement sûr, version de schéma et migration, chemins relatifs), valide le projet et produit la liste des défauts avec leur chemin de clé YAML, importe et exporte des bibliothèques de types, et lit et écrit les préférences utilisateur.
+Le module `core.project_io` charge et enregistre le projet YAML (chargement sûr, version de schéma et migration, chemins relatifs), valide le projet et produit la liste des défauts avec leur chemin de clé YAML, importe et exporte des bibliothèques de types, et lit et écrit les préférences utilisateur. Au chargement, il fait charger par `core.library` les bibliothèques déclarées par le projet ; la validation signale leurs défauts et ceux des paramètres des documents et des vérifications génériques.
 
-[Source] SP_REQTRACK_FR_0101_a, SP_REQTRACK_FR_0102_a, SP_REQTRACK_FR_0104_a, SP_REQTRACK_FR_0105_a, SP_REQTRACK_FR_0211_a, SP_REQTRACK_NFR_0070_a
+[Source] SP_REQTRACK_FR_0101_a, SP_REQTRACK_FR_0102_a, SP_REQTRACK_FR_0104_a, SP_REQTRACK_FR_0105_a, SP_REQTRACK_FR_0211_a, SP_REQTRACK_FR_0212_a, SP_REQTRACK_NFR_0070_a
 
 [Exigence] AL_REQTRACK_FR_0210_a : Format du fichier projet
 
-Le fichier projet YAML comporte les clés de premier niveau `schema_version`, `project` (nom, version, description), `settings` (propagation des statuts, répertoire de cache, seuil d'échec), `plugins`, `doc_types`, `documents`, `links`, `checks` et `reports`. Les instantanés, le cache et les bibliothèques de types sont également des fichiers YAML portant `schema_version`.
+Le fichier projet YAML comporte les clés de premier niveau `schema_version`, `project` (nom, version, description), `settings` (propagation des statuts, répertoire de cache, seuil d'échec), `plugins`, `libraries` (chemins des bibliothèques, facultatif), `doc_types`, `documents`, `links`, `checks` et `reports`. Un document peut porter les valeurs des paramètres de son type (`params`) ; une vérification peut citer une vérification générique (`use`). Les instantanés, le cache et les bibliothèques sont également des fichiers YAML portant `schema_version` ; une bibliothèque comporte les clés `library` (nom, version, description), `doc_types` et `checks`.
 
-[Source] SP_REQTRACK_FR_0101_a, SP_REQTRACK_FR_0103_a, SP_REQTRACK_FR_0501_a, SP_REQTRACK_NFR_0070_a
+[Source] SP_REQTRACK_FR_0101_a, SP_REQTRACK_FR_0103_a, SP_REQTRACK_FR_0501_a, SP_REQTRACK_FR_0213_a, SP_REQTRACK_NFR_0070_a
+
+[Exigence] AL_REQTRACK_FR_0280_a : Composant Bibliothèques
+
+Le module `core.library` charge les bibliothèques déclarées par un projet et la bibliothèque standard, définie dans `core.stdlib`. Il résout un nom de type ou de vérification dans l'ordre projet, bibliothèques déclarées, bibliothèque standard. Il instancie un type générique avec les valeurs de paramètres d'un document : on obtient un type concret, seul connu de la capture, du cache, du graphe et des vues. Il produit aussi la vérification concrète d'une vérification qui cite une vérification générique. Ce module ne dépend ni de l'IHM ni des extracteurs.
+
+[Source] SP_REQTRACK_FR_0212_a, SP_REQTRACK_FR_0213_a, SP_REQTRACK_FR_0214_a, SP_REQTRACK_FR_0611_a
 
 ### 3.3 Extraction et capture
 
@@ -176,9 +182,9 @@ Le composant Graphe de traçabilité indexe à part les éléments des documents
 
 [Exigence] AL_REQTRACK_FR_0080_a : Composant Vérifications
 
-Le module `core.checks` produit les anomalies : vérifications intégrées (doublons, références inconnues ou obsolètes, éléments non couverts, éléments dérivés, cycles, tests sans résultat) et vérifications déclaratives enregistrées dans un registre par type, dont la vérification de cohérence entre un attribut aval et un attribut amont, et les vérifications de justification et de cohérence de dérivation exploitant la classification de dérivation.
+Le module `core.checks` produit les anomalies : vérifications intégrées (doublons, références inconnues ou obsolètes, éléments non couverts, éléments dérivés, cycles, tests sans résultat) et vérifications déclaratives enregistrées dans un registre par type, dont la vérification de cohérence entre un attribut aval et un attribut amont, et les vérifications de justification et de cohérence de dérivation exploitant la classification de dérivation. Une vérification qui cite une vérification générique est d'abord rendue concrète par `core.library`.
 
-[Source] SP_REQTRACK_FR_0404_a, SP_REQTRACK_FR_0606_a, SP_REQTRACK_FR_0607_a, SP_REQTRACK_FR_0705_a, SP_REQTRACK_FR_0609_a, SP_REQTRACK_FR_0610_a
+[Source] SP_REQTRACK_FR_0404_a, SP_REQTRACK_FR_0606_a, SP_REQTRACK_FR_0607_a, SP_REQTRACK_FR_0705_a, SP_REQTRACK_FR_0609_a, SP_REQTRACK_FR_0610_a, SP_REQTRACK_FR_0611_a
 
 [Exigence] AL_REQTRACK_FR_0090_a : Composant V&V
 
@@ -228,9 +234,9 @@ Le module `core.junit` lit un rapport JUnit XML, identifie les cas de test par e
 
 [Exigence] AL_REQTRACK_FR_0150_a : Interface en ligne de commande
 
-Le module `cli` fournit, via argparse, la commande `reqtrack` et ses sous-commandes `analyse`, `report`, `presets`, `init`, `junit2md`, `snapshot`, `diff` et `gui` (lancement de l'IHM, également accessible par la commande `reqtrack-gui`) ; les codes de sortie sont 0 (succès), 1 (anomalies au-delà du seuil) et 2 (erreur d'utilisation ou de projet).
+Le module `cli` fournit, via argparse, la commande `reqtrack` et ses sous-commandes `analyse`, `report`, `presets`, `init`, `junit2md`, `snapshot`, `diff`, `library` (consultation des bibliothèques) et `gui` (lancement de l'IHM, également accessible par la commande `reqtrack-gui`) ; les codes de sortie sont 0 (succès), 1 (anomalies au-delà du seuil) et 2 (erreur d'utilisation ou de projet).
 
-[Source] SP_REQTRACK_FR_1101_a, SP_REQTRACK_FR_1102_a, SP_REQTRACK_FR_1103_a
+[Source] SP_REQTRACK_FR_1101_a, SP_REQTRACK_FR_1102_a, SP_REQTRACK_FR_1103_a, SP_REQTRACK_FR_1104_a
 
 [Exigence] AL_REQTRACK_FR_0160_a : Architecture de l'IHM
 
@@ -240,9 +246,9 @@ Le paquet `gui` comprend une application principale (fenêtre, menus, barre d'ou
 
 [Exigence] AL_REQTRACK_FR_0170_a : Éditeurs de configuration
 
-L'IHM comprend un onglet Projet (documents, liens, réglages), un éditeur de type de document en fenêtre modale et un onglet Vérifications ; toute modification marque le projet comme modifié.
+L'IHM comprend un onglet Projet (documents et paramètres de leur type, liens, types avec leur origine, réglages), un dialogue des bibliothèques, un éditeur de type de document en fenêtre modale (paramètres compris) et un onglet Vérifications (vérifications du projet et vérifications de bibliothèque) ; toute modification marque le projet comme modifié.
 
-[Source] SP_REQTRACK_FR_0902_a, SP_REQTRACK_FR_0903_a, SP_REQTRACK_FR_0904_a
+[Source] SP_REQTRACK_FR_0902_a, SP_REQTRACK_FR_0903_a, SP_REQTRACK_FR_0904_a, SP_REQTRACK_FR_0917_a
 
 [Exigence] AL_REQTRACK_FR_0180_a : Vues d'analyse
 

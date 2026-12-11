@@ -14,6 +14,7 @@ import pytest
 from reqtrack import cli
 from reqtrack.core.checks import CHECKS
 from reqtrack.core.project_io import load_project, save_project, validate_project
+from reqtrack.i18n import tr
 from reqtrack.log import logger
 
 UP = """
@@ -238,7 +239,10 @@ def test_TU_REQTRACK_0340_a_init(capsys, tmp_path):
     project = load_project(target)
     assert validate_project(project, CHECKS.keys()) == []
     assert {"SPECIFICATION", "BESOINS_WORD", "PLAN_TEST", "RAPPORT_TEST"} <= set(project.doc_types)
-    assert project.reports and project.checks and len(project.links) == 2
+    assert project.reports and project.checks and len(project.links) == 3
+    # le modèle illustre aussi les types et vérifications génériques de la bibliothèque standard
+    assert project.document("CONCEPTION").type == "EXIGENCE_BALISEE" and project.document("CONCEPTION").params
+    assert any(c.use == "SOURCE_OBLIGATOIRE" for c in project.checks)
     assert project.document("RESULTATS").modifies == "TESTS"     # rapport modificateur du plan
     before = digest(target)
     code, _, err = run(capsys, "init", target)
@@ -359,3 +363,34 @@ def test_TU_REQTRACK_0340_a_junit2md_template_file(capsys, tmp_path, junit_file)
     code, _, err = run(capsys, "junit2md", junit_file, "-o", tmp_path / "x.md", "--id-pattern", "TU",
                        "--template", tmp_path / "absent.txt")
     assert code == 2 and "gabarit illisible" in err
+
+
+def test_TU_REQTRACK_0340_a_library(capsys, tmp_path):
+    """Commande ``library`` : bibliothèque standard seule, puis bibliothèques d'un projet."""
+    code, out, err = run(capsys, "library")
+    assert code == 0 and err == ""
+    assert "Bibliothèque « Standard » 1 — fournie avec REQTRACK" in out
+    assert "EXIGENCE_BALISEE" in out and "identifiant (obligatoire)" in out and "balise = Exigence" in out
+    assert "SOURCE_OBLIGATOIRE" in out and "reference_required (error) — Source obligatoire" in out
+
+    (tmp_path / "equipe.yaml").write_text(
+        "library: {name: Equipe, version: '2'}\n"
+        "doc_types:\n  COMMUN: {element: {start: '^(?P<id>C\\d+)'}}\n"
+        "checks:\n  PRIO: {kind: attribute_required, params: {attribute: prio}}\n", encoding="utf-8")
+    (tmp_path / "autre.yaml").write_text(
+        "doc_types:\n  COMMUN: {element: {start: '^(?P<id>K\\d+)'}}\n", encoding="utf-8")
+    project = tmp_path / "p.rqtk.yaml"
+    project.write_text("schema_version: 1\nproject: {name: P}\nlibraries: [equipe.yaml, autre.yaml]\n"
+                       "doc_types:\n  COMMUN: {element: {start: '^(?P<id>P\\d+)'}}\n", encoding="utf-8")
+    code, out, err = run(capsys, "library", project)
+    assert code == 0 and err == ""
+    assert out.index("« Equipe » 2") < out.index("« autre »") < out.index("« Standard »")
+    assert tr("cli.library_masked", name="COMMUN", by="Equipe") in out
+    assert tr("cli.library_masked_project", name="COMMUN") in out
+    assert "PRIO" in out and "attribute_required (error)" in out
+
+    project.write_text("schema_version: 1\nproject: {name: P}\nlibraries: [absente.yaml]\n", encoding="utf-8")
+    code, out, err = run(capsys, "library", project)
+    assert code == 2 and "absente.yaml" in err and "« Standard »" in out
+    code, _out, err = run(capsys, "library", tmp_path / "inexistant.rqtk.yaml")
+    assert code == 2 and err

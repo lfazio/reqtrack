@@ -581,3 +581,41 @@ Python 3.12, pytest, pytest-cov, reportlab (génération de PDF), Xvfb pour les 
 
 [Résultat attendu] Valeurs affichées égales à `dashboard_data` ; chaque clic ouvre l'onglet attendu avec la sélection ou le filtre attendu ; position du nœud déplacé conservée puis oubliée ; section et révisions affichées.
 
+[Test] TU_REQTRACK_0480_a : Types génériques, bibliothèques et vérifications génériques
+
+[Source] SDD_REQTRACK_FR_0630_a, SDD_REQTRACK_FR_0640_a, SDD_REQTRACK_FR_0650_a, SDD_REQTRACK_FR_0660_a, SDD_REQTRACK_FR_0020_a, SDD_REQTRACK_FR_0030_a, SDD_REQTRACK_FR_0080_a, SDD_REQTRACK_FR_0100_a
+
+[Méthode] T
+
+[Prérequis] Fichiers de bibliothèque et projets écrits dans un répertoire temporaire.
+
+[Procédure]
+
+1. Relire et réécrire un projet comportant `libraries`, des paramètres de type, des paramètres de document et des vérifications `use` ; réécrire un projet qui n'en comporte pas.
+2. Instancier un type générique : valeurs par défaut, valeurs du document, paramètre inconnu, obligatoire manquant, cité mais non déclaré.
+3. Charger des bibliothèques valides et invalides ; résoudre des noms présents dans le projet, dans deux bibliothèques et dans la bibliothèque standard.
+4. Résoudre des vérifications génériques avec et sans redéfinitions ; nom inconnu.
+5. Capturer un exemple avec chaque type standard et exécuter chaque vérification standard.
+6. Exporter une bibliothèque puis la relire ; calculer la clé de cache avant et après une modification de bibliothèque.
+7. Valider des projets présentant chacun des défauts prévus.
+
+[Résultat attendu] Aller-retour YAML sans perte, projet sans bibliothèque inchangé ; type concret correct et erreurs portant leur chemin de clé ; ordre de résolution projet, bibliothèques, standard, masquage relevé ; vérification concrète conforme (nature, paramètres fusionnés, sévérité héritée ou redéfinie, nom) ; types standard sans erreur de règle, éléments capturés ; clé de cache modifiée ; chaque défaut signalé avec son chemin et sa sévérité.
+
+[Test] TU_REQTRACK_0490_a : IHM des bibliothèques
+
+[Source] SDD_REQTRACK_FR_0670_a, SDD_REQTRACK_FR_0440_a, SDD_REQTRACK_FR_0450_a, SDD_REQTRACK_FR_0460_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py` ; affichage virtuel ; bibliothèque écrite dans un répertoire temporaire.
+
+[Procédure]
+
+1. Dans une fenêtre de 1000×700, relever les boutons de l'onglet Projet et du dialogue `LibrariesDialog` ; ajouter, ordonner et retirer des bibliothèques par ce dialogue.
+2. Lire la liste des types ; éditer un type de bibliothèque ; tenter de le supprimer.
+3. Ajouter un document d'un type générique, saisir ses paramètres, puis les modifier par « Paramètres… ».
+4. Déclarer des paramètres dans l'éditeur de type et essayer le type avec des valeurs.
+5. Ajouter une vérification depuis une bibliothèque, redéfinir un paramètre et la sévérité, puis la copier dans le projet.
+6. Exporter les types et les vérifications vers une bibliothèque.
+
+[Résultat attendu] Aucun bouton rogné ; projet mis à jour à chaque étape et marqué modifié ; origines et paramètres affichés ; type de bibliothèque copié dans le projet avant édition, suppression refusée ; paramètres du document enregistrés ; essai sur le type instancié ; seules les redéfinitions enregistrées, vérification concrète après copie ; bibliothèque exportée relisible.

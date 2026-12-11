@@ -38,13 +38,14 @@ régulières, ligne de commande).
 3. [Concepts](#concepts)
 4. [Guide des expressions régulières](#guide-des-expressions-régulières)
 5. [Structure des documents et modifications suivies](#structure-des-documents-et-modifications-suivies)
-6. [Interface graphique](#interface-graphique)
-7. [Ligne de commande](#ligne-de-commande)
-8. [Rapports](#rapports)
-9. [Boucle de tests JUnit](#boucle-de-tests-junit)
-10. [Documents modificateurs](#documents-modificateurs)
-11. [Exemple : la documentation de REQTRACK](#exemple--la-documentation-de-reqtrack)
-12. [Développement et tests](#développement-et-tests)
+6. [Bibliothèques, types et vérifications génériques](#bibliothèques-types-et-vérifications-génériques)
+7. [Interface graphique](#interface-graphique)
+8. [Ligne de commande](#ligne-de-commande)
+9. [Rapports](#rapports)
+10. [Boucle de tests JUnit](#boucle-de-tests-junit)
+11. [Documents modificateurs](#documents-modificateurs)
+12. [Exemple : la documentation de REQTRACK](#exemple--la-documentation-de-reqtrack)
+13. [Développement et tests](#développement-et-tests)
 
 ---
 
@@ -262,6 +263,75 @@ auteurs, version analysée). Chaque élément touché porte le nombre et les aut
 révisions (détail de l'onglet Éléments, colonne de rapport `revisions`). Limite : une marque
 de paragraphe supprimée ne fusionne pas deux paragraphes.
 
+## Bibliothèques, types et vérifications génériques
+
+Un type de document peut être **générique** : il déclare des paramètres, cités `{{nom}}` dans
+ses expressions, et chaque document qui l'utilise donne ses valeurs. Un paramètre sans valeur
+par défaut est obligatoire ; sa valeur, un fragment d'expression régulière, est insérée telle
+quelle. La capture et le cache portent sur le type **instancié** : changer une valeur, ou la
+bibliothèque qui fournit le type, fait relire le document.
+
+```yaml
+doc_types:
+  BALISE:
+    params:
+      prefixe: {description: Préfixe des identifiants}      # obligatoire
+      balise: {description: Balise ouvrante, default: R}
+    element:
+      start: '^\[{{balise}}\]\s+(?P<id>{{prefixe}}\d+)\s*:\s*(?P<title>.+)$'
+documents:
+  - {alias: SPEC, path: spec.md, type: BALISE, params: {prefixe: SPEC_}}
+  - {alias: CONC, path: conception.md, type: BALISE, params: {prefixe: CONC_, balise: C}}
+```
+
+Les types et les vérifications génériques se partagent par des **bibliothèques** : des fichiers
+YAML déclarés par le projet (`libraries`, chemins relatifs au fichier projet) et seulement lus.
+
+```yaml
+schema_version: 1
+library: {name: Equipe, version: '2', description: Conventions de l'équipe}
+doc_types:
+  BALISE: { ... }                     # même syntaxe que dans un projet, paramètres compris
+checks:
+  PRIO_PRESENTE:
+    description: Priorité présente
+    kind: attribute_required
+    severity: warning
+    params: {attribute: prio}
+```
+
+Un nom de type ou de vérification est cherché dans le projet, puis dans les bibliothèques dans
+l'ordre de leur déclaration, puis dans la **bibliothèque standard** fournie avec REQTRACK. Le
+premier trouvé l'emporte : un type du projet de même nom masque donc celui d'une bibliothèque,
+pour ce projet seulement. Un nom présent dans deux bibliothèques est signalé par un
+avertissement.
+
+Une vérification du projet applique une vérification générique par `use`. Sa nature vient de la
+bibliothèque ; sa sévérité et ses paramètres peuvent être redéfinis, et seuls les paramètres
+redéfinis sont écrits :
+
+```yaml
+libraries: [../commun/equipe.yaml]
+checks:
+  - {use: PRIO_PRESENTE, documents: [SPEC]}
+  - {use: JUSTIFICATION_IADT, documents: [SPEC], severity: warning, params: {pattern: 'T'}}
+```
+
+La bibliothèque standard fournit les types `EXIGENCE_BALISEE`, `PLAN_TEST_BALISE`,
+`RAPPORT_TEST_BALISE` et `RESULTATS_JUNIT`, ainsi que neuf vérifications usuelles d'un cycle en
+V (source obligatoire, dérivées justifiées et cohérentes, justification présente et de la forme
+I/A/D/T, méthode d'essai valide et incluse dans la justification, verdict PASS/FAIL,
+justification d'un échec). La documentation de REQTRACK n'utilise qu'elle. `reqtrack library
+[PROJET]` affiche les bibliothèques d'un projet, puis la standard.
+
+Dans l'interface, le bouton « Bibliothèques… » de l'onglet Projet déclare et ordonne les
+bibliothèques. La liste des types indique l'origine de chacun. « Modifier… » sur un type de
+bibliothèque propose de le copier dans le projet pour l'adapter. « Paramètres… » saisit les
+valeurs d'un document. L'éditeur de type a une page Paramètres, et son essai accepte des
+valeurs. L'onglet Vérifications ajoute une vérification « Depuis une bibliothèque… », la
+redéfinit ou la copie dans le projet. « Exporter vers une bibliothèque… » (menu Outils) écrit
+les types du projet et, sur demande, ses vérifications devenues génériques.
+
 ## Interface graphique
 
 ```bash
@@ -298,6 +368,7 @@ documents) sont stockées dans le répertoire de configuration de l'utilisateur.
 | `reqtrack analyse PROJET [--no-cache] [--fail-on error\|warning\|info\|never] [--quiet]` | Couverture par lien et anomalies. |
 | `reqtrack report PROJET (--preset NOM \| --spec FICHIER [--name NOM] \| --name NOM) [--format html\|docx\|xlsx] [-o SORTIE] [--param clé=valeur]…` | Génère un rapport type, un rapport du projet ou un rapport défini dans un fichier séparé. Sans `-o`, la sortie est l'`output` de la spécification. |
 | `reqtrack presets` | Liste des rapports types. |
+| `reqtrack library [PROJET]` | Bibliothèques du projet puis bibliothèque standard : types et paramètres, vérifications, noms masqués. Code 2 si une bibliothèque est illisible. |
 | `reqtrack init FICHIER` | Modèle de projet commenté. |
 | `reqtrack junit2md XML -o SORTIE --id-pattern REGEX [--title T] [--version V] [--date D] [--force] [--project PROJET]` | Convertit un rapport JUnit en rapport de tests Markdown. |
 | `reqtrack snapshot PROJET -o FICHIER` | Instantané des éléments (titre, empreinte du texte, attributs, références). |
@@ -450,8 +521,9 @@ utilisent le mode modificateur.
 Le répertoire `docs/` contient la documentation d'ingénierie de l'outil, écrite au format
 qu'il analyse : besoin (BU), SRS, SDS, SDD, plans de test (PTA, PTV, PTI, PTU) et rapports de
 test (RTA, RTV, RTI, RTU). Les rapports sont des documents modificateurs de leur plan : on
-compte 12 documents, 322 éléments et 110 blocs de résultat. Le projet
-`docs/reqtrack_docs.rqtk.yaml` les décrit. REQTRACK s'analyse donc lui-même :
+compte 12 documents, 376 éléments et 131 blocs de résultat. Le projet
+`docs/reqtrack_docs.rqtk.yaml` les décrit, uniquement avec les types et les vérifications de la
+bibliothèque standard. REQTRACK s'analyse donc lui-même :
 
 ```bash
 reqtrack analyse docs/reqtrack_docs.rqtk.yaml

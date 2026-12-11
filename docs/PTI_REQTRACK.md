@@ -259,3 +259,19 @@ Python 3.12, dépendances de `requirements.txt`, pytest, reportlab, Xvfb pour TI
 
 [Résultat attendu] Tableau de bord, graphe et rapport présentent les mêmes documents, liens, taux et modificateurs que le résultat d'analyse ; graphe à un nœud par document et une arête par lien ou modificateur ; `core/overview.py` n'importe ni tkinter ni le paquet `gui`.
 
+[Test] TI_REQTRACK_0170_a : Bibliothèque partagée par deux projets
+
+[Source] AL_REQTRACK_FR_0280_a, AL_REQTRACK_FR_0020_a, AL_REQTRACK_FR_0210_a
+
+[Méthode] T
+
+[Prérequis] Deux projets et une bibliothèque commune dans un répertoire temporaire ; documents Markdown.
+
+[Procédure]
+
+1. Analyser chaque projet : leurs documents utilisent un type générique de la bibliothèque avec des paramètres différents, et leurs vérifications citent des vérifications de la bibliothèque.
+2. Modifier un type et une vérification de la bibliothèque, puis réanalyser les deux projets avec le cache.
+3. Ajouter au second projet un type de même nom que celui de la bibliothèque, puis réanalyser.
+4. Analyser la copie de la documentation REQTRACK, qui n'utilise que la bibliothèque standard.
+
+[Résultat attendu] Éléments et anomalies attendus pour chaque projet ; après modification, captures recalculées et résultats changés dans les deux projets ; le type du projet l'emporte pour le seul second projet ; décomptes de la documentation inchangés ; empreintes des documents inchangées.

@@ -85,6 +85,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-cache", action="store_true", help=tr("cli.help.no_cache"))
     p.set_defaults(func=cmd_diff)
 
+    p = sub.add_parser("library", help=tr("cli.help.library"))
+    p.add_argument("project", metavar="PROJET", nargs="?", help=tr("cli.help.library_project"))
+    p.set_defaults(func=cmd_library)
+
     p = sub.add_parser("gui", help=tr("cli.help.gui"))
     p.add_argument("project", metavar="PROJET", nargs="?", help=tr("cli.help.gui_project"))
     p.set_defaults(func=cmd_gui)
@@ -196,6 +200,52 @@ def cmd_presets(args) -> int:
         if required:
             _out("    " + tr("cli.presets_params", params=", ".join(dict.fromkeys(required))))
     return EXIT_OK
+
+
+def _param_text(param) -> str:
+    if param.default is None:
+        return f"{param.name} ({tr('cli.library_required')})"
+    return f"{param.name} = {param.default}"
+
+
+def _print_library(lib, project=None) -> None:
+    where = tr("cli.library_standard") if lib.standard else str(lib.path)
+    _out(tr("cli.library_head", name=lib.label, version=lib.version, where=where).replace("  ", " "))
+    if lib.doc_types:
+        _out(tr("cli.library_types"))
+        for name, dt in lib.doc_types.items():
+            _out(f"    {name:<24} {dt.role}")
+            if dt.params:
+                _out("      " + tr("cli.library_params", params=", ".join(_param_text(p) for p in dt.params.values())))
+            if project is not None and name in project.doc_types:
+                _out("      " + tr("cli.library_masked_project", name=name))
+    if lib.checks:
+        _out(tr("cli.library_checks"))
+        for name, check in lib.checks.items():
+            _out(f"    {name:<28} {check.kind} ({check.severity})" + (f" — {check.description}" if check.description else ""))
+
+
+def cmd_library(args) -> int:
+    """Bibliothèques d'un projet puis bibliothèque standard ; la standard seule sans projet."""
+    from .core import library as libs
+    if not args.project:
+        _print_library(libs.standard_library())
+        return EXIT_OK
+    project = load_project(args.project)
+    status = EXIT_OK
+    for i, entry in enumerate(project.libraries):
+        lib = project.loaded_libraries[i] if i < len(project.loaded_libraries) else None
+        if lib is None:
+            print(tr("cli.library_error", path=entry, error=project.library_errors.get(i, "")), file=sys.stderr)
+            status = EXIT_ERROR
+            continue
+        _print_library(lib, project)
+        for j, name, by in libs.masked(project):
+            if j == i:
+                _out(tr("cli.library_masked", name=name, by=by))
+        _out()
+    _print_library(libs.standard_library(), project)
+    return status
 
 
 def cmd_init(args) -> int:

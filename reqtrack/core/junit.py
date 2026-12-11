@@ -94,8 +94,10 @@ def titles_from_project(project) -> dict[str, str]:
     from ..extractors import extract
     from .capture import capture
     titles: dict[str, str] = {}
+    from .library import document_types
+    types = document_types(project)
     for doc in project.documents:
-        dt = project.doc_types.get(doc.type)
+        dt = types.get(doc.alias)
         if dt is None or dt.role != "test":
             continue
         try:

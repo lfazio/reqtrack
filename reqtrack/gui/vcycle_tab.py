@@ -10,6 +10,7 @@ import tkinter as tk
 from dataclasses import dataclass
 from tkinter import ttk
 
+from ..core.library import find_type
 from ..core.model import Derivation
 from ..core.vv import Verdict, VStatus
 from ..i18n import tr
@@ -40,7 +41,7 @@ class Box:
 
 def _role(project, alias: str) -> str | None:
     doc = project.document(alias)
-    dt = project.doc_types.get(doc.type) if doc else None
+    dt = find_type(project, doc.type) if doc else None
     return dt.role if dt else None
 
 

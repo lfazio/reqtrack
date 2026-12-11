@@ -153,10 +153,44 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 
 [Procédure]
 
-1. Exporter les types par Outils > Exporter les types.
-2. Créer un projet vierge et importer le fichier.
+1. Copier dans le projet les types de bibliothèque qu'utilisent ses documents, puis les exporter par Outils > Exporter vers une bibliothèque.
+2. Créer un projet vierge, importer le fichier et y déclarer le document SRS avec le type importé et ses paramètres.
 
 [Résultat attendu] Les types importés sont identiques, utilisables immédiatement ; un conflit de nom produit un renommage.
+
+[Test] TV_REQTRACK_0460_a : Types génériques et bibliothèques
+
+[Source] SP_REQTRACK_FR_0212_a, SP_REQTRACK_FR_0213_a, SP_REQTRACK_FR_0214_a, SP_REQTRACK_FR_1104_a
+
+[Méthode] T
+
+[Prérequis] Copie de l'exemple de démonstration ; bibliothèque écrite à côté du projet.
+
+[Procédure]
+
+1. Déclarer dans une bibliothèque un type générique paramétré, l'appliquer à deux documents Markdown avec des paramètres différents, puis analyser.
+2. Retirer un paramètre obligatoire, citer un paramètre non déclaré, déclarer une bibliothèque absente ; valider le projet.
+3. Définir dans le projet un type de même nom ; analyser.
+4. Lister les bibliothèques par la ligne de commande.
+
+[Résultat attendu] Chaque document est capturé avec ses propres valeurs ; chaque défaut est signalé avec son chemin de clé et bloque l'analyse ; le type du projet est utilisé ; la commande liste types, paramètres, vérifications et noms masqués.
+
+[Test] TV_REQTRACK_0470_a : Vérifications génériques
+
+[Source] SP_REQTRACK_FR_0611_a, SP_REQTRACK_FR_0214_a
+
+[Méthode] T
+
+[Prérequis] Copie de la documentation REQTRACK.
+
+[Procédure]
+
+1. Analyser la copie, dont les vérifications citent celles de la bibliothèque standard.
+2. Redéfinir la sévérité d'une vérification et un de ses paramètres ; analyser.
+3. Citer une vérification inconnue, puis retirer un paramètre obligatoire d'une vérification générique ; valider.
+4. Remplacer une vérification citée par une vérification propre au projet équivalente ; analyser.
+
+[Résultat attendu] Anomalies identiques à celles des vérifications propres au projet équivalentes ; redéfinitions appliquées ; défauts signalés avec leur chemin de clé ; résultats identiques après remplacement.
 
 ### 3.2 Extraction
 
@@ -587,6 +621,23 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 5. Capturer l'écran.
 
 [Résultat attendu] Un nœud par document avec alias, type et nombre d'éléments, coloré selon la couverture ; une flèche par lien avec nature et taux ; une flèche pointillée par modificateur ; le clic sur un nœud ouvre ses éléments, sur une arête la matrice du lien ; la position déplacée est conservée puis oubliée.
+
+[Test] TV_REQTRACK_0480_a : Bibliothèques dans l'interface
+
+[Source] SP_REQTRACK_FR_0917_a
+
+[Méthode] D
+
+[Prérequis] IHM lancée sur une copie de l'exemple de démonstration ; bibliothèque écrite à côté du projet.
+
+[Procédure]
+
+1. Ajouter la bibliothèque par le dialogue « Bibliothèques… » ; lire l'origine des types.
+2. Ajouter un document d'un type générique et saisir ses paramètres ; essayer le type depuis l'éditeur avec des valeurs.
+3. Ajouter une vérification depuis la bibliothèque et redéfinir sa sévérité ; analyser.
+4. Copier dans le projet un type de bibliothèque puis le modifier ; exporter les types et vérifications du projet vers une nouvelle bibliothèque.
+
+[Résultat attendu] Toutes les opérations sont réalisables sans éditer le YAML ; les origines, paramètres et redéfinitions sont affichés ; l'analyse utilise les valeurs saisies ; la bibliothèque exportée est relisible ; captures d'écran jointes.
 
 ### 3.7 Rapports et ligne de commande
 

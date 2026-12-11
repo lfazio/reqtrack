@@ -125,7 +125,8 @@ def test_TU_REQTRACK_0380_a_regex_tab_load_and_copy(mini_app, pump, monkeypatch)
     calls = []
     monkeypatch.setattr(regex_tab, "extract", lambda path, options, name: calls.append((options, name)) or
                         extract(path, options, name))
-    assert list(tab.type_box.cget("values")) == ["", *app.project.doc_types]
+    from reqtrack.core.library import available_types
+    assert list(tab.type_box.cget("values")) == ["", *available_types(app.project)]   # bibliothèques comprises
     app.project.doc_types["REQ"].extractor_options = {"encoding": "utf-8"}
     tab.as_type.set("REQ")
     app.dialogs.open_files = [str(up)]
@@ -138,7 +139,7 @@ def test_TU_REQTRACK_0380_a_regex_tab_load_and_copy(mini_app, pump, monkeypatch)
     pump(app, lambda: not app.tasks)
     assert calls[-1] == ({}, None)
     app.tab("project").add_type(dataclasses.replace(copy.deepcopy(app.project.doc_types["REQ"]), name="REQ_BIS"))
-    assert list(tab.type_box.cget("values"))[-1] == "REQ_BIS"        # type ajouté dans l'onglet Projet
+    assert "REQ_BIS" in tab.type_box.cget("values")                   # type ajouté dans l'onglet Projet
 
     app.mark_modified(False)
     tab.copy_to_doc_type("REQ", "attribute", "justification_bis")

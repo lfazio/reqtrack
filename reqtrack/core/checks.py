@@ -10,6 +10,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable, Iterable
 
+from ..errors import ReqtrackError
 from ..i18n import tr
 from ..log import logger
 from .graph import OBSOLETE, UNKNOWN, TraceGraph
@@ -116,7 +117,7 @@ def builtin_issues(ctx: CheckContext) -> list[Issue]:
         for e in cov.uncovered:
             issues.append(issue_for(e, "warning", "uncovered",
                                     tr("issue.uncovered", downstream=link.downstream, kind=link.kind)))
-    scoped_derived = {a for c in ctx.project.checks if c.kind == "derived_justified"
+    scoped_derived = {a for c in _resolved_checks(ctx.project) if c.kind == "derived_justified"
                       for a in (c.documents or g.doc_order)}
     for alias in g.derivation_counts:
         for e in g.derived(alias):
@@ -259,10 +260,31 @@ register_check("attribute_consistency", check_attribute_consistency,
 
 
 # --------------------------------------------------------------------------- exécution
+def _resolved_checks(project) -> list[CheckSpec]:
+    """Vérifications du projet, génériques résolues ; celles qui ne se résolvent pas sont omises
+    (``run_checks`` les signale)."""
+    from .library import resolve_check
+    out = []
+    for spec in project.checks:
+        try:
+            out.append(resolve_check(project, spec))
+        except ReqtrackError:
+            continue
+    return out
+
+
 def run_checks(ctx: CheckContext) -> list[Issue]:
     """Vérifications intégrées puis déclaratives ; une vérification en échec devient une anomalie."""
+    from .library import resolve_check
     issues = builtin_issues(ctx)
     for i, spec in enumerate(ctx.project.checks):
+        label = spec.name or spec.kind or spec.use
+        try:
+            spec = resolve_check(ctx.project, spec, f"checks[{i}]")
+        except ReqtrackError as exc:
+            issues.append(Issue("error", "check_failure", "", "", tr("issue.check_failure", check=label, error=exc),
+                                check=label))
+            continue
         label = spec.name or spec.kind
         check = CHECKS.get(spec.kind)
         if check is None:

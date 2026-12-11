@@ -126,3 +126,6 @@ L'utilisateur a besoin d'un tableau de bord simplifié qui donne d'un coup d'œi
 
 L'utilisateur a besoin d'une vue graphique des documents du projet et des liens qui les relient, documents modificateurs compris, avec le taux de couverture de chaque lien. Cette vue est disponible dans l'interface et dans les rapports.
 
+[Besoin] BU_REQTRACK_0027 : Types d'analyse et vérifications partagés
+
+L'utilisateur a besoin de définir une seule fois la manière de reconnaître les éléments d'une convention documentaire, ainsi que les vérifications qui s'y appliquent. Il veut paramétrer ces définitions génériques (préfixe des identifiants, balises…) et les partager entre les documents d'un projet et entre plusieurs projets. Il garde la possibilité de définir ou d'adapter des types de documents et des vérifications propres à un projet.

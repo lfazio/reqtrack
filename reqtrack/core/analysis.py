@@ -24,6 +24,7 @@ from .capture import capture
 from .structure import authors
 from .checks import CHECKS, CheckContext, Issue, run_checks
 from .graph import LinkCoverage, TraceGraph
+from .library import document_type
 from .model import Element, Location, Project
 from .project_io import validate_project
 from .vv import VVResult, analyse_vv
@@ -95,7 +96,7 @@ def analyse(project: Project, progress: Progress | None = None,
         _check_cancel(cancel)
         _report(progress, 5 + 75 * i / n, tr("analysis.document", alias=doc.alias))
         d0 = time.perf_counter()
-        dt = project.doc_types[doc.type]
+        dt = document_type(project, doc, f"documents[{i}]")
         path = project.resolve_path(doc)
         from_cache = False
         info: dict = {}

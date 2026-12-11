@@ -279,3 +279,19 @@ Ce plan décrit les tests d'acceptation (recette) de REQTRACK, qui démontrent q
 
 [Résultat attendu] Le tableau de bord donne d'un coup d'œil documents, éléments, couverture, état de vérification, anomalies et documents révisés ; le graphe montre les documents, leurs liens avec taux de couverture et les modificateurs ; le rapport HTML contient le graphe.
 
+[Test] TA_REQTRACK_0017_a : Types et vérifications partagés entre projets
+
+[Source] BU_REQTRACK_0027
+
+[Méthode] D
+
+[Prérequis] Copies de la documentation REQTRACK et de l'exemple de démonstration ; affichage virtuel.
+
+[Procédure]
+
+1. Ouvrir la copie de la documentation dans l'IHM : ses documents utilisent les types génériques de la bibliothèque standard avec leurs paramètres ; analyser.
+2. Exporter les types et vérifications de l'exemple de démonstration vers une bibliothèque.
+3. Dans un nouveau projet, déclarer cette bibliothèque, y ajouter les documents de la démonstration avec les types de la bibliothèque, appliquer ses vérifications, analyser.
+4. Adapter dans le nouveau projet un type de la bibliothèque ; analyser.
+
+[Résultat attendu] La documentation est analysée sans type propre au projet, avec les mêmes résultats ; le nouveau projet obtient les mêmes éléments et anomalies que la démonstration sans redéfinir ses types ; l'adaptation ne touche que le nouveau projet ; aucun document n'est modifié.

@@ -14,116 +14,54 @@ settings:
 
 plugins: []
 
-doc_types:
+# Les types et les vérifications viennent de la bibliothèque standard de REQTRACK, toujours
+# disponible (commande « reqtrack library ») : chaque document donne les paramètres de son type.
+# Un projet peut aussi déclarer des bibliothèques partagées (clé « libraries ») et ses propres
+# types (clé « doc_types »), prioritaires sur ceux des bibliothèques.
+libraries: []
 
-  BESOIN:
-    role: exigence
-    element:
-      start: '^\[Besoin\]\s+(?P<id>BU_REQTRACK_\d{4})\s*:\s*(?P<title>.+?)\s*$'
-      end: '^(?=#{1,6}\s)'
-
-  SRS:
-    role: exigence
-    element:
-      start: '^\[Exigence\]\s+(?P<id>SP_REQTRACK_(?:FR|NFR)_\d{4}_[a-z])\s*:\s*(?P<title>.+?)\s*$'
-      end: '^(?=#{1,6}\s)'
-    references:
-      - name: source
-        pattern: '^\[Source\]\s*(?P<refs>.+)$'
-        item_pattern: 'BU_REQTRACK_\d{4}'
-        kind: couvre
-    attributes:
-      - name: justification
-        pattern: '^\[Justification\]\s*(?P<value>.+?)\s*$'
-      - name: derivee
-        pattern: '^\[Dérivée\]\s*(?P<value>.+?)\s*$'
-    revision: '^(?P<base>.+)_(?P<rev>[a-z])$'
-    derived:
-      marker: '^\[Source\]\s*Dérivée\s*$'
-      justification_attribute: derivee
-
-  SDS:
-    role: exigence
-    element:
-      start: '^\[Exigence\]\s+(?P<id>AL_REQTRACK_(?:FR|NFR)_\d{4}_[a-z])\s*:\s*(?P<title>.+?)\s*$'
-      end: '^(?=#{1,6}\s)'
-    references:
-      - name: source
-        pattern: '^\[Source\]\s*(?P<refs>.+)$'
-        item_pattern: 'SP_REQTRACK_(?:FR|NFR)_\d{4}_[a-z]'
-        kind: couvre
-    attributes:
-      - name: derivee
-        pattern: '^\[Dérivée\]\s*(?P<value>.+?)\s*$'
-    revision: '^(?P<base>.+)_(?P<rev>[a-z])$'
-    derived:
-      marker: '^\[Source\]\s*Dérivée\s*$'
-      justification_attribute: derivee
-
-  SDD:
-    role: exigence
-    element:
-      start: '^\[Exigence\]\s+(?P<id>SDD_REQTRACK_(?:FR|NFR)_\d{4}_[a-z])\s*:\s*(?P<title>.+?)\s*$'
-      end: '^(?=#{1,6}\s)'
-    references:
-      - name: source
-        pattern: '^\[Source\]\s*(?P<refs>.+)$'
-        item_pattern: 'AL_REQTRACK_(?:FR|NFR)_\d{4}_[a-z]'
-        kind: couvre
-    attributes:
-      - name: derivee
-        pattern: '^\[Dérivée\]\s*(?P<value>.+?)\s*$'
-    revision: '^(?P<base>.+)_(?P<rev>[a-z])$'
-    derived:
-      marker: '^\[Source\]\s*Dérivée\s*$'
-      justification_attribute: derivee
-
-  PLAN_TEST:
-    role: test
-    element:
-      start: '^\[Test\]\s+(?P<id>T[AVIU]_REQTRACK_\d{4}_[a-z])\s*:\s*(?P<title>.+?)\s*$'
-      end: '^(?=#{1,6}\s)'
-    references:
-      - name: source
-        pattern: '^\[Source\]\s*(?P<refs>.+)$'
-        item_pattern: '(?:BU|SP|AL|SDD)_REQTRACK_(?:(?:FR|NFR)_)?\d{4}(?:_[a-z])?'
-        kind: vérifie
-    attributes:
-      - name: methode
-        pattern: '^\[Méthode\]\s*(?P<value>.+?)\s*$'
-        split: '[,\s]+'
-    revision: '^(?P<base>.+)_(?P<rev>[a-z])$'
-
-  # Rapport de test, document modificateur du plan : chaque bloc [Test] complète le cas de même
-  # identifiant du plan avec son verdict et sa justification ; seuls les résultats sont capturés.
-  RAPPORT_TEST:
-    role: résultat
-    element:
-      start: '^\[Test\]\s+(?P<id>T[AVIU]_REQTRACK_\d{4}_[a-z])(?:\s*:\s*(?P<title>.+?))?\s*$'
-      end: '^(?=#{1,6}\s)'
-    attributes:
-      - name: verdict
-        pattern: '^\[Resultat\]\s*(?P<value>\S+)\s*$'
-      - name: justification
-        pattern: '^\[Justification\]\s*(?P<value>.+?)\s*$'
-    verdict_attribute: verdict
-    verdict_map:
-      'PASS': PASSED
-      'FAIL': FAILED
+doc_types: {}
 
 documents:
-  - {alias: BU,  path: BU_REQTRACK.md,  type: BESOIN,       description: Expression de besoin}
-  - {alias: SRS, path: SRS_REQTRACK.md, type: SRS,          description: Spécification des exigences logicielles}
-  - {alias: SDS, path: SDS_REQTRACK.md, type: SDS,          description: Conception architecturale}
-  - {alias: SDD, path: SDD_REQTRACK.md, type: SDD,          description: Conception détaillée}
-  - {alias: PTA, path: PTA_REQTRACK.md, type: PLAN_TEST,    description: Plan de tests d'acceptation}
-  - {alias: PTV, path: PTV_REQTRACK.md, type: PLAN_TEST,    description: Plan de tests de validation}
-  - {alias: PTI, path: PTI_REQTRACK.md, type: PLAN_TEST,    description: Plan de tests d'intégration}
-  - {alias: PTU, path: PTU_REQTRACK.md, type: PLAN_TEST,    description: Plan de tests unitaires}
-  - {alias: RTA, path: RTA_REQTRACK.md, type: RAPPORT_TEST, modifies: PTA, description: Rapport de tests d'acceptation}
-  - {alias: RTV, path: RTV_REQTRACK.md, type: RAPPORT_TEST, modifies: PTV, description: Rapport de tests de validation}
-  - {alias: RTI, path: RTI_REQTRACK.md, type: RAPPORT_TEST, modifies: PTI, description: Rapport de tests d'intégration}
-  - {alias: RTU, path: RTU_REQTRACK.md, type: RAPPORT_TEST, modifies: PTU, description: Rapport de tests unitaires}
+  - alias: BU
+    path: BU_REQTRACK.md
+    type: EXIGENCE_BALISEE
+    description: Expression de besoin
+    params: {balise: Besoin, identifiant: 'BU_REQTRACK_\d{4}'}
+  - alias: SRS
+    path: SRS_REQTRACK.md
+    type: EXIGENCE_BALISEE
+    description: Spécification des exigences logicielles
+    params: {identifiant: 'SP_REQTRACK_(?:FR|NFR)_\d{4}_[a-z]', source: 'BU_REQTRACK_\d{4}'}
+  - alias: SDS
+    path: SDS_REQTRACK.md
+    type: EXIGENCE_BALISEE
+    description: Conception architecturale
+    params: {identifiant: 'AL_REQTRACK_(?:FR|NFR)_\d{4}_[a-z]', source: 'SP_REQTRACK_(?:FR|NFR)_\d{4}_[a-z]'}
+  - alias: SDD
+    path: SDD_REQTRACK.md
+    type: EXIGENCE_BALISEE
+    description: Conception détaillée
+    params: {identifiant: 'SDD_REQTRACK_(?:FR|NFR)_\d{4}_[a-z]', source: 'AL_REQTRACK_(?:FR|NFR)_\d{4}_[a-z]'}
+  - alias: PTA
+    path: PTA_REQTRACK.md
+    type: PLAN_TEST_BALISE
+    description: Plan de tests d'acceptation
+    params: &plan {identifiant: 'T[AVIU]_REQTRACK_\d{4}_[a-z]', source: '(?:BU|SP|AL|SDD)_REQTRACK_(?:(?:FR|NFR)_)?\d{4}(?:_[a-z])?'}
+  - {alias: PTV, path: PTV_REQTRACK.md, type: PLAN_TEST_BALISE, description: Plan de tests de validation, params: *plan}
+  - {alias: PTI, path: PTI_REQTRACK.md, type: PLAN_TEST_BALISE, description: Plan de tests d'intégration, params: *plan}
+  - {alias: PTU, path: PTU_REQTRACK.md, type: PLAN_TEST_BALISE, description: Plan de tests unitaires, params: *plan}
+  # Rapports de test, documents modificateurs des plans : chaque bloc [Test] complète le cas de
+  # même identifiant du plan avec son verdict et sa justification ; seuls les résultats sont capturés.
+  - alias: RTA
+    path: RTA_REQTRACK.md
+    type: RAPPORT_TEST_BALISE
+    modifies: PTA
+    description: Rapport de tests d'acceptation
+    params: &rapport {identifiant: 'T[AVIU]_REQTRACK_\d{4}_[a-z]'}
+  - {alias: RTV, path: RTV_REQTRACK.md, type: RAPPORT_TEST_BALISE, modifies: PTV, description: Rapport de tests de validation, params: *rapport}
+  - {alias: RTI, path: RTI_REQTRACK.md, type: RAPPORT_TEST_BALISE, modifies: PTI, description: Rapport de tests d'intégration, params: *rapport}
+  - {alias: RTU, path: RTU_REQTRACK.md, type: RAPPORT_TEST_BALISE, modifies: PTU, description: Rapport de tests unitaires, params: *rapport}
 
 links:
   # Branche descendante
@@ -139,59 +77,16 @@ links:
   # (clé « modifies » des documents RTA, RTV, RTI et RTU).
 
 checks:
-  - name: Justification présente
-    kind: attribute_required
-    severity: error
-    documents: [SRS]
-    params: {attribute: justification}
-
-  - name: Justification de la forme [IADT](, [IADT])
-    kind: attribute_pattern
-    severity: error
-    documents: [SRS]
-    params: {attribute: justification, pattern: '[IADT](?:\s*,\s*[IADT])*'}
-
-  - name: Source obligatoire (sauf dérivée justifiée)
-    kind: reference_required
-    severity: error
-    documents: [SRS, SDS, SDD, PTA, PTV, PTI, PTU]
-    params: {allow_derived: true}
-
-  - name: Exigences dérivées déclarées et justifiées
-    kind: derived_justified
-    severity: warning
-    documents: [SRS, SDS, SDD]
-    params: {}
-
-  - name: Exigence dérivée sans source amont
-    kind: derived_consistency
-    severity: warning
-    documents: [SRS, SDS, SDD]
-    params: {}
-
-  - name: Méthode de test valide
-    kind: attribute_values
-    severity: error
-    documents: [PTA, PTV, PTI, PTU]
-    params: {attribute: methode, values: [I, A, D, T]}
-
-  - name: Méthode de validation incluse dans la justification
-    kind: attribute_consistency
-    severity: error
-    documents: [PTV]
-    params: {attribute: methode, upstream_attribute: justification, split: '[,\s]+', mode: subset}
-
-  - name: Verdict valide
-    kind: attribute_values
-    severity: error
-    documents: [RTA, RTV, RTI, RTU]
-    params: {attribute: verdict, values: [PASS, FAIL]}
-
-  - name: Justification d'un échec
-    kind: attribute_required
-    severity: error
-    documents: [RTA, RTV, RTI, RTU]
-    params: {attribute: justification, when_attribute: verdict, when_pattern: FAIL}
+  # Vérifications génériques de la bibliothèque standard, appliquées aux documents du projet
+  - {use: JUSTIFICATION_PRESENTE, documents: [SRS]}
+  - {use: JUSTIFICATION_IADT, documents: [SRS]}
+  - {use: SOURCE_OBLIGATOIRE, documents: [SRS, SDS, SDD, PTA, PTV, PTI, PTU]}
+  - {use: DERIVEES_JUSTIFIEES, documents: [SRS, SDS, SDD]}
+  - {use: DERIVEES_COHERENTES, documents: [SRS, SDS, SDD]}
+  - {use: METHODE_IADT, documents: [PTA, PTV, PTI, PTU]}
+  - {use: METHODE_DANS_JUSTIFICATION, documents: [PTV]}
+  - {use: VERDICT_PASS_FAIL, documents: [RTA, RTV, RTI, RTU]}
+  - {use: JUSTIFICATION_ECHEC, documents: [RTA, RTV, RTI, RTU]}
 
 reports:
   - name: exigences_nfr

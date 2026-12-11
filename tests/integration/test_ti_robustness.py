@@ -27,6 +27,13 @@ from vtools import spy_open as install_spy
 
 
 # --------------------------------------------------------------------------- TI_0110
+def _faulty_documents(p):
+    """Un document absent et un document corrompu, du même type et avec les mêmes paramètres que SRS."""
+    srs = p.document("SRS")
+    return [DocumentRef(alias, path, srs.type, params=dict(srs.params))
+            for alias, path in (("ABSENT", "ABSENT.md"), ("CORROMPU", "CORROMPU.docx"))]
+
+
 def test_TI_REQTRACK_0110_a_errors_become_issues(docs_copy, monkeypatch, expected_docs):
     def boom(ctx, spec):
         raise RuntimeError("vérification d'extension défaillante")
@@ -34,7 +41,7 @@ def test_TI_REQTRACK_0110_a_errors_become_issues(docs_copy, monkeypatch, expecte
     monkeypatch.setitem(CHECKS, "ti_boom", CheckType("ti_boom", boom))
     (docs_copy.parent / "CORROMPU.docx").write_bytes(b"PK\x03\x04 ceci n'est pas un DOCX")
     p = load_project(docs_copy)
-    p.documents += [DocumentRef("ABSENT", "ABSENT.md", "SRS"), DocumentRef("CORROMPU", "CORROMPU.docx", "SRS")]
+    p.documents += _faulty_documents(p)
     p.checks.append(CheckSpec("ti_boom", "warning", [], {}, "extension"))
 
     r = analyse(p)
@@ -60,7 +67,7 @@ def faulty_project(docs_copy, monkeypatch):
     monkeypatch.setitem(CHECKS, "ti_boom", CheckType("ti_boom", boom))
     (docs_copy.parent / "CORROMPU.docx").write_bytes(b"PK\x03\x04 ceci n'est pas un DOCX")
     p = load_project(docs_copy)
-    p.documents += [DocumentRef("ABSENT", "ABSENT.md", "SRS"), DocumentRef("CORROMPU", "CORROMPU.docx", "SRS")]
+    p.documents += _faulty_documents(p)
     p.checks.append(CheckSpec("ti_boom", "warning", [], {}, "extension"))
     path = docs_copy.parent / "defaillant.rqtk.yaml"
     save_project(p, path)

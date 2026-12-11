@@ -1,18 +1,23 @@
 """Éditeur de type de document (SDD_REQTRACK_FR_0450_a).
 
 Fenêtre modale éditant toutes les règles d'un ``DocType`` ; chaque expression est validée à
-la frappe (``RegexField``) et OK est refusé tant qu'une règle est invalide. « Essayer sur un
-document » extrait et capture un document choisi dans un fil séparé, en lecture seule.
+la frappe (``RegexField``) et OK est refusé tant qu'une règle est invalide. La page Paramètres
+déclare les paramètres d'un type générique, cités ``{{nom}}`` dans ses textes
+(SDD_REQTRACK_FR_0670_a). « Essayer sur un document » instancie le type avec les valeurs
+d'essai, puis extrait et capture un document choisi dans un fil séparé, en lecture seule.
 """
 from __future__ import annotations
 
+import copy
 import tkinter as tk
 from tkinter import ttk
 
 from ..compat import yaml_error_types, yaml_load
+from ..core import library as libs
 from ..core.capture import capture, rule_errors
 from ..core.model import (LINK_KINDS, ROLES, AttributeRule, DerivedRule, DocType, ElementRule, ReferenceRule,
-                          RegexSpec)
+                          RegexSpec, TypeParam)
+from ..errors import ProjectError
 from ..extractors import extract
 from ..extractors.base import extractor_names
 from ..i18n import tr
@@ -34,11 +39,25 @@ def inline_mapping(text: str, what: str) -> dict:
     return value
 
 
+def _flow_value(value) -> str:
+    """Valeur écrite telle quelle si elle se relit à l'identique, sinon entre apostrophes
+    (``###``, ``a: b``, ``[x]``… seraient sinon lus comme commentaire ou structure)."""
+    if isinstance(value, bool):
+        return str(value).lower()
+    text = str(value)
+    try:
+        if yaml_load("{k: " + text + "}") == {"k": value}:
+            return text
+    except yaml_error_types():
+        pass
+    return "'" + text.replace("'", "''") + "'"
+
+
 def flow_mapping(data: dict) -> str:
     """Écriture inverse de ``inline_mapping`` (une ligne)."""
     if not data:
         return ""
-    return "{" + ", ".join(f"{k}: {v if not isinstance(v, bool) else str(v).lower()}" for k, v in data.items()) + "}"
+    return "{" + ", ".join(f"{k}: {_flow_value(v)}" for k, v in data.items()) + "}"
 
 
 def trial_capture(dt: DocType, path) -> tuple[list, list[str]]:
@@ -254,6 +273,56 @@ class AttributeList(RuleList):
             (regex_error(item.split) if item.split else "")
 
 
+class ParamList(RuleList):
+    """Paramètres d'un type générique : nom, description, valeur par défaut, obligatoire."""
+
+    columns = (("name", tr("gui.type.param_name"), 130), ("description", tr("gui.type.param_description"), 300),
+               ("default", tr("gui.type.param_default"), 220), ("required", tr("gui.type.param_required"), 90))
+
+    def build_form(self, frame) -> None:
+        self.name = tk.StringVar(self)
+        self.description = tk.StringVar(self)
+        self.default = tk.StringVar(self)
+        self.required = tk.BooleanVar(self, True)
+        self._field(tr("gui.type.param_name"), 0, ttk.Entry(frame, textvariable=self.name, width=24))
+        self._field(tr("gui.type.param_description"), 1, ttk.Entry(frame, textvariable=self.description))
+        self._field(tr("gui.type.param_default"), 2, ttk.Entry(frame, textvariable=self.default))
+        self._field(tr("gui.type.param_required"), 3, ttk.Checkbutton(frame, variable=self.required))
+
+    def row(self, item: TypeParam) -> tuple:
+        return item.name, item.description, "" if item.default is None else item.default, \
+            tr("gui.yes") if item.required else ""
+
+    def form_item(self) -> TypeParam:
+        name = self.name.get().strip()
+        if not name:
+            raise ValueError(tr("gui.type.name_missing"))
+        if not libs.PARAM_RE.fullmatch("{{" + name + "}}"):
+            raise ValueError(tr("gui.type.param_name_invalid", name=name))
+        index = self.selected()
+        if any(p.name == name for i, p in enumerate(self.items) if i != index):
+            raise ValueError(tr("gui.type.param_dup", name=name))
+        return TypeParam(name, self.description.get().strip(),
+                         None if self.required.get() else self.default.get())
+
+    def add(self, item=None) -> bool:
+        if item is None:                             # un ajout ne remplace pas la ligne sélectionnée
+            self.view.tree.selection_set(())
+        return super().add(item)
+
+    def load_form(self, item: TypeParam) -> None:
+        self.name.set(item.name)
+        self.description.set(item.description)
+        self.default.set(item.default or "")
+        self.required.set(item.required)
+
+    def item_error(self, item: TypeParam) -> str:
+        return ""
+
+    def mapping(self) -> dict[str, TypeParam]:
+        return {p.name: p for p in self.items}
+
+
 # --------------------------------------------------------------------------- éditeur
 class DocTypeEditor(ModalDialog):
     """Édition d'un type ; ``result`` reçoit le ``DocType`` validé (None si annulé)."""
@@ -268,13 +337,16 @@ class DocTypeEditor(ModalDialog):
         self.trial_elements: list = []
         self.trial_error = ""
         dt = doc_type or DocType("NOUVEAU_TYPE", ElementRule(RegexSpec(r"^(?P<id>REQ_\d+)\s*:\s*(?P<title>.+)$")))
+        self.structure = copy.deepcopy(dt.structure)      # sans éditeur dédié : conservée telle quelle
         self.geometry("980x720")
         pages = ttk.Notebook(self.body)
         pages.pack(fill="both", expand=True)
         self.pages = pages
         pages.add(self._general(pages, dt), text=tr("gui.type.page.general"))
         pages.add(self._rules(pages, dt), text=tr("gui.type.page.rules"))
-        pages.add(self._trial(pages), text=tr("gui.type.page.trial"))
+        pages.add(self._params(pages, dt), text=tr("gui.type.page.params"))
+        self.trial_page = self._trial(pages, dt)
+        pages.add(self.trial_page, text=tr("gui.type.page.trial"))
 
     # ------------------------------------------------------------------ pages
     def _general(self, parent, dt: DocType) -> ttk.Frame:
@@ -332,8 +404,26 @@ class DocTypeEditor(ModalDialog):
             lst.pack(fill="both", expand=True, pady=(0, PAD))
         return frame
 
-    def _trial(self, parent) -> ttk.Frame:
+    def _params(self, parent, dt: DocType) -> ttk.Frame:
         frame = ttk.Frame(parent, padding=PAD)
+        self.params = ParamList(frame, tr("gui.type.params"), dt.params.values())
+        self.params.pack(fill="both", expand=True)
+        return frame
+
+    def _trial_values(self, dt: DocType) -> str:
+        """Valeurs d'essai proposées : celles du premier document du projet qui utilise ce type."""
+        if self.project is None or not dt.params:
+            return ""
+        doc = next((d for d in self.project.documents if d.type == dt.name), None)
+        return flow_mapping(doc.params) if doc else ""
+
+    def _trial(self, parent, dt: DocType) -> ttk.Frame:
+        frame = ttk.Frame(parent, padding=PAD)
+        values = ttk.Frame(frame)
+        values.pack(fill="x", pady=(0, PAD))
+        ttk.Label(values, text=tr("gui.type.trial_params")).pack(side="left")
+        self.trial_params = tk.StringVar(self, self._trial_values(dt))
+        ttk.Entry(values, textvariable=self.trial_params).pack(side="left", fill="x", expand=True, padx=PAD)
         top = ttk.Frame(frame)
         top.pack(fill="x")
         ttk.Button(top, text=tr("gui.type.try"), command=self.try_document).pack(side="left")
@@ -367,7 +457,8 @@ class DocTypeEditor(ModalDialog):
             revision=spec["revision"], verdict_attribute=self.verdict_attribute.get().strip() or None,
             verdict_map={str(k): str(v) for k, v in
                          inline_mapping(self.verdict_map.get(), tr("gui.type.verdict_map")).items()},
-            date_attribute=self.date_attribute.get().strip() or None, derived=derived)
+            date_attribute=self.date_attribute.get().strip() or None, derived=derived,
+            structure=self.structure, params=self.params.mapping())
 
     def errors(self) -> list[str]:
         errors = [f"{tr('gui.type.' + k)} : {f.error}" for k, f in self.regex.items() if not f.valid]
@@ -379,7 +470,19 @@ class DocTypeEditor(ModalDialog):
             dt = self.build()
         except ValueError as exc:
             return [str(exc)]
+        undeclared = libs.undeclared_params(dt)
+        if undeclared:
+            return [tr("val.param_undeclared", params=", ".join(undeclared), type=dt.name)]
         return [str(e) for e in rule_errors(dt)]
+
+    def trial_type(self) -> DocType:
+        """Type validé puis instancié avec les valeurs d'essai ; ValueError sinon."""
+        dt = self.validate()
+        values = inline_mapping(self.trial_params.get(), tr("gui.type.trial_params"))
+        try:
+            return libs.instantiate(dt, values)
+        except ProjectError as exc:
+            raise ValueError(exc.message) from exc
 
     def validate(self) -> DocType:
         errors = self.errors()
@@ -395,11 +498,11 @@ class DocTypeEditor(ModalDialog):
             if not path:
                 return False
         try:
-            dt = self.validate()
+            dt = self.trial_type()
         except ValueError as exc:
             self.show_trial([], [], str(exc))
             return False
-        self.pages.select(2)
+        self.pages.select(self.trial_page)
         self.trial_status.configure(text=tr("gui.type.trying", path=path))
         self.trial_worker = TaskWorker(trial_capture, dt, path).start()
         self.after(100, self._poll_trial)

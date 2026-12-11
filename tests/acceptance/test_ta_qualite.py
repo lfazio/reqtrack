@@ -98,9 +98,12 @@ def test_TA_REQTRACK_0013_a_source_documents_never_modified(make_app, docs_copy,
     for key in app.tabs:
         app.select_tab(key)
         app.update()
+    from reqtrack.gui.doctype_editor import flow_mapping
     project = app.tab("project")
     for doc in app.project.documents:
+        project.copy_type_to_project(doc.type)              # « Modifier » un type de bibliothèque le copie
         editor = project.type_editor(doc.type, modal=False)
+        editor.trial_params.set(flow_mapping(doc.params))   # essai avec les paramètres du document
         assert editor.try_document(app.project.resolve_path(doc)) is True
         pump_until(editor, lambda: editor.trial_worker.finished)
         assert editor.trial_error == "" and editor.trial_elements, doc.alias

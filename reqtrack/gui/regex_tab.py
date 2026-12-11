@@ -14,6 +14,7 @@ import tkinter as tk
 from dataclasses import dataclass, field
 from tkinter import ttk
 
+from ..core import library as libs
 from ..core.model import AttributeRule, DerivedRule, ReferenceRule
 from ..extractors import extract
 from ..i18n import tr
@@ -213,7 +214,7 @@ class RegexTab(Tab):
         self._fill_types()
 
     def _fill_types(self) -> None:
-        names = list(self.project.doc_types)
+        names = list(libs.available_types(self.project))       # projet, bibliothèques, standard
         self.type_box.configure(values=[""] + names)
         if self.as_type.get() not in names:
             self.as_type.set("")
@@ -223,7 +224,7 @@ class RegexTab(Tab):
         path = self.app.dialogs.ask_open_file(self, tr("gui.regex.load"), document_filetypes(),
                                              str(self.project.base_dir))
         if path:
-            dt = self.project.doc_types.get(self.as_type.get())
+            dt = libs.find_type(self.project, self.as_type.get())
             self.load_document(path, dt.extractor if dt else None, dt.extractor_options if dt else None)
 
     def load_document(self, path, extractor: str | None = None, options: dict | None = None):

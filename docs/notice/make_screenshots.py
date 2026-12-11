@@ -22,20 +22,22 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(__file__).resolve().parent / "captures"
 sys.path.insert(0, str(ROOT))
+sys.path.insert(1, str(ROOT / "tests"))
 
 from PIL import ImageGrab                                        # noqa: E402
 
 from reqtrack.gui.app import App                                # noqa: E402
 from reqtrack.gui.report_wizard import ReportWizard             # noqa: E402
 from reqtrack.reports import generate_report, preset            # noqa: E402
+from vtools import ESSAIS_LIBRARY, RECETTE_DOC                  # noqa: E402
 
 WANTED = set(sys.argv[1:])
 WORK = Path(tempfile.gettempdir()) / "reqtrack_notice"      # chemin fixe : captures reproductibles
 GEOMETRY = "1280x800+0+0"
 
 
-def copy_demo() -> Path:
-    target = WORK / "demo"
+def copy_demo(name: str = "demo") -> Path:
+    target = WORK / name
     shutil.copytree(ROOT / "examples" / "demo", target)
     return target / "demo.rqtk.yaml"
 
@@ -197,6 +199,39 @@ def demo_tour(app, project: Path) -> None:
     dialog.cancel()
 
 
+def library_tour(app, project: Path) -> None:
+    """Bibliothèque partagée écrite à côté d'une copie de la démonstration, déclarée par
+    « Bibliothèques… » ; document d'un type générique ; vérification de bibliothèque."""
+    (project.parent / "bibliotheque.yaml").write_text(ESSAIS_LIBRARY.lstrip("\n"), encoding="utf-8")
+    (project.parent / "recette.md").write_text(RECETTE_DOC.lstrip("\n"), encoding="utf-8")
+    app.open_project(project)
+    app.select_tab("project")
+    tab = app.tab("project")
+    dialog = tab.libraries_dialog(modal=False)
+    dialog.add_library(project.parent / "bibliotheque.yaml")
+    dialog.view.tree.selection_set("0")
+    shot(dialog, "05b_bibliotheques")
+    dialog.ok()
+    tab.set_libraries(dialog.result)
+    params = tab.params_dialog("ESSAIS_GENERIQUE", modal=False)
+    params.form.set_value("prefixe", "REC")
+    params.form.set_value("niveau", "###")
+    shot(params, "05c_parametres_document")
+    params.ok()
+    tab.add_document(project.parent / "recette.md", "RECETTE", "ESSAIS_GENERIQUE",
+                     params={"prefixe": "REC", "niveau": "###"})
+    tab.add_link("RECETTE", "CONC", "vérifie")
+    checks = app.tab("checks")
+    app.select_tab("checks")
+    checks.set_documents(["RECETTE"])
+    checks.add_from_library("METHODE_OBLIGATOIRE")
+    checks.severity.set("warning")
+    checks.on_apply()
+    checks.select(len(app.project.checks) - 1)
+    shot(app, "07b_verification_bibliotheque")
+    app.mark_modified(False)                 # copie temporaire : rien à enregistrer
+
+
 def docs_tour(app, project: Path) -> None:
     app.geometry("1420x860+0+0")             # douze documents : cycle en V plus large
     app.open_project(project)
@@ -245,6 +280,7 @@ def main() -> int:
     settle(app)
     try:
         demo_tour(app, demo)
+        library_tour(app, copy_demo("demo_bibliotheque"))
         docs_tour(app, docs)
     finally:
         app.destroy()

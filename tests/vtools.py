@@ -439,3 +439,41 @@ def mouse_drag(canvas, x: float, y: float, dx: float, dy: float, steps: int = 6)
         canvas.update()
     canvas.event_generate("<ButtonRelease-1>", x=int(wx + dx), y=int(wy + dy))
     canvas.update()
+
+
+# Bibliothèque et plan de recette communs aux essais des bibliothèques (TV_0460, TV_0480, TA_0017)
+# et aux captures de la notice.
+ESSAIS_LIBRARY = r"""
+library: {name: Essais partagés, version: '1.2'}
+doc_types:
+  ESSAIS_GENERIQUE:
+    params:
+      prefixe: {description: Préfixe des identifiants des essais}
+      niveau: {description: Marque de titre qui ouvre un essai, default: '##'}
+      cible: {description: Identifiants vérifiés, default: 'CPT_\d{3}'}
+    role: test
+    element:
+      start: '^{{niveau}}\s+(?P<id>{{prefixe}}-\d{2})\s*:\s*(?P<title>.+?)\s*$'
+      end: '^(?=#{1,2}\s)'
+    references:
+      - {name: verifie, pattern: '^Vérifie\s*:\s*(?P<refs>.+)$', item_pattern: '{{cible}}', kind: vérifie}
+    attributes:
+      - {name: methode, pattern: '^Méthode\s*:\s*(?P<value>[IADT])\s*$'}
+checks:
+  METHODE_OBLIGATOIRE:
+    description: Méthode d'essai renseignée
+    kind: attribute_required
+    severity: error
+    params: {attribute: methode}
+"""
+
+RECETTE_DOC = """
+# Recette
+
+### REC-01 : Alarme de niveau haut
+Vérifie : CPT_010
+Méthode : D
+
+### REC-02 : Journal des commandes
+Vérifie : CPT_040
+"""

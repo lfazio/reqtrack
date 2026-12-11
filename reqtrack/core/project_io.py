@@ -14,6 +14,7 @@ from ..compat import read_text, yaml_dump, yaml_error_types, yaml_load
 from ..errors import ProjectError
 from ..i18n import tr
 from ..log import logger
+from . import library as libs
 from .capture import rule_errors
 from .model import (DEFAULT_SETTINGS, LINK_KINDS, ROLES, SEVERITIES, CheckSpec, DocType,
                     DocumentRef, Link, Project, _get, _mapping)
@@ -52,6 +53,7 @@ def project_from_dict(data: dict, base_dir: Path) -> Project:
         schema_version=SCHEMA_VERSION,
         settings=settings,
         plugins=[str(p) for p in _get(data, "plugins", "", list, required=False, default=[])],
+        libraries=[str(p) for p in _get(data, "libraries", "", list, required=False, default=[])],
         doc_types={str(n): DocType.from_dict(str(n), v, f"doc_types.{n}") for n, v in types.items()},
         documents=[DocumentRef.from_dict(v, f"documents[{i}]") for i, v in enumerate(docs)],
         links=[Link.from_dict(v, f"links[{i}]") for i, v in enumerate(links)],
@@ -89,6 +91,7 @@ def load_project(path: str | Path, plugins: bool = True) -> Project:
     if data is None:
         data = {}
     project = project_from_dict(data, path.resolve().parent)
+    libs.load_libraries(project)
     if plugins:
         load_plugins(project)
     guard.protect_project(project)
@@ -98,17 +101,22 @@ def load_project(path: str | Path, plugins: bool = True) -> Project:
 
 # --------------------------------------------------------------------------- enregistrement
 def project_to_dict(project: Project) -> dict:
-    return {
+    out = {
         "schema_version": SCHEMA_VERSION,
         "project": {"name": project.name, "version": project.version, "description": project.description},
         "settings": dict(project.settings),
         "plugins": list(project.plugins),
+    }
+    if project.libraries:
+        out["libraries"] = list(project.libraries)
+    out.update({
         "doc_types": {n: t.to_dict() for n, t in project.doc_types.items()},
         "documents": [d.to_dict() for d in project.documents],
         "links": [l.to_dict() for l in project.links],
         "checks": [c.to_dict() for c in project.checks],
         "reports": [dict(r) for r in project.reports],
-    }
+    })
+    return out
 
 
 def _portable_path(target: Path, base: Path) -> str:
@@ -128,6 +136,7 @@ def save_project(project: Project, path: str | Path) -> Path:
     new_base = path.resolve().parent
     for doc in project.documents:
         doc.path = _portable_path(project.resolve_path(doc), new_base)
+    project.libraries = [_portable_path(libs.library_path(project, entry), new_base) for entry in project.libraries]
     project.base_dir = new_base
     guard.protect_project(project)
     guard.atomic_write_text(path, PROJECT_HEADER + yaml_dump(project_to_dict(project)))
@@ -157,8 +166,7 @@ def validate_project(project: Project, check_kinds: Iterable[str] | None = None)
         elif doc.alias in aliases:
             issues.append(ValidationIssue(f"{kp}.alias", tr("val.alias_dup", alias=doc.alias)))
         aliases.add(doc.alias)
-        if doc.type not in project.doc_types:
-            issues.append(ValidationIssue(f"{kp}.type", tr("val.type_unknown", type=doc.type)))
+        issues += _document_type_issues(project, i, doc)
     modifiers = {d.alias for d in project.documents if d.modifies}
     for i, doc in enumerate(project.documents):
         if not doc.modifies:
@@ -170,7 +178,12 @@ def validate_project(project: Project, check_kinds: Iterable[str] | None = None)
             issues.append(ValidationIssue(kp, tr("val.modifies_unknown", alias=doc.modifies)))
         elif doc.modifies in modifiers:
             issues.append(ValidationIssue(kp, tr("val.modifies_chain", alias=doc.modifies)))
+    issues += _library_issues(project)
     for name, dt in project.doc_types.items():
+        undeclared = libs.undeclared_params(dt)
+        if undeclared:
+            issues.append(ValidationIssue(f"doc_types.{name}.params", tr(
+                "val.param_undeclared", params=", ".join(undeclared), type=name)))
         if dt.role not in ROLES:
             issues.append(ValidationIssue(f"doc_types.{name}.role",
                                           tr("val.role", role=dt.role, expected=", ".join(ROLES))))
@@ -191,6 +204,13 @@ def validate_project(project: Project, check_kinds: Iterable[str] | None = None)
     known = set(check_kinds) if check_kinds is not None else None
     for i, check in enumerate(project.checks):
         kp = f"checks[{i}]"
+        if check.use:
+            try:
+                check = libs.resolve_check(project, check, kp)
+            except ProjectError as exc:
+                issues.append(ValidationIssue(exc.key_path, exc.message))
+                continue
+            issues += _check_param_issues(check, kp)
         if known is not None and check.kind not in known:
             issues.append(ValidationIssue(f"{kp}.kind", tr("val.check_unknown", kind=check.kind)))
         if check.severity not in SEVERITIES:
@@ -202,6 +222,60 @@ def validate_project(project: Project, check_kinds: Iterable[str] | None = None)
     return issues
 
 
+def _document_type_issues(project: Project, index: int, doc: DocumentRef) -> list[ValidationIssue]:
+    """Type d'un document : connu, paramètres valides, règles du type instancié valides."""
+    kp = f"documents[{index}]"
+    dt = libs.find_type(project, doc.type)
+    if dt is None:
+        return [ValidationIssue(f"{kp}.type", tr("val.type_unknown", type=doc.type))]
+    try:
+        concrete = libs.instantiate(dt, doc.params, kp)
+    except ProjectError as exc:
+        return [ValidationIssue(exc.key_path, exc.message)]
+    if not dt.params:                   # règles déjà contrôlées avec le type (projet ou bibliothèque)
+        return []
+    out = []
+    for err in rule_errors(concrete):
+        pos = f" (position {err.position})" if err.position is not None else ""
+        out.append(ValidationIssue(f"{kp}.type", tr("val.type_instance", type=doc.type,
+                                                       error=f"{err.rule} : {err.message}{pos}")))
+    return out
+
+
+def _library_issues(project: Project) -> list[ValidationIssue]:
+    """Bibliothèques déclarées : chargement, règles et paramètres de leurs types, noms masqués."""
+    if len(project.loaded_libraries) != len(project.libraries):
+        libs.load_libraries(project)
+    out = []
+    for i, lib in enumerate(project.loaded_libraries):
+        kp = f"libraries[{i}]"
+        if lib is None:
+            out.append(ValidationIssue(kp, tr("val.library_error", error=project.library_errors.get(i, ""))))
+            continue
+        for name, dt in lib.doc_types.items():
+            undeclared = libs.undeclared_params(dt)
+            if undeclared:
+                out.append(ValidationIssue(kp, tr("val.library_rule", type=name, error=tr(
+                    "val.param_undeclared", params=", ".join(undeclared), type=name))))
+            for err in rule_errors(dt):
+                pos = f" (position {err.position})" if err.position is not None else ""
+                out.append(ValidationIssue(kp, tr("val.library_rule", type=name,
+                                                  error=f"{err.rule} : {err.message}{pos}")))
+    for i, name, by in libs.masked(project):
+        out.append(ValidationIssue(f"libraries[{i}]", tr("val.library_masked", name=name, by=by), "warning"))
+    return out
+
+
+def _check_param_issues(check: CheckSpec, kp: str) -> list[ValidationIssue]:
+    """Paramètres obligatoires d'une vérification générique après redéfinition."""
+    from .checks import CHECKS
+    kind = CHECKS.get(check.kind)
+    if kind is None:
+        return []
+    return [ValidationIssue(f"{kp}.params.{p.name}", tr("val.check_param_missing", param=p.name))
+            for p in kind.params if p.required and check.params.get(p.name) in (None, "", [])]
+
+
 # --------------------------------------------------------------------------- bibliothèque de types
 def export_doc_types(types: dict[str, DocType], path: str | Path) -> Path:
     data = {"schema_version": SCHEMA_VERSION, "doc_types": {n: t.to_dict() for n, t in types.items()}}
@@ -209,6 +283,7 @@ def export_doc_types(types: dict[str, DocType], path: str | Path) -> Path:
 
 
 def import_doc_types(path: str | Path) -> dict[str, DocType]:
+    """Types d'un fichier d'exportation ou d'une bibliothèque, copiés pour un projet."""
     data = migrate(_mapping(yaml_load(read_text(path)) or {}, ""))
     types = _get(data, "doc_types", "", dict, required=False, default={})
     return {str(n): DocType.from_dict(str(n), v, f"doc_types.{n}") for n, v in types.items()}

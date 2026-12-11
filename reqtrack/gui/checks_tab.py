@@ -2,17 +2,27 @@
 
 Liste des vérifications déclaratives du projet et formulaire dynamique construit d'après le
 descripteur de paramètres (``ParamSpec``) du type de vérification choisi dans le registre.
+Une vérification peut appliquer une vérification générique de bibliothèque (``use``,
+SDD_REQTRACK_FR_0670_a) : sa nature est alors figée et seules les valeurs qui diffèrent de la
+générique sont enregistrées ; « Copier dans le projet » la remplace par sa forme concrète.
 """
 from __future__ import annotations
 
 import tkinter as tk
 from tkinter import ttk
 
+from ..core import library as libs
 from ..core.checks import CHECKS
 from ..core.model import SEVERITIES, CheckSpec
+from ..errors import ReqtrackError
 from ..i18n import tr
 from .base import Tab
-from .widgets import PAD, ParamForm, ScrolledTree
+from .widgets import PAD, FormDialog, ParamForm, ScrolledTree
+
+
+def generic_choice(name: str, generic) -> str:
+    """Libellé d'une vérification générique dans la liste de choix : « NOM — description »."""
+    return f"{name} — {generic.description}" if generic.description else name
 
 
 class ChecksTab(Tab):
@@ -25,15 +35,18 @@ class ChecksTab(Tab):
         panes.pack(fill="both", expand=True)
         left = ttk.Frame(panes)
         panes.add(left, weight=1)
-        self.view = ScrolledTree(left, [("name", tr("gui.col.name"), 260), ("kind", tr("report.col.check"), 150),
+        self.view = ScrolledTree(left, [("name", tr("gui.col.name"), 260), ("origin", tr("gui.col.origin"), 130),
+                                        ("kind", tr("report.col.check"), 150),
                                         ("severity", tr("report.col.severity"), 80),
                                         ("documents", tr("gui.col.documents"), 200)], height=20)
         self.view.pack(fill="both", expand=True)
         self.view.tree.bind("<<TreeviewSelect>>", lambda _e: self._on_select())
         buttons = ttk.Frame(left)
         buttons.pack(fill="x", pady=(PAD, 0))
-        for key, func in (("new", self.on_new), ("apply", self.on_apply), ("remove", self.on_remove)):
-            ttk.Button(buttons, text=tr(f"gui.btn.{key}"), command=func).pack(side="left", padx=(0, PAD))
+        for key, func in (("gui.btn.new", self.on_new), ("gui.btn.apply", self.on_apply),
+                          ("gui.btn.remove", self.on_remove), ("gui.checks.from_library", self.on_from_library),
+                          ("gui.checks.detach", self.on_detach)):
+            ttk.Button(buttons, text=tr(key), command=func).pack(side="left", padx=(0, PAD))
 
         right = ttk.LabelFrame(panes, text=tr("gui.checks.form"), padding=PAD)
         panes.add(right, weight=1)
@@ -44,7 +57,8 @@ class ChecksTab(Tab):
         ttk.Label(right, text=tr("gui.col.name")).grid(row=0, column=0, sticky="w", padx=PAD)
         ttk.Entry(right, textvariable=self.name).grid(row=0, column=1, sticky="ew")
         ttk.Label(right, text=tr("report.col.check")).grid(row=1, column=0, sticky="w", padx=PAD)
-        kind_box = ttk.Combobox(right, textvariable=self.kind, values=sorted(CHECKS), state="readonly")
+        kind_box = self.kind_box = ttk.Combobox(right, textvariable=self.kind, values=sorted(CHECKS),
+                                                state="readonly")
         kind_box.grid(row=1, column=1, sticky="w")
         kind_box.bind("<<ComboboxSelected>>", lambda _e: self.build_params())
         ttk.Label(right, text=tr("report.col.severity")).grid(row=2, column=0, sticky="w", padx=PAD)
@@ -60,6 +74,9 @@ class ChecksTab(Tab):
         self.params_box.grid(row=6, column=0, columnspan=2, sticky="nsew")
         self.error = tk.Label(right, fg="#c62828", anchor="w", justify="left")
         self.error.grid(row=7, column=0, columnspan=2, sticky="ew")
+        self.use_info = ttk.Label(right, foreground="#555", wraplength=420, justify="left")
+        self.use_info.grid(row=8, column=0, columnspan=2, sticky="ew")
+        self.use = ""                   # vérification générique appliquée par le formulaire ("" : aucune)
         self.form: ParamForm | None = None
         self.build_params()
 
@@ -72,6 +89,10 @@ class ChecksTab(Tab):
         """Documents ajoutés, renommés ou retirés dans l'onglet Projet : liste mise à jour, sélection conservée."""
         names = list(self.documents.get(0, "end"))
         self._load_documents(self.project, [names[i] for i in self.documents.curselection()])
+        selected = self.view.tree.selection()        # origines et natures : les bibliothèques ont pu changer
+        self.fill()
+        if selected and self.view.tree.exists(selected[0]):
+            self.view.tree.selection_set(selected[0])
 
     def _load_documents(self, project, selected) -> None:
         self.documents.delete(0, "end")
@@ -83,8 +104,19 @@ class ChecksTab(Tab):
     def fill(self) -> None:
         self.view.clear()
         for i, check in enumerate(self.project.checks):
-            self.view.tree.insert("", "end", iid=str(i), values=(check.name, check.kind, check.severity,
-                                                                 ", ".join(check.documents) or tr("gui.all")))
+            origin = tr("gui.library.origin_project")
+            shown = check
+            if check.use:
+                try:
+                    shown = libs.resolve_check(self.project, check)
+                    library = libs.check_origin(self.project, check)
+                    origin = tr("gui.library.standard") if library.standard else library.label
+                except ReqtrackError:
+                    origin = "?"
+            self.view.tree.insert("", "end", iid=str(i), tags=("library",) if check.use else (),
+                                  values=(shown.name or check.use, origin, shown.kind or "?", shown.severity,
+                                          ", ".join(check.documents) or tr("gui.all")))
+        self.view.tree.tag_configure("library", foreground="#555")
 
     def build_params(self, values: dict | None = None) -> None:
         if self.form is not None:
@@ -102,20 +134,39 @@ class ChecksTab(Tab):
         self.view.tree.selection_set(str(index))
         self._on_select()
 
+    def set_use(self, use: str) -> None:
+        """Passe le formulaire en mode « vérification générique » (nature figée) ou en mode libre."""
+        self.use = use
+        self.kind_box.configure(state="disabled" if use else "readonly")
+        if not use:
+            self.use_info.configure(text="")
+            return
+        entry = libs.available_checks(self.project).get(use)
+        origin = "?" if entry is None else (tr("gui.library.standard") if entry.library.standard
+                                            else entry.library.label)
+        self.use_info.configure(text=tr("gui.checks.generic_info", name=use, origin=origin))
+
     def _on_select(self) -> None:
         index = self.selected()
         if index is None:
             return
         check = self.project.checks[index]
+        shown = check
+        if check.use:
+            try:
+                shown = libs.resolve_check(self.project, check)
+            except ReqtrackError as exc:
+                self.error.configure(text=str(exc))
+        self.set_use(check.use)
         self.name.set(check.name)
-        self.kind.set(check.kind)
-        self.severity.set(check.severity)
+        self.kind.set(shown.kind)
+        self.severity.set(shown.severity)
         self.documents.selection_clear(0, "end")
         aliases = list(self.documents.get(0, "end"))
         for alias in check.documents:
             if alias in aliases:
                 self.documents.selection_set(aliases.index(alias))
-        self.build_params(check.params)
+        self.build_params(shown.params)
 
     # ------------------------------------------------------------------ API
     def set_documents(self, aliases) -> None:
@@ -132,6 +183,14 @@ class ChecksTab(Tab):
         if errors:
             raise ValueError("\n".join(errors))
         docs = [self.documents.get(i) for i in self.documents.curselection()]
+        if self.use:                    # seules les redéfinitions de la générique sont gardées
+            entry = libs.available_checks(self.project).get(self.use)
+            if entry is None:
+                raise ValueError(tr("val.check_generic_unknown", name=self.use))
+            generic = entry.item
+            overrides = {k: v for k, v in self.form.values().items() if generic.params.get(k) != v}
+            severity = "" if self.severity.get() == generic.severity else self.severity.get()
+            return CheckSpec("", severity, docs, overrides, self.name.get().strip(), self.use)
         return CheckSpec(self.kind.get(), self.severity.get(), docs, self.form.values(), self.name.get().strip())
 
     def add_check(self, spec: CheckSpec | None = None) -> CheckSpec:
@@ -149,6 +208,41 @@ class ChecksTab(Tab):
     def remove_check(self, index: int) -> None:
         del self.project.checks[index]
         self._changed(None)
+
+    def add_from_library(self, name: str, documents=None) -> CheckSpec:
+        """Applique une vérification générique aux documents donnés (par défaut, ceux sélectionnés)."""
+        if name not in libs.available_checks(self.project):
+            raise ValueError(tr("val.check_generic_unknown", name=name))
+        if documents is None:
+            documents = [self.documents.get(i) for i in self.documents.curselection()]
+        spec = self.add_check(CheckSpec("", "", list(documents), {}, "", name))
+        self.select(len(self.project.checks) - 1)
+        return spec
+
+    def detach_check(self, index: int) -> CheckSpec:
+        """Remplace une vérification générique par sa forme concrète, propre au projet."""
+        spec = self.project.checks[index]
+        if not spec.use:
+            raise ValueError(tr("gui.checks.not_generic"))
+        try:
+            concrete = libs.resolve_check(self.project, spec)
+        except ReqtrackError as exc:
+            raise ValueError(str(exc)) from exc
+        concrete = CheckSpec(concrete.kind, concrete.severity, list(concrete.documents), dict(concrete.params),
+                             concrete.name)
+        self.update_check(index, concrete)
+        self.select(index)
+        return concrete
+
+    def library_dialog(self, modal: bool = True) -> FormDialog:
+        choices = [generic_choice(n, e.item) for n, e in libs.available_checks(self.project).items()]
+
+        def check(values: dict) -> None:
+            if not values["check"]:
+                raise ValueError(tr("gui.checks.choose"))
+        return FormDialog(self, tr("gui.checks.from_library"),
+                          (("check", tr("gui.checks.choose"), "readonly", choices),),
+                          {"check": choices[0] if choices else ""}, self.app.dialogs, check, modal)
 
     def _changed(self, select: int | None) -> None:
         self.error.configure(text="")
@@ -178,3 +272,13 @@ class ChecksTab(Tab):
         index = self.selected()
         if index is not None:
             self.remove_check(index)
+
+    def on_from_library(self) -> None:
+        values = self.library_dialog().show()
+        if values:
+            self._guarded(self.add_from_library, values["check"].split(" — ")[0])
+
+    def on_detach(self) -> None:
+        index = self.selected()
+        if index is not None:
+            self._guarded(self.detach_check, index)

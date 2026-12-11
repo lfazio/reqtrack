@@ -28,6 +28,14 @@ settings:
 
 plugins: []                     # modules Python ajoutant extracteurs, vérifications, rendus
 
+# Bibliothèques partagées entre projets : fichiers YAML de types et de vérifications génériques
+# (chemins relatifs à ce fichier). La bibliothèque standard est toujours disponible ; la commande
+# « reqtrack library » liste ses types (EXIGENCE_BALISEE, PLAN_TEST_BALISE, RAPPORT_TEST_BALISE,
+# RESULTATS_JUNIT) et ses vérifications. Un type du projet l'emporte sur un type de même nom.
+libraries: []
+
+# Types propres au projet. Un type peut déclarer des paramètres (params) cités {{{{nom}}}} dans ses
+# expressions : c'est alors un type générique, dont chaque document donne les valeurs (params).
 doc_types:
 
   # Spécification en Markdown :
@@ -105,12 +113,18 @@ doc_types:
 documents:                      # chemins relatifs au répertoire de ce fichier
   - {{alias: BESOINS, path: besoins.docx, type: BESOINS_WORD}}
   - {{alias: SPEC, path: specification.md, type: SPECIFICATION}}
+  # type générique de la bibliothèque standard, paramétré par le document
+  - alias: CONCEPTION
+    path: conception.md
+    type: EXIGENCE_BALISEE
+    params: {{identifiant: 'CONC_\\d{{4}}', source: 'SPEC_\\d{{4}}_[a-z]'}}
   - {{alias: TESTS, path: plan_tests.md, type: PLAN_TEST}}
   # modifies : RESULTATS complète les cas de TESTS (verdict, justification) au lieu d'être relié par un lien
   - {{alias: RESULTATS, path: rapport_tests.md, type: RAPPORT_TEST, modifies: TESTS}}
 
 links:                          # le document aval cite le document amont
   - {{downstream: SPEC, upstream: BESOINS, kind: couvre}}
+  - {{downstream: CONCEPTION, upstream: SPEC, kind: couvre}}
   - {{downstream: TESTS, upstream: SPEC, kind: vérifie}}
 
 checks:
@@ -124,11 +138,9 @@ checks:
     severity: error
     documents: [RESULTATS]
     params: {{attribute: justification, when_attribute: verdict, when_pattern: FAIL}}
-  - name: Source obligatoire (sauf dérivée justifiée)
-    kind: reference_required
-    severity: error
-    documents: [SPEC, TESTS]
-    params: {{allow_derived: true}}
+  # vérification générique de la bibliothèque standard ; sévérité et paramètres redéfinissables
+  - use: SOURCE_OBLIGATOIRE
+    documents: [SPEC, CONCEPTION, TESTS]
 
 reports:
   - name: exigences_non_couvertes

@@ -99,13 +99,13 @@ Le module `guard.py` tient l'ensemble des chemins protégés (chemins résolus p
 
 [Exigence] SDD_REQTRACK_FR_0020_a : Classes des règles et des types
 
-`RegexSpec(pattern: str, flags: list[str] = ["MULTILINE"])` avec `compile()` combinant les drapeaux `re`. `ElementRule(start: RegexSpec, end: RegexSpec|None)`. `ReferenceRule(name, pattern: RegexSpec, item_pattern: str|None, kind: str = "couvre")`. `AttributeRule(name, pattern: RegexSpec, multiple: bool = False, split: str|None)`. `DocType(name, role: "exigence"|"test"|"résultat", extractor: str|None, extractor_options: dict, ignore_lines: list[RegexSpec], scope_start, scope_end: RegexSpec|None, element: ElementRule, references: list[ReferenceRule], attributes: list[AttributeRule], revision: RegexSpec|None, verdict_attribute: str|None, verdict_map: dict[str, str], date_attribute: str|None, derived: DerivedRule|None)` avec `DerivedRule(marker: RegexSpec, justification_attribute: str)`. Chaque classe possède `to_dict()` et `from_dict()`.
+`RegexSpec(pattern: str, flags: list[str] = ["MULTILINE"])` avec `compile()` combinant les drapeaux `re`. `ElementRule(start: RegexSpec, end: RegexSpec|None)`. `ReferenceRule(name, pattern: RegexSpec, item_pattern: str|None, kind: str = "couvre")`. `AttributeRule(name, pattern: RegexSpec, multiple: bool = False, split: str|None)`. `DocType(name, role: "exigence"|"test"|"résultat", extractor: str|None, extractor_options: dict, ignore_lines: list[RegexSpec], scope_start, scope_end: RegexSpec|None, element: ElementRule, references: list[ReferenceRule], attributes: list[AttributeRule], revision: RegexSpec|None, verdict_attribute: str|None, verdict_map: dict[str, str], date_attribute: str|None, derived: DerivedRule|None, structure: StructureRule|None, params: dict[str, TypeParam])` avec `DerivedRule(marker: RegexSpec, justification_attribute: str)` et `TypeParam(name, description = "", default: str|None = None)` (paramètre obligatoire si `default` vaut `None`). Chaque classe possède `to_dict()` et `from_dict()`.
 
 [Source] AL_REQTRACK_FR_0010_a
 
 [Exigence] SDD_REQTRACK_FR_0030_a : Classe Projet
 
-`DocumentRef(alias, path, type, description="", modifies="")` (`modifies` : alias du document modifié, voir SDD_REQTRACK_FR_0550_a), `Link(downstream, upstream, kind)`, `CheckSpec(kind, severity, documents: list[str], params: dict, name)`, `Project(schema_version, name, version, description, base_dir: Path, settings: dict, plugins: list[str], doc_types: dict[str, DocType], documents: list[DocumentRef], links: list[Link], checks: list[CheckSpec], reports: list[dict])`. Méthodes : `document(alias)`, `upstream_links(alias)`, `downstream_links(alias)`, `resolve_path(doc)`.
+`DocumentRef(alias, path, type, description="", modifies="", params: dict[str, str])` (`modifies` : alias du document modifié, voir SDD_REQTRACK_FR_0550_a ; `params` : valeurs des paramètres de son type), `Link(downstream, upstream, kind)`, `CheckSpec(kind, severity, documents: list[str], params: dict, name, use = "")` (`use` : nom d'une vérification générique ; `kind` et `severity` peuvent alors être vides), `Project(schema_version, name, version, description, base_dir: Path, settings: dict, plugins: list[str], libraries: list[str], doc_types: dict[str, DocType], documents: list[DocumentRef], links: list[Link], checks: list[CheckSpec], reports: list[dict])`. Méthodes : `document(alias)`, `upstream_links(alias)`, `downstream_links(alias)`, `resolve_path(doc)`. Attributs non enregistrés : `loaded_libraries` (bibliothèques chargées, `None` pour une bibliothèque en erreur) et `library_errors` (indice → message).
 
 [Source] AL_REQTRACK_FR_0010_a
 
@@ -137,7 +137,7 @@ Le module `guard.py` tient l'ensemble des chemins protégés (chemins résolus p
 
 [Exigence] SDD_REQTRACK_FR_0080_a : Bibliothèque de types
 
-`export_doc_types(types: dict[str, DocType], path)` écrit `{schema_version, doc_types}` ; `import_doc_types(path) -> dict[str, DocType]` relit ce fichier ; à l'import dans un projet, un type de même nom est renommé avec un suffixe numérique sauf demande explicite de remplacement.
+`export_doc_types(types: dict[str, DocType], path)` écrit `{schema_version, doc_types}` ; `library.export_library(path, types, checks, name, version, description)` écrit une bibliothèque complète (voir SDD_REQTRACK_FR_0640_a), les vérifications du projet y devenant génériques (documents retirés) ; `import_doc_types(path) -> dict[str, DocType]` relit ce fichier ; à l'import dans un projet, un type de même nom est renommé avec un suffixe numérique sauf demande explicite de remplacement.
 
 [Source] AL_REQTRACK_FR_0020_a
 
@@ -149,9 +149,61 @@ Le module `guard.py` tient l'ensemble des chemins protégés (chemins résolus p
 
 [Exigence] SDD_REQTRACK_FR_0100_a : Schéma du fichier projet
 
-Le fichier projet respecte le schéma suivant (extrait) : `schema_version: 1` ; `project: {name, version, description}` ; `settings: {propagate_status: bool, cache_dir: ".reqtrack_cache", fail_on: "error"}` ; `plugins: [module]` ; `doc_types: {NOM: {role, extractor, extractor_options, ignore_lines: [{pattern, flags}], scope_start, scope_end, element: {start: {pattern, flags}, end}, references: [{name, pattern, flags, item_pattern, kind}], attributes: [{name, pattern, flags, multiple, split}], revision, verdict_attribute, verdict_map, date_attribute, derived: {marker, justification_attribute}}}` ; `documents: [{alias, path, type, description}]` ; `links: [{downstream, upstream, kind}]` ; `checks: [{name, kind, severity, documents, params}]` ; `reports: [ReportSpec]`. Une expression peut être écrite sous forme abrégée (chaîne seule) équivalente à `{pattern: chaîne, flags: [MULTILINE]}`.
+Le fichier projet respecte le schéma suivant (extrait) : `schema_version: 1` ; `project: {name, version, description}` ; `settings: {propagate_status: bool, cache_dir: ".reqtrack_cache", fail_on: "error"}` ; `plugins: [module]` ; `libraries: [chemin]` ; `doc_types: {NOM: {params: {nom: {description, default}}, role, extractor, extractor_options, ignore_lines: [{pattern, flags}], scope_start, scope_end, element: {start: {pattern, flags}, end}, references: [{name, pattern, flags, item_pattern, kind}], attributes: [{name, pattern, flags, multiple, split}], revision, verdict_attribute, verdict_map, date_attribute, derived: {marker, justification_attribute}}}` ; `documents: [{alias, path, type, modifies, description, params}]` ; `links: [{downstream, upstream, kind}]` ; `checks: [{name, kind | use, severity, documents, params}]` ; `reports: [ReportSpec]`. Une expression peut être écrite sous forme abrégée (chaîne seule) équivalente à `{pattern: chaîne, flags: [MULTILINE]}`.
 
 [Source] AL_REQTRACK_FR_0210_a
+
+[Exigence] SDD_REQTRACK_FR_0630_a : Paramètres d'un type et instanciation
+
+Un paramètre est cité dans n'importe quel texte d'un type sous la forme `{{nom}}` (`library.PARAM_RE = \{\{\s*([A-Za-z_]\w*)\s*\}\}`). `type_placeholders(dt) -> set[str]` relève les noms cités dans `dt.to_dict()`, récursivement. `instantiate(dt, values, path) -> DocType` :
+1. complète `values` par les valeurs par défaut des paramètres déclarés ;
+2. lève `ProjectError` pour un paramètre inconnu (`path.params.<nom>`), un paramètre obligatoire sans valeur (même chemin) ou un paramètre cité mais non déclaré ;
+3. remplace chaque citation dans toutes les chaînes de `dt.to_dict()`, clés comprises ;
+4. reconstruit le type par `DocType.from_dict` : le type obtenu est concret, sans paramètres.
+
+La valeur est insérée telle quelle : c'est un fragment d'expression régulière, écrit comme tel par l'utilisateur. Les groupes nommés (`id`, `title`, `refs`…) sont écrits dans le type. Un type sans paramètre est rendu tel quel.
+
+[Source] AL_REQTRACK_FR_0280_a
+
+[Exigence] SDD_REQTRACK_FR_0640_a : Chargement des bibliothèques et résolution des noms
+
+`Library(name, version, description, path: Path|None, doc_types: dict[str, DocType], checks: dict[str, GenericCheck], standard: bool)` ; `GenericCheck(name, kind, severity = "error", params: dict, description)`. Une bibliothèque est un fichier YAML `{schema_version, library: {name, version, description}, doc_types, checks: {NOM: {description, kind, severity, params}}}` ; un fichier d'exportation de types (`{schema_version, doc_types}`) est aussi une bibliothèque.
+
+`load_library(path)` lève `ProjectError` avec le chemin de clé du défaut. `load_libraries(project)` charge `project.libraries`, chemins relatifs au répertoire du projet, dans `project.loaded_libraries` ; une erreur est rangée dans `project.library_errors` sans interrompre le chargement du projet. `project_io.load_project` l'appelle, de même que l'IHM après une modification de la liste.
+
+Résolution : `available_types(project)` et `available_checks(project)` rendent `{nom: Entry(objet, library)}` (`library` vaut `None` pour le projet) en parcourant le projet, les bibliothèques chargées dans l'ordre de déclaration, puis `standard_library()` ; le premier nom trouvé l'emporte. `masked(project)` liste les noms d'une bibliothèque masqués par une bibliothèque précédente. `document_type(project, doc)` instancie le type du document avec `doc.params` (chemin `documents[i]`). `document_types(project) -> dict[alias, DocType]` ignore les documents en erreur. Ces types concrets remplacent `project.doc_types[doc.type]` dans l'orchestrateur, le cache (dont la clé hache le type concret : un changement de bibliothèque ou de paramètre invalide la capture), le graphe, la conversion JUnit, la vue d'ensemble et l'IHM.
+
+Validation (`project_io.validate_project`) :
+
+| Défaut | Chemin de clé | Sévérité |
+|---|---|---|
+| Bibliothèque absente ou invalide, règle invalide d'un de ses types | `libraries[i]` | erreur |
+| Nom déjà fourni par une bibliothèque précédente | `libraries[i]` | avertissement |
+| Type inconnu | `documents[i].type` | erreur |
+| Paramètre inconnu ou obligatoire sans valeur | `documents[i].params.<nom>` | erreur |
+| Règle invalide du type générique instancié | `documents[i].type` | erreur |
+| Paramètre cité mais non déclaré | `doc_types.<nom>.params` | erreur |
+
+`export_library(path, types, checks, name, version, description)` écrit la bibliothèque par la garde d'écriture.
+
+[Source] AL_REQTRACK_FR_0280_a, AL_REQTRACK_FR_0020_a, AL_REQTRACK_FR_0210_a
+
+[Exigence] SDD_REQTRACK_FR_0650_a : Bibliothèque standard
+
+`core.stdlib.STANDARD_LIBRARY` est une chaîne YAML embarquée dans le code, sans fichier de données à empaqueter ; `standard_library()` la lit une fois. Elle fournit :
+
+| Type | Rôle | Paramètres (défaut) |
+|---|---|---|
+| `EXIGENCE_BALISEE` | exigence | `balise` (Exigence), `identifiant`, `source` (jeton d'identifiant), `fin` (titre Markdown suivant) |
+| `PLAN_TEST_BALISE` | test | `balise` (Test), `identifiant`, `source`, `fin` |
+| `RAPPORT_TEST_BALISE` | résultat | `balise` (Test), `identifiant`, `fin` |
+| `RESULTATS_JUNIT` | résultat | `reference` (motif de l'identifiant du cas cité par une propriété) |
+
+`EXIGENCE_BALISEE` capture `[Source]` (nature couvre), les attributs `justification` et `derivee`, la révision `_x` et le marqueur de dérivée `[Source] Dérivée`. `PLAN_TEST_BALISE` capture `[Source]` (nature vérifie) et `[Méthode]`, découpée. `RAPPORT_TEST_BALISE` capture `[Resultat]` et `[Justification]` ; ses verdicts sont PASS, FAIL, OK, KO et NE. `RESULTATS_JUNIT` lit les cas d'un rapport JUnit XML (extracteur `junit`).
+
+Vérifications : `SOURCE_OBLIGATOIRE`, `DERIVEES_JUSTIFIEES`, `DERIVEES_COHERENTES`, `JUSTIFICATION_PRESENTE`, `JUSTIFICATION_IADT`, `METHODE_IADT`, `METHODE_DANS_JUSTIFICATION`, `VERDICT_PASS_FAIL`, `JUSTIFICATION_ECHEC`. Le projet `docs/reqtrack_docs.rqtk.yaml` n'utilise que ces types et ces vérifications.
+
+[Source] AL_REQTRACK_FR_0280_a
 
 ### 3.4 Extracteurs
 
@@ -328,15 +380,21 @@ Pour chaque élément aval, chaque référence de nature `k` est recherchée dan
 
 [Exigence] SDD_REQTRACK_FR_0250_a : Anomalies et vérifications intégrées
 
-`Issue(severity: "error"|"warning"|"info", code, doc, element, message, location)`. Registre `CHECKS: dict[kind, func(ctx, spec) -> Iterable[Issue]]` alimenté par `register_check`. Vérifications intégrées exécutées systématiquement : `duplicate_id` (erreur), `unknown_reference` (erreur), `obsolete_reference` (avertissement), `uncovered` (avertissement ; non émis pour un lien `résultat` dont l'amont est un document de rôle `test`, couvert par `test_without_result`), `derived` (information : éléments DERIVED_JUSTIFIED, et éléments DERIVED_UNDECLARED ou DERIVED_UNJUSTIFIED des documents hors du périmètre d'une vérification `derived_justified`), `document_cycle` (erreur), `test_without_result` (avertissement). Les anomalies sont triées par sévérité, document, position.
+`Issue(severity: "error"|"warning"|"info", code, doc, element, message, location)`. Registre `CHECKS: dict[kind, func(ctx, spec) -> Iterable[Issue]]` alimenté par `register_check`. Vérifications intégrées exécutées systématiquement : `duplicate_id` (erreur), `unknown_reference` (erreur), `obsolete_reference` (avertissement), `uncovered` (avertissement ; non émis pour un lien `résultat` dont l'amont est un document de rôle `test`, couvert par `test_without_result`), `derived` (information : éléments DERIVED_JUSTIFIED, et éléments DERIVED_UNDECLARED ou DERIVED_UNJUSTIFIED des documents hors du périmètre d'une vérification `derived_justified`, vérifications génériques résolues par `library.resolve_check`), `document_cycle` (erreur), `test_without_result` (avertissement). Les anomalies sont triées par sévérité, document, position.
 
 [Source] AL_REQTRACK_FR_0080_a
 
 [Exigence] SDD_REQTRACK_FR_0260_a : Vérifications déclaratives
 
-Types fournis, paramètres dans `params` : `id_pattern {pattern}` (fullmatch de l'identifiant) ; `attribute_required {attribute, when_attribute?, when_pattern?}` (avec `when_attribute`, seuls les éléments dont une valeur de cet attribut correspond entièrement à `when_pattern`, par défaut `.+`, sont contrôlés : par exemple une justification obligatoire pour tout verdict `FAIL`) ; `attribute_pattern {attribute, pattern}` (fullmatch de chaque valeur) ; `attribute_values {attribute, values}` ; `reference_required {kind?, allow_derived = false}` (si `allow_derived`, les éléments DERIVED_JUSTIFIED sont exemptés) ; `derived_justified {}` (anomalie pour chaque élément DERIVED_UNDECLARED ou DERIVED_UNJUSTIFIED, sévérité de la spécification) ; `derived_consistency {}` (anomalie pour chaque élément INCONSISTENT, sévérité recommandée `warning`) ; `attribute_consistency {attribute, upstream_attribute, split = "[,;\s]+", mode = "subset"|"intersect"}` : pour chaque arête montante, les valeurs découpées de l'attribut aval doivent être incluses dans (subset) ou intersecter (intersect) celles de l'attribut amont. Une exception dans une vérification produit une anomalie `check_failure`.
+Types fournis, paramètres dans `params` : `id_pattern {pattern}` (fullmatch de l'identifiant) ; `attribute_required {attribute, when_attribute?, when_pattern?}` (avec `when_attribute`, seuls les éléments dont une valeur de cet attribut correspond entièrement à `when_pattern`, par défaut `.+`, sont contrôlés : par exemple une justification obligatoire pour tout verdict `FAIL`) ; `attribute_pattern {attribute, pattern}` (fullmatch de chaque valeur) ; `attribute_values {attribute, values}` ; `reference_required {kind?, allow_derived = false}` (si `allow_derived`, les éléments DERIVED_JUSTIFIED sont exemptés) ; `derived_justified {}` (anomalie pour chaque élément DERIVED_UNDECLARED ou DERIVED_UNJUSTIFIED, sévérité de la spécification) ; `derived_consistency {}` (anomalie pour chaque élément INCONSISTENT, sévérité recommandée `warning`) ; `attribute_consistency {attribute, upstream_attribute, split = "[,;\s]+", mode = "subset"|"intersect"}` : pour chaque arête montante, les valeurs découpées de l'attribut aval doivent être incluses dans (subset) ou intersecter (intersect) celles de l'attribut amont. Une exception dans une vérification produit une anomalie `check_failure`. Avant son exécution, une vérification qui cite une vérification générique (`use`) est rendue concrète par `library.resolve_check` (SDD_REQTRACK_FR_0660_a).
 
 [Source] AL_REQTRACK_FR_0080_a
+
+[Exigence] SDD_REQTRACK_FR_0660_a : Vérifications génériques
+
+`resolve_check(project, spec) -> CheckSpec` : une spécification sans `use` est rendue telle quelle. Sinon, la vérification générique est recherchée par `available_checks` ; un nom inconnu lève `ProjectError` (`checks[i].use`). La vérification concrète prend la nature de la générique, ses paramètres complétés ou remplacés par ceux de la spécification, la sévérité de la spécification si elle est renseignée et sinon celle de la générique, les documents de la spécification, et pour nom celui de la spécification, à défaut la description de la générique. La validation signale un nom inconnu (`checks[i].use`), un paramètre obligatoire de la nature sans valeur après redéfinition (`checks[i].params.<nom>`) et une sévérité invalide après résolution.
+
+[Source] AL_REQTRACK_FR_0280_a, AL_REQTRACK_FR_0080_a
 
 [Exigence] SDD_REQTRACK_FR_0270_a : Verdicts et statut des tests
 
@@ -475,7 +533,7 @@ Les constructeurs d'éléments ont deux colonnes supplémentaires :
 
 [Exigence] SDD_REQTRACK_FR_0420_a : Commandes
 
-`cli.main(argv=None) -> int`, option globale `--verbose`. `main` appelle d'abord `robust_output()`. Redirigées vers un fichier ou un tube, la sortie standard et la sortie d'erreur sont alors écrites en UTF-8 : sous Windows, Python écrirait sinon en cp1252, que l'exécutable ignore `PYTHONIOENCODING` ou non, et un caractère venu d'un document, comme « ≥ », interromprait la commande. Sur un terminal, l'encodage est conservé avec remplacement des caractères non représentables. Un flux absent (exécutable fenêtré) est ignoré. `analyse PROJET [--no-cache] [--fail-on error|warning|info|never] [--quiet]` : affiche par lien la couverture et le nombre d'anomalies par sévérité. `report PROJET (--preset NOM | --spec FICHIER | --name NOM) [--format F] [-o SORTIE] [--param clé=valeur] [--no-cache]` (sortie par défaut : `output` de la spécification, relatif au répertoire du projet ; `--format` prioritaire sur le format de la spécification ; paramètre inconnu refusé). `presets`. `init FICHIER`. `junit2md XML -o SORTIE --id-pattern REGEX [--title T] [--version V] [--date D] [--force] [--project PROJET] [--template FICHIER]` (`--template` : gabarit d'entrée lu dans un fichier ; avec `--project`, les documents déclarés du projet sont protégés par la garde, même avec `--force`). `snapshot PROJET -o FICHIER`. `diff PROJET INSTANTANÉ`. `gui [PROJET]` lance l'IHM (`gui.app.main`), également installée comme commande `reqtrack-gui`. Codes : 0, 1 si anomalie de sévérité au moins égale au seuil, 2 sur `ReqtrackError` ou argument invalide (message sur la sortie d'erreur).
+`cli.main(argv=None) -> int`, option globale `--verbose`. `main` appelle d'abord `robust_output()`. Redirigées vers un fichier ou un tube, la sortie standard et la sortie d'erreur sont alors écrites en UTF-8 : sous Windows, Python écrirait sinon en cp1252, que l'exécutable ignore `PYTHONIOENCODING` ou non, et un caractère venu d'un document, comme « ≥ », interromprait la commande. Sur un terminal, l'encodage est conservé avec remplacement des caractères non représentables. Un flux absent (exécutable fenêtré) est ignoré. `analyse PROJET [--no-cache] [--fail-on error|warning|info|never] [--quiet]` : affiche par lien la couverture et le nombre d'anomalies par sévérité. `report PROJET (--preset NOM | --spec FICHIER | --name NOM) [--format F] [-o SORTIE] [--param clé=valeur] [--no-cache]` (sortie par défaut : `output` de la spécification, relatif au répertoire du projet ; `--format` prioritaire sur le format de la spécification ; paramètre inconnu refusé). `presets`. `init FICHIER`. `junit2md XML -o SORTIE --id-pattern REGEX [--title T] [--version V] [--date D] [--force] [--project PROJET] [--template FICHIER]` (`--template` : gabarit d'entrée lu dans un fichier ; avec `--project`, les documents déclarés du projet sont protégés par la garde, même avec `--force`). `snapshot PROJET -o FICHIER`. `diff PROJET INSTANTANÉ`. `library [PROJET]` : pour chaque bibliothèque du projet puis pour la bibliothèque standard (seule si aucun projet n'est donné), nom, version et fichier ; ses types avec rôle, paramètres et valeurs par défaut ; ses vérifications avec nature, sévérité et description ; erreurs de chargement et noms masqués. `gui [PROJET]` lance l'IHM (`gui.app.main`), également installée comme commande `reqtrack-gui`. Codes : 0, 1 si anomalie de sévérité au moins égale au seuil, 2 sur `ReqtrackError` ou argument invalide (message sur la sortie d'erreur).
 
 [Source] AL_REQTRACK_FR_0150_a
 
@@ -489,7 +547,7 @@ Les constructeurs d'éléments ont deux colonnes supplémentaires :
 
 [Exigence] SDD_REQTRACK_FR_0440_a : Onglet Projet
 
-Champs nom, version, description, case « propager les statuts » ; `ttk.Treeview` des documents (alias, type, chemin, nombre d'éléments, état) avec boutons Ajouter (sélection de fichier), Modifier, Supprimer, Ouvrir ; le sélecteur de « Ajouter » et le bouton « … » du dialogue de document sont filtrés par `widgets.document_filetypes()` : « Documents pris en charge » (toutes les extensions de `extractors.supported_extensions()`, modules d'extension compris), une entrée par extracteur, puis « Tous les fichiers » ; le dossier initial est celui du fichier courant, résolu par rapport au dossier du projet, sinon le dossier du projet ; le chemin choisi est enregistré relatif au projet par `portable_path` ; `Treeview` des liens (aval, nature, amont) avec ajout par listes déroulantes ; liste des types avec Nouveau, Éditer, Dupliquer, Supprimer.
+Champs nom, version, description, case « propager les statuts » ; `ttk.Treeview` des documents (alias, type, chemin, nombre d'éléments, état) avec boutons Ajouter (sélection de fichier), Modifier, Supprimer, Ouvrir ; le sélecteur de « Ajouter » et le bouton « … » du dialogue de document sont filtrés par `widgets.document_filetypes()` : « Documents pris en charge » (toutes les extensions de `extractors.supported_extensions()`, modules d'extension compris), une entrée par extracteur, puis « Tous les fichiers » ; le dossier initial est celui du fichier courant, résolu par rapport au dossier du projet, sinon le dossier du projet ; le chemin choisi est enregistré relatif au projet par `portable_path` ; `Treeview` des liens (aval, nature, amont) avec ajout par listes déroulantes ; liste des types avec Nouveau, Éditer, Dupliquer, Supprimer. Les boutons d'une liste sont placés avant elle et restent visibles quelle que soit la largeur de la fenêtre ; les listes des liens et des types occupent chacune la moitié de la largeur.
 
 [Source] AL_REQTRACK_FR_0170_a
 
@@ -501,7 +559,7 @@ Champs nom, version, description, case « propager les statuts » ; `ttk.Treevie
 
 [Exigence] SDD_REQTRACK_FR_0460_a : Onglet Vérifications
 
-`Treeview` des vérifications (nom, type, sévérité, documents) ; formulaire dynamique construit d'après le descripteur de paramètres déclaré par chaque type de vérification du registre. La liste des documents visés suit les modifications de l'onglet Projet (`App.project_edited` appelle `project_edited()` des autres onglets) en conservant la sélection.
+`Treeview` des vérifications (nom, type, sévérité, documents, origine) ; formulaire dynamique construit d'après le descripteur de paramètres déclaré par chaque type de vérification du registre. « Depuis une bibliothèque… » choisit une vérification générique (description affichée) : le formulaire est prérempli de ses paramètres, sa nature est figée, et seuls les paramètres et la sévérité modifiés sont enregistrés comme redéfinitions (`use`). « Copier dans le projet » remplace une vérification `use` par sa vérification concrète. La liste des documents visés suit les modifications de l'onglet Projet (`App.project_edited` appelle `project_edited()` des autres onglets) en conservant la sélection.
 
 [Source] AL_REQTRACK_FR_0170_a
 
@@ -569,4 +627,19 @@ La colonne « Section » et le nombre de révisions s'ajoutent à l'onglet Élé
 Les cartes ouvrent l'onglet correspondant ; la carte des dérivés ouvre l'onglet Éléments filtré sur la dérivation. Au premier affichage, le tableau de bord est redessiné dès que son canevas reçoit sa taille : le dessin fait à la sélection de l'onglet, avant cette taille, utilise la largeur minimale. Ensuite, il est redessiné 150 ms après un redimensionnement de plus de 40 px. Un appel différé (`Debouncer`) est annulé à la destruction de son widget.
 
 [Source] AL_REQTRACK_FR_0270_a, AL_REQTRACK_FR_0260_a, AL_REQTRACK_FR_0250_a
+
+[Exigence] SDD_REQTRACK_FR_0670_a : IHM des bibliothèques
+
+Onglet Projet :
+- la liste des types montre tous les types disponibles avec leur origine (Projet, nom de la bibliothèque, Standard) et leurs paramètres, suivis de `?` s'ils ont une valeur par défaut ; les types de bibliothèque sont grisés ;
+- « Modifier… » sur un type de bibliothèque propose de le copier dans le projet sous le même nom (`copy_type_to_project`), copie qui le masque pour ce projet, puis ouvre l'éditeur sur la copie ; « Dupliquer » crée une variante d'un type de toute origine sous un nouveau nom ;
+- « Supprimer » n'agit que sur un type du projet ; si ce type masquait un type de bibliothèque, celui-ci reprend sa place, y compris pour les documents qui l'utilisent ;
+- « Bibliothèques… » ouvre `LibrariesDialog` (`gui/library_dialog.py`) : liste (fichier, nom, version, types, vérifications, état), boutons Ajouter (sélecteur filtré sur YAML, chemin rendu relatif au projet par `portable_path`, doublon et fichier illisible refusés), Retirer, Monter, Descendre ; la bibliothèque standard est affichée en dernier, fixe ; à la validation, `set_libraries` remplace la liste et recharge les bibliothèques ;
+- la liste déroulante des types du dialogue de document propose tous les types disponibles ; si le type choisi a des paramètres, `ask_params` (`ParamDialog`, un `ParamSpec` par `TypeParam`) demande leurs valeurs, préremplies par les valeurs du document ou les valeurs par défaut ; seules les valeurs différentes du défaut sont enregistrées ; le bouton « Paramètres… » les modifie ensuite ; un changement de type ne garde que les valeurs que le nouveau type déclare ; la liste des documents a une colonne Paramètres.
+
+Éditeur de type : page « Paramètres » (`ParamList` : nom, description, valeur par défaut, case « obligatoire » ; nom unique, formé de lettres, chiffres et `_`) ; les paramètres cités mais non déclarés refusent OK ; la règle de structure du type est conservée telle quelle. La page Essai a un champ « Valeurs des paramètres » (`{clé: valeur, …}`), prérempli avec les valeurs du premier document du projet qui utilise le type ; l'essai porte sur le type instancié. `flow_mapping` met entre apostrophes une valeur qui ne se relirait pas à l'identique (par exemple `###`).
+
+Menu Outils et bouton « Exporter… » : « Exporter vers une bibliothèque » écrit par `export_library` les types du projet et, sur confirmation, ses vérifications résolues puis rendues génériques (`unique_check_names` : nom de la générique citée, sinon nom de la vérification ; documents retirés). La garde protège les documents déclarés.
+
+[Source] AL_REQTRACK_FR_0170_a
 

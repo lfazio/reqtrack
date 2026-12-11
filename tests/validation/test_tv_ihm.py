@@ -2,7 +2,7 @@
 virtuel ; chaque démonstration enregistre des captures d'écran (``$REQTRACK_SHOTS``).
 
 TV_REQTRACK_0020_a, TV_REQTRACK_0090_a, TV_REQTRACK_0270_a, TV_REQTRACK_0280_a, TV_REQTRACK_0290_a,
-TV_REQTRACK_0300_a, TV_REQTRACK_0320_a, TV_REQTRACK_0380_a.
+TV_REQTRACK_0300_a, TV_REQTRACK_0320_a, TV_REQTRACK_0380_a, TV_REQTRACK_0480_a.
 """
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ pytest.importorskip("tkinter")
 
 from reqtrack import system                                                      # noqa: E402
 from reqtrack.compat import read_text, yaml_load                                  # noqa: E402
+from reqtrack.core import library as libs                                      # noqa: E402
 from reqtrack.core.model import CheckSpec                            # noqa: E402
 from reqtrack.core.project_io import load_project                                 # noqa: E402
 from reqtrack.i18n import tr                                                      # noqa: E402
@@ -56,9 +57,17 @@ def test_TV_REQTRACK_0020_a_user_preferences(make_app, tmp_path, screenshot):
 def test_TV_REQTRACK_0090_a_type_library(make_app, docs_copy, tmp_path, expected_docs):
     app = make_app()
     assert app.open_project(docs_copy)
+    project_tab = app.tab("project")
+    # les types de bibliothèque qu'utilisent les documents sont copiés dans le projet, puis exportés
+    used = {d.type for d in app.project.documents}
+    for name in sorted(used):
+        project_tab.copy_type_to_project(name)
+    srs = app.project.document("SRS")
+    srs_type, srs_params = srs.type, dict(srs.params)
     exported = app.export_types(tmp_path / "types.yaml")
-    assert exported and set(yaml_load(read_text(exported))["doc_types"]) == set(app.project.doc_types)
+    assert exported and set(yaml_load(read_text(exported))["doc_types"]) == used == set(app.project.doc_types)
     original = {n: t.to_dict() for n, t in app.project.doc_types.items()}
+    assert app.save_project()                               # projet (copie) enregistré avec ses types
 
     app.new_project()
     assert app.project.doc_types == {}
@@ -67,13 +76,14 @@ def test_TV_REQTRACK_0090_a_type_library(make_app, docs_copy, tmp_path, expected
     assert {n: t.to_dict() for n, t in app.project.doc_types.items()} == original        # identiques
     # utilisables immédiatement : un document SRS déclaré avec le type importé est analysé
     project_tab = app.tab("project")
-    project_tab.add_document(docs_copy.parent / "SRS_REQTRACK.md", alias="SRS", doc_type="SRS")
+    project_tab.add_document(docs_copy.parent / "SRS_REQTRACK.md", alias="SRS", doc_type=srs_type,
+                             params=srs_params)
     worst = (app.run_analysis(), pump_until(app, lambda: not app.analysing))[1]
     assert len(app.result.graph.elements("SRS")) == expected_docs["elements"]["SRS"]
     assert worst < MAX_EVENT_S
     # conflit de nom : renommage
     names = app.import_types(exported)
-    assert names["SRS"] == "SRS_2" and set(app.project.doc_types) >= {"SRS", "SRS_2"}
+    assert names[srs_type] == f"{srs_type}_2" and set(app.project.doc_types) >= {srs_type, f"{srs_type}_2"}
 
 
 # --------------------------------------------------------------------------- TV_0270
@@ -306,7 +316,7 @@ def test_TV_REQTRACK_0300_a_regex_tester(make_app, tmp_path, screenshot, expecte
     copy = tmp_path / source.name
     shutil.copy2(source, copy)
     before = fingerprints([source])
-    pattern = load_project(ROOT / "docs" / "reqtrack_docs.rqtk.yaml", plugins=False).doc_types["SRS"].element.start
+    pattern = libs.document_types(load_project(ROOT / "docs" / "reqtrack_docs.rqtk.yaml", plugins=False))["SRS"].element.start
     app = make_app()
     app.select_tab("regex")
     tab = app.tab("regex")
@@ -407,3 +417,77 @@ def test_TV_REQTRACK_0380_a_derived_in_interface(make_app, tmp_path, screenshot)
     assert texts == [tr("gui.vcycle.derived", justified=justified, unjustified=unjustified)]   # 1 / 3
     assert "box:DN" in canvas.gettags(canvas.find_withtag("derived")[0])
     screenshot(app, "TV_0380_cycle_en_v")
+
+
+# --------------------------------------------------------------------------- TV_0480
+def test_TV_REQTRACK_0480_a_libraries_in_interface(make_app, demo_copy, tmp_path, screenshot):
+    """Bibliothèques, paramètres de document, vérification de bibliothèque, copie et exportation,
+    entièrement par l'interface (aucune édition du YAML)."""
+    pytest.importorskip("docx")
+    pytest.importorskip("pdfplumber")
+    from vtools import ESSAIS_LIBRARY, RECETTE_DOC, declared_documents
+    base = demo_copy.parent
+    write(base / "bibliotheque.yaml", ESSAIS_LIBRARY)
+    write(base / "recette.md", RECETTE_DOC)
+    documents = declared_documents(demo_copy) + [base / "recette.md"]
+    before = fingerprints(documents)
+    app = make_app(demo_copy)
+    tab = app.tab("project")
+
+    # 1. la bibliothèque est ajoutée par « Bibliothèques… » ; l'origine des types est affichée
+    dialog = tab.libraries_dialog(modal=False)
+    assert dialog.add_library(base / "bibliotheque.yaml") == "bibliotheque.yaml"
+    screenshot(dialog, "TV_0480_bibliotheques")
+    assert dialog.ok() is True
+    tab.set_libraries(dialog.result)
+    origins = {row[0]: str(row[1]) for row in tab.types.rows()}
+    assert origins["SPECIFICATION_WORD"] == tr("gui.library.origin_project")
+    assert origins["ESSAIS_GENERIQUE"] == "Essais partagés" and origins["PLAN_TEST_BALISE"] == "Standard"
+
+    # 2. document d'un type générique, avec ses paramètres ; essai du type depuis l'éditeur
+    form = tab.document_dialog(path=str(base / "recette.md"), modal=False)
+    form.set("type", "ESSAIS_GENERIQUE")
+    assert form.ok() is True
+    params = tab.params_dialog("ESSAIS_GENERIQUE", modal=False)
+    params.form.set_value("prefixe", "REC")
+    params.form.set_value("niveau", "###")
+    screenshot(params, "TV_0480_parametres_document")
+    assert params.ok() is True
+    values = {k: v for k, v in params.result.items() if v != libs.find_type(app.project, "ESSAIS_GENERIQUE").params[k].default}
+    tab.add_document(form.result["path"], form.result["alias"], form.result["type"], params=values)
+    tab.add_link("RECETTE", "CONC", "vérifie")
+    assert tab.documents.rows()[-1][6] == "prefixe=REC, niveau=###"
+
+    # 3. vérification de la bibliothèque, sévérité redéfinie ; l'analyse applique les valeurs saisies
+    checks = app.tab("checks")
+    checks.set_documents(["RECETTE"])
+    checks.add_from_library("METHODE_OBLIGATOIRE")
+    checks.severity.set("warning")
+    checks.on_apply()
+    assert app.project.checks[-1] == CheckSpec("", "warning", ["RECETTE"], {}, "", "METHODE_OBLIGATOIRE")
+    app.select_tab("checks")
+    screenshot(app, "TV_0480_verification_bibliotheque")
+    assert app.save_project_as(demo_copy)
+    open_and_analyse(app, demo_copy, use_cache=False)
+    assert [e.id for e in app.result.graph.elements("RECETTE")] == ["REC-01", "REC-02"]
+    assert [(i.element, i.severity) for i in app.result.issues if i.check == "Méthode d'essai renseignée"] == \
+        [("REC-02", "warning")]
+
+    # 4. type de bibliothèque copié dans le projet puis adapté ; essai avec des valeurs ; exportation
+    app.select_tab("project")
+    tab.copy_type_to_project("ESSAIS_GENERIQUE")
+    editor = tab.type_editor("ESSAIS_GENERIQUE", modal=False)
+    assert editor.trial_params.get() == "{prefixe: REC, niveau: '###'}"   # valeurs du 1er document du type
+    assert editor.try_document(base / "recette.md") is True
+    pump_until(editor, lambda: editor.trial_worker.finished)
+    assert [e.id for e in editor.trial_elements] == ["REC-01", "REC-02"]
+    editor.role.set("exigence")
+    screenshot(editor, "TV_0480_type_copie")
+    assert editor.ok() is True
+    tab.replace_type("ESSAIS_GENERIQUE", editor.result)
+    assert libs.type_origin(app.project, "ESSAIS_GENERIQUE") is None
+    assert libs.load_library(base / "bibliotheque.yaml").doc_types["ESSAIS_GENERIQUE"].role == "test"
+    exported = app.export_types(tmp_path / "exportee.yaml", checks=True)
+    again = libs.load_library(exported)
+    assert again.doc_types["ESSAIS_GENERIQUE"].role == "exigence" and "METHODE_OBLIGATOIRE" in again.checks
+    assert fingerprints(documents) == before

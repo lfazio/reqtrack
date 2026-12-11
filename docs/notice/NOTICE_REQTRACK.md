@@ -120,12 +120,13 @@ L'onglet Projet présente :
   vérification vers l'amont ;
 - les documents ;
 - les liens ;
-- les types de documents.
+- les types de documents, ceux du projet et ceux des bibliothèques (section 4.4).
 
 Pour chaque document, le tableau donne le nombre d'éléments capturés et l'état de la dernière
 analyse. Les boutons ont les effets suivants :
 
 - « Ajouter » et « Modifier… » ouvrent le dialogue ci-dessous ;
+- « Paramètres… » saisit les valeurs des paramètres d'un type générique (section 4.4) ;
 - « Ouvrir » ouvre le document dans l'application associée du système, en lecture ;
 - « Voir les éléments » affiche ses éléments dans l'onglet Éléments.
 
@@ -149,8 +150,10 @@ plan d'essais (aval) vérifie la conception (amont).
 ### 4.3 Types de documents
 
 Un type de document regroupe les règles de capture communes à plusieurs documents. « Nouveau »,
-« Modifier… » et « Dupliquer » ouvrent l'éditeur. « Importer… » et « Exporter… » échangent des
-types entre projets ; un nom déjà utilisé est renommé à l'import.
+« Modifier… » et « Dupliquer » ouvrent l'éditeur. « Importer… » copie dans le projet les types
+d'un fichier exporté ou d'une bibliothèque ; un nom déjà utilisé est renommé. « Exporter… »
+écrit les types du projet, et sur demande ses vérifications, dans une bibliothèque (section
+4.4).
 
 La page **Général** porte les champs suivants :
 
@@ -179,6 +182,8 @@ Le bouton « Appliquer » enregistre la règle sélectionnée.
 
 ![Éditeur de type, page Références et attributs](captures/04_type_regles.png)
 
+La page **Paramètres** déclare les paramètres d'un type générique (section 4.4).
+
 La page **Essai** applique le type, tel qu'il est saisi, à un document choisi. Elle affiche les
 éléments capturés avec leur localisation, leurs références et leurs attributs. C'est le moyen
 le plus rapide de mettre au point un type.
@@ -187,7 +192,71 @@ le plus rapide de mettre au point un type.
 
 Le bouton OK reste refusé tant qu'une expression est invalide ou qu'un nom manque.
 
-### 4.4 Titres, sections et documents Word révisés
+### 4.4 Types et vérifications partagés : bibliothèques
+
+Un même format de document sert souvent à plusieurs documents, et à plusieurs projets. Plutôt
+que de recopier un type pour chacun, on le rend **générique** : ses expressions citent des
+**paramètres**, écrits `{{nom}}`, et chaque document qui l'utilise donne ses propres valeurs.
+Par exemple, le type standard `EXIGENCE_BALISEE` capture les lignes
+`[{{balise}}] {{identifiant}} : titre` ; la documentation de REQTRACK l'utilise pour son
+expression de besoin, sa spécification et ses deux dossiers de conception, chacun avec son
+motif d'identifiant. Un paramètre sans valeur par défaut est obligatoire. Sa valeur est un
+morceau d'expression régulière, inséré tel quel.
+
+Les types et les vérifications génériques se rangent dans des **bibliothèques** : des fichiers
+YAML partagés, que REQTRACK lit sans jamais les modifier. Un projet les déclare par le bouton
+« Bibliothèques… » de l'onglet Projet. Le dialogue montre pour chacune son nom, sa version, ses
+nombres de types et de vérifications et son état. Les boutons « Monter » et « Descendre »
+règlent l'ordre de recherche. Un nom est cherché dans le projet, puis dans les bibliothèques
+dans cet ordre, puis dans la **bibliothèque standard** fournie avec REQTRACK, toujours
+consultée en dernier. Le premier trouvé l'emporte.
+
+![Bibliothèques du projet : une bibliothèque d'équipe, puis la bibliothèque standard](captures/05b_bibliotheques.png)
+
+La liste des types indique l'origine de chacun (Projet, nom de la bibliothèque ou Standard) et
+ses paramètres ; un `?` signale un paramètre qui a une valeur par défaut. Un type de
+bibliothèque ne se modifie pas en place. « Modifier… » propose de le **copier dans le projet**
+sous le même nom ; la copie, adaptable, remplace l'original pour ce projet seulement.
+« Dupliquer » en fait une variante sous un autre nom.
+
+Quand le type choisi pour un document a des paramètres, le dialogue des paramètres s'ouvre
+après celui du document, prérempli avec les valeurs par défaut. « Paramètres… » le rouvre plus
+tard. Seules les valeurs différentes du défaut sont enregistrées ; la colonne Paramètres de la
+liste des documents les affiche.
+
+![Paramètres d'un document du type générique ESSAIS_GENERIQUE](captures/05c_parametres_document.png)
+
+La bibliothèque standard contient :
+
+| Type | Rôle | Paramètres |
+|---|---|---|
+| `EXIGENCE_BALISEE` | exigence | `balise` (Exigence), `identifiant`, `source`, `fin` |
+| `PLAN_TEST_BALISE` | test | `balise` (Test), `identifiant`, `source`, `fin` |
+| `RAPPORT_TEST_BALISE` | résultat | `balise` (Test), `identifiant`, `fin` |
+| `RESULTATS_JUNIT` | résultat | `reference`, `propriete` |
+
+et neuf vérifications : `SOURCE_OBLIGATOIRE`, `DERIVEES_JUSTIFIEES`, `DERIVEES_COHERENTES`,
+`JUSTIFICATION_PRESENTE`, `JUSTIFICATION_IADT`, `METHODE_IADT`, `METHODE_DANS_JUSTIFICATION`,
+`VERDICT_PASS_FAIL` et `JUSTIFICATION_ECHEC` (section 6). La commande `reqtrack library` les
+détaille (section 11).
+
+Pour créer une bibliothèque, on met au point les types et les vérifications dans un projet,
+puis on utilise « Exporter… » (ou le menu Outils, « Exporter vers une bibliothèque… »). Les
+vérifications exportées deviennent génériques : leurs documents sont retirés. Dans le fichier
+projet, l'ensemble s'écrit ainsi :
+
+```yaml
+libraries: [../commun/equipe.yaml]          # chemins relatifs au fichier projet
+documents:
+  - alias: SRS
+    path: SRS.md
+    type: EXIGENCE_BALISEE
+    params: {identifiant: 'SP_\d{4}_[a-z]', source: 'BU_\d{4}'}
+checks:
+  - {use: SOURCE_OBLIGATOIRE, documents: [SRS]}
+```
+
+### 4.5 Titres, sections et documents Word révisés
 
 REQTRACK reconnaît les titres de chaque document et rattache chaque élément à sa **section** :
 le chemin des titres qui l'englobent, par exemple « 2 Exigences non fonctionnelles › 2.2
@@ -216,7 +285,7 @@ original`). Dans l'exemple, la spécification Word contient trois révisions de 
 l'analyse le signale par une anomalie d'information, et chaque exigence touchée indique le
 nombre et les auteurs de ses révisions (section 7.2).
 
-### 4.5 Enregistrer
+### 4.6 Enregistrer
 
 « Enregistrer » (Ctrl+S) écrit le fichier projet YAML, et seulement lui. Un astérisque dans le
 titre de la fenêtre signale des modifications non enregistrées. Une confirmation est demandée
@@ -273,6 +342,15 @@ Le formulaire des paramètres s'adapte à la sorte choisie.
 | `derived_consistency` | Un élément déclaré dérivé ne référence pas d'élément amont. |
 | `attribute_consistency` | Les valeurs de l'attribut sont cohérentes avec celles de l'élément amont (par exemple méthode d'essai et justification). |
 
+Une vérification peut aussi venir d'une bibliothèque (section 4.4). « Depuis une
+bibliothèque… » propose les vérifications génériques disponibles, avec leur description, et
+l'applique aux documents sélectionnés. La colonne Origine l'indique. Sa sorte est fixée par la
+bibliothèque ; sa sévérité et ses paramètres peuvent être redéfinis dans le formulaire, et
+seules les valeurs qui diffèrent de celles de la bibliothèque sont enregistrées. « Copier dans
+le projet » la remplace par une vérification propre au projet, modifiable librement.
+
+![Vérification METHODE_OBLIGATOIRE de la bibliothèque, sévérité redéfinie en avertissement](captures/07b_verification_bibliotheque.png)
+
 ## 7. Analyser et explorer les résultats
 
 F5 lance l'analyse, « Annuler l'analyse » l'interrompt en conservant les résultats précédents.
@@ -306,7 +384,7 @@ L'arbre présente les éléments par document, avec :
 - la dérivation ;
 - le statut de vérification : vert pour vérifié, rouge pour échec, noir pour non exécuté ou
   non testé ;
-- la section et le nombre de révisions non acceptées (section 4.4).
+- la section et le nombre de révisions non acceptées (section 4.5).
 
 Les filtres en haut de l'onglet agissent sur l'identifiant, le titre, le texte et la section
 (expression régulière) et sur la dérivation. Le panneau de droite détaille l'élément sélectionné : texte,
@@ -528,6 +606,7 @@ l'intégration continue :
 | `reqtrack analyse PROJET [--no-cache] [--fail-on error\|warning\|info\|never]` | Couverture par lien, documents modificateurs et anomalies. |
 | `reqtrack report PROJET --preset NOM -o SORTIE [--param clé=valeur]` | Rapport type ; `--spec FICHIER` ou `--name NOM` pour un rapport personnalisé. |
 | `reqtrack presets` | Liste des rapports types. |
+| `reqtrack library [PROJET]` | Bibliothèques du projet puis bibliothèque standard : types, paramètres, vérifications, noms masqués. |
 | `reqtrack init FICHIER` | Modèle de projet commenté. |
 | `reqtrack junit2md XML -o SORTIE --id-pattern REGEX --project PROJET` | Conversion JUnit → rapport Markdown. |
 | `reqtrack snapshot PROJET -o FICHIER` | Instantané. |

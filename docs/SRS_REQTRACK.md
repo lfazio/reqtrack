@@ -192,6 +192,30 @@ L'outil doit permettre d'exporter des types de documents dans un fichier YAML et
 
 [Justification] D
 
+[Exigence] SP_REQTRACK_FR_0212_a : Types génériques paramétrés
+
+Un type de document doit pouvoir déclarer des paramètres nommés, chacun avec une description et éventuellement une valeur par défaut ; un paramètre sans valeur par défaut est obligatoire. Les expressions et les autres textes du type citent un paramètre sous la forme `{{nom}}`. Chaque document qui utilise le type doit pouvoir donner ses propres valeurs : la capture porte alors sur le type dont les paramètres sont remplacés par ces valeurs. Un paramètre inconnu, un paramètre obligatoire sans valeur ou un paramètre cité mais non déclaré doivent être signalés à la validation du projet.
+
+[Source] BU_REQTRACK_0027, BU_REQTRACK_0003
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0213_a : Bibliothèques partagées
+
+Un projet doit pouvoir déclarer des bibliothèques : fichiers YAML distincts du projet, contenant des types de documents et des vérifications génériques, désignés par un chemin relatif au projet et partageables entre plusieurs projets. Un nom de type ou de vérification est recherché d'abord dans le projet, puis dans les bibliothèques dans l'ordre de leur déclaration, puis dans la bibliothèque standard. Un type ou une vérification du projet masque ainsi l'élément de même nom d'une bibliothèque, pour ce projet seulement. Une bibliothèque absente ou invalide n'empêche pas d'ouvrir le projet, mais elle est signalée et bloque l'analyse. Une modification d'une bibliothèque doit être prise en compte par l'analyse suivante de chaque projet qui l'utilise.
+
+[Source] BU_REQTRACK_0027, BU_REQTRACK_0013
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0214_a : Bibliothèque standard
+
+L'outil doit fournir une bibliothèque standard, toujours disponible, contenant des types génériques pour les conventions balisées (exigence, plan de test, rapport de test) et pour les résultats JUnit, ainsi que les vérifications usuelles d'un cycle en V : source obligatoire, dérivées justifiées et cohérentes, justification présente et de forme I, A, D, T, méthode de test valide et incluse dans la justification, verdict valide, justification d'un échec.
+
+[Source] BU_REQTRACK_0027, BU_REQTRACK_0007
+
+[Justification] T
+
 ### 3.3 Extraction du texte
 
 [Exigence] SP_REQTRACK_FR_0301_a : Extraction DOCX
@@ -457,6 +481,14 @@ L'outil doit fournir une vérification déclarative produisant un avertissement 
 
 [Justification] T
 
+[Exigence] SP_REQTRACK_FR_0611_a : Vérifications génériques
+
+Une bibliothèque doit pouvoir contenir des vérifications génériques nommées et décrites : nature, sévérité et valeurs de paramètres, sans liste de documents. Un projet doit pouvoir appliquer une vérification générique à ses documents en la citant par son nom, et redéfinir sa sévérité et tout ou partie de ses paramètres. Une vérification générique inconnue, ou un paramètre obligatoire sans valeur après redéfinition, doivent être signalés à la validation du projet. Les vérifications propres au projet restent possibles.
+
+[Source] BU_REQTRACK_0027
+
+[Justification] T
+
 ### 3.7 Vérification et validation (cycle en V)
 
 [Exigence] SP_REQTRACK_FR_0701_a : Verdict d'un cas de test
@@ -700,6 +732,21 @@ Un clic sur un nœud doit ouvrir ses éléments, et un clic sur une flèche la m
 
 [Justification] D
 
+[Exigence] SP_REQTRACK_FR_0917_a : Bibliothèques dans l'interface
+
+L'interface doit permettre :
+- d'ajouter, de retirer et d'ordonner les bibliothèques d'un projet, et d'en voir l'état ;
+- de voir l'origine de chaque type et de chaque vérification (projet, bibliothèque, standard) ;
+- de déclarer les paramètres d'un type et d'essayer le type avec des valeurs ;
+- de donner les valeurs des paramètres d'un document ;
+- d'appliquer une vérification de bibliothèque et d'en redéfinir la sévérité et les paramètres ;
+- de copier dans le projet un type ou une vérification de bibliothèque pour l'adapter ;
+- d'exporter les types et les vérifications d'un projet vers une bibliothèque.
+
+[Source] BU_REQTRACK_0027, BU_REQTRACK_0011
+
+[Justification] D
+
 ### 3.10 Rapports
 
 [Exigence] SP_REQTRACK_FR_1001_a : Rapports types
@@ -797,6 +844,14 @@ L'outil doit fournir une commande de génération d'un rapport type ou personnal
 L'outil doit fournir une commande créant un projet YAML modèle, commenté, contenant des exemples de types de documents, de liens et de vérifications.
 
 [Source] BU_REQTRACK_0012, BU_REQTRACK_0003
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_1104_a : Consultation des bibliothèques
+
+L'outil doit fournir une commande listant les bibliothèques d'un projet, ou la seule bibliothèque standard, avec pour chacune ses types (rôle, paramètres et valeurs par défaut) et ses vérifications (nature, sévérité, description), ainsi que les erreurs de chargement et les noms masqués.
+
+[Source] BU_REQTRACK_0027, BU_REQTRACK_0012
 
 [Justification] T
 

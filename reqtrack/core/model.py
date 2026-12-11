@@ -371,9 +371,59 @@ class StructureRule:
         return cls(_opt_spec(data, "heading", path), level)
 
 
+def _scalar_text(value: Any, path: str) -> str:
+    """Valeur de paramètre : texte, nombre ou booléen écrit en YAML, ramené à une chaîne."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (str, int, float)):
+        return str(value)
+    raise ProjectError(tr("project.type", expected="str"), path)
+
+
+def _param_values(data: dict, path: str) -> dict[str, str]:
+    values = _get(data, "params", path, dict, required=False, default={})
+    return {str(k): _scalar_text(v, f"{path}.params.{k}") for k, v in values.items()}
+
+
+@dataclass
+class TypeParam:
+    """Paramètre d'un type générique, cité ``{{nom}}`` dans ses textes (SDD_REQTRACK_FR_0630_a).
+
+    Sans valeur par défaut (``default`` à None), le paramètre est obligatoire."""
+
+    name: str
+    description: str = ""
+    default: str | None = None
+
+    @property
+    def required(self) -> bool:
+        return self.default is None
+
+    def to_dict(self) -> dict:
+        out: dict = {}
+        if self.description:
+            out["description"] = self.description
+        if self.default is not None:
+            out["default"] = self.default
+        return out
+
+    @classmethod
+    def from_dict(cls, name: str, data: Any, path: str) -> "TypeParam":
+        if data is None:
+            return cls(name)
+        if isinstance(data, str):                       # forme abrégée : la description seule
+            return cls(name, data)
+        data = _mapping(data, path)
+        default = data.get("default")
+        return cls(name, str(_get(data, "description", path, required=False, default="")),
+                   None if default is None else _scalar_text(default, f"{path}.default"))
+
+
 @dataclass
 class DocType:
-    """Type de document : rôle, options d'extraction et règles de capture."""
+    """Type de document : rôle, options d'extraction et règles de capture.
+
+    ``params`` déclare les paramètres d'un type générique (SDD_REQTRACK_FR_0630_a)."""
 
     name: str
     element: ElementRule
@@ -391,9 +441,13 @@ class DocType:
     date_attribute: str | None = None
     derived: DerivedRule | None = None
     structure: StructureRule | None = None
+    params: dict[str, TypeParam] = field(default_factory=dict)
 
     def to_dict(self) -> dict:
-        out: dict = {"role": self.role}
+        out: dict = {}
+        if self.params:
+            out["params"] = {n: p.to_dict() for n, p in self.params.items()}
+        out["role"] = self.role
         if self.extractor:
             out["extractor"] = self.extractor
         if self.extractor_options:
@@ -433,8 +487,10 @@ class DocType:
         ignores = _get(data, "ignore_lines", path, list, required=False, default=[])
         derived = data.get("derived")
         structure = data.get("structure")
+        params = _get(data, "params", path, dict, required=False, default={})
         return cls(
             name=name,
+            params={str(n): TypeParam.from_dict(str(n), v, f"{path}.params.{n}") for n, v in params.items()},
             role=_get(data, "role", path, required=False, default="exigence"),
             extractor=_get(data, "extractor", path, required=False),
             extractor_options=_get(data, "extractor_options", path, dict, required=False, default={}),
@@ -462,13 +518,16 @@ class DocumentRef:
     type: str
     description: str = ""
     modifies: str = ""          # alias du document modifié (document modificateur), vide sinon
+    params: dict[str, str] = field(default_factory=dict)    # valeurs des paramètres de son type
 
     def to_dict(self) -> dict:
-        out = {"alias": self.alias, "path": self.path, "type": self.type}
+        out: dict = {"alias": self.alias, "path": self.path, "type": self.type}
         if self.modifies:
             out["modifies"] = self.modifies
         if self.description:
             out["description"] = self.description
+        if self.params:
+            out["params"] = dict(self.params)
         return out
 
     @classmethod
@@ -476,7 +535,8 @@ class DocumentRef:
         data = _mapping(data, path)
         return cls(str(_get(data, "alias", path, (str, int))), _get(data, "path", path),
                    _get(data, "type", path), _get(data, "description", path, required=False, default=""),
-                   str(_get(data, "modifies", path, (str, int), required=False, default="") or ""))
+                   str(_get(data, "modifies", path, (str, int), required=False, default="") or ""),
+                   _param_values(data, path))
 
 
 @dataclass
@@ -503,28 +563,39 @@ class Link:
 
 @dataclass
 class CheckSpec:
+    """Vérification déclarée. Avec ``use``, elle applique une vérification générique
+    (SDD_REQTRACK_FR_0660_a) : ``kind`` et ``severity`` vides sont alors ceux de la générique,
+    et ``params`` ne contient que les redéfinitions."""
+
     kind: str
     severity: str = "error"
     documents: list[str] = field(default_factory=list)
     params: dict = field(default_factory=dict)
     name: str = ""
+    use: str = ""
 
     def to_dict(self) -> dict:
         out: dict = {}
         if self.name:
             out["name"] = self.name
-        out.update({"kind": self.kind, "severity": self.severity,
-                    "documents": list(self.documents), "params": dict(self.params)})
+        if self.use:
+            out["use"] = self.use
+        if self.kind or not self.use:
+            out["kind"] = self.kind
+        if self.severity or not self.use:
+            out["severity"] = self.severity
+        out.update({"documents": list(self.documents), "params": dict(self.params)})
         return out
 
     @classmethod
     def from_dict(cls, data: Any, path: str) -> "CheckSpec":
         data = _mapping(data, path)
-        return cls(_get(data, "kind", path),
-                   _get(data, "severity", path, required=False, default="error"),
+        use = str(_get(data, "use", path, required=False, default="") or "")
+        return cls(_get(data, "kind", path, required=not use, default=""),
+                   _get(data, "severity", path, required=False, default="" if use else "error"),
                    [str(d) for d in _get(data, "documents", path, list, required=False, default=[])],
                    _get(data, "params", path, dict, required=False, default={}),
-                   _get(data, "name", path, required=False, default=""))
+                   _get(data, "name", path, required=False, default=""), use)
 
 
 DEFAULT_SETTINGS = {"propagate_status": True, "cache_dir": ".reqtrack_cache", "fail_on": "error"}
@@ -539,11 +610,15 @@ class Project:
     schema_version: int = SCHEMA_VERSION
     settings: dict = field(default_factory=lambda: dict(DEFAULT_SETTINGS))
     plugins: list[str] = field(default_factory=list)
+    libraries: list[str] = field(default_factory=list)         # chemins des bibliothèques (SDD_REQTRACK_FR_0640_a)
     doc_types: dict[str, DocType] = field(default_factory=dict)
     documents: list[DocumentRef] = field(default_factory=list)
     links: list[Link] = field(default_factory=list)
     checks: list[CheckSpec] = field(default_factory=list)
     reports: list[dict] = field(default_factory=list)
+    # non enregistrés : bibliothèques chargées (None si en erreur) et erreurs de chargement par indice
+    loaded_libraries: list = field(default_factory=list, compare=False, repr=False)
+    library_errors: dict[int, str] = field(default_factory=dict, compare=False, repr=False)
 
     def document(self, alias: str) -> DocumentRef | None:
         return next((d for d in self.documents if d.alias == alias), None)

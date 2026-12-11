@@ -6,6 +6,7 @@ est le seul fichier modifié par les éditeurs ; les documents ne sont jamais é
 """
 from __future__ import annotations
 
+import dataclasses
 import sys
 import tkinter as tk
 from pathlib import Path
@@ -15,7 +16,7 @@ from typing import Callable
 from .. import __version__, guard, system
 from ..core.analysis import analyse
 from ..core.model import Project
-from ..core.project_io import (export_doc_types, import_doc_types, load_preferences, load_project,
+from ..core.project_io import (import_doc_types, load_preferences, load_project,
                                merge_doc_types, save_preferences, save_project)
 from ..errors import AnalysisCancelled, ReqtrackError
 from ..i18n import tr
@@ -491,19 +492,32 @@ class App(tk.Tk):
         self.set_status(tr("gui.status.imported", count=len(names), renamed=len(renamed)))
         return names
 
-    def export_types(self, path: str | Path | None = None) -> Path | None:
-        if path is None:
+    def export_types(self, path: str | Path | None = None, checks: bool | None = None,
+                     name: str = "") -> Path | None:
+        """Exporte les types du projet vers une bibliothèque (SDD_REQTRACK_FR_0670_a) ; ses
+        vérifications aussi si ``checks`` (question posée quand le chemin est choisi ici)."""
+        from ..core.library import export_library, resolve_check, unique_check_names
+        interactive = path is None
+        if interactive:
             path = self.dialogs.ask_save_file(self, tr("gui.cmd.export_types"), YAML_TYPES, self.prefs.last_dir,
-                                              "types.yaml", ".yaml")
+                                              "bibliotheque.yaml", ".yaml")
             if not path:
                 return None
+        if checks is None:
+            checks = bool(interactive and self.project.checks and self.dialogs.ask_yes_no(
+                self, tr("gui.cmd.export_types"), tr("gui.library.export_checks", count=len(self.project.checks))))
         try:
+            generics = unique_check_names(dataclasses.replace(resolve_check(self.project, c, f"checks[{i}]"),
+                                                              use=c.use)
+                                          for i, c in enumerate(self.project.checks)) if checks else {}
             guard.protect_project(self.project)
-            produced = export_doc_types(self.project.doc_types, path)
+            produced = export_library(path, self.project.doc_types, generics,
+                                      name=name or self.project.name, version=self.project.version)
         except (ReqtrackError, OSError) as exc:
             self.error(str(exc))
             return None
-        self.set_status(tr("gui.status.exported", path=produced))
+        self.set_status(tr("gui.status.exported_library", path=produced, types=len(self.project.doc_types),
+                           checks=len(generics)))
         return produced
 
     def junit_dialog(self, modal: bool = True) -> FormDialog:

@@ -153,6 +153,13 @@ def _template_documents(directory):
         [Source] BESOIN_0002
         [Justification] T, D
         """)
+    write(directory / "conception.md", """
+        # Conception
+
+        [Exigence] CONC_0001 : Module principal
+        Le module réalise A et B.
+        [Source] SPEC_0010_a, SPEC_0020_a
+        """)
     write(directory / "plan_tests.md", """
         # Plan
 
@@ -190,7 +197,7 @@ def test_TV_REQTRACK_0340_a_command_line(tmp_path):
     _template_documents(work)
     code, out, err = cli("analyse", "projet.rqtk.yaml", cwd=work)
     assert code == 0, (out, err)
-    assert "4 documents, 6 éléments" in out and "Couverture" in out and "RESULTATS → TESTS" in out
+    assert "5 documents, 7 éléments" in out and "Couverture" in out and "RESULTATS → TESTS" in out
     assert "Anomalies : 0 erreur(s)" in out
     code, out, err = cli("report", "projet.rqtk.yaml", "--preset", "synthese_vv", "-o", "vv.html", cwd=work)
     assert code == 0 and (work / "vv.html").stat().st_size > 0, err

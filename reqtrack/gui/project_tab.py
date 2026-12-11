@@ -1,8 +1,10 @@
 """Onglet Projet (SDD_REQTRACK_FR_0440_a).
 
 Édite le modèle de projet en mémoire (enregistré en YAML par l'application) : informations,
-documents déclarés, liens et types de documents. Aucun document n'est ouvert en écriture :
-« Ouvrir » délègue à l'application associée du système.
+documents déclarés (avec les valeurs des paramètres de leur type), liens, types de documents
+de toutes origines (projet, bibliothèques, standard ; SDD_REQTRACK_FR_0670_a) et bibliothèques
+déclarées. Aucun document n'est ouvert en écriture : « Ouvrir » délègue à l'application
+associée du système.
 """
 from __future__ import annotations
 
@@ -12,20 +14,34 @@ from pathlib import Path
 from tkinter import ttk
 
 from .. import system
+from ..core import library as libs
+from ..core.checks import ParamSpec
 from ..core.model import LINK_KINDS, DocType, DocumentRef, Link
+from ..errors import ProjectError
 from ..i18n import tr
 from .base import Tab
 from .doctype_editor import DocTypeEditor
-from .widgets import PAD, FormDialog, ScrolledTree, document_filetypes
+from .library_dialog import LibrariesDialog
+from .widgets import PAD, FormDialog, ParamDialog, ScrolledTree, document_filetypes, portable_path
+
+__all__ = ["ProjectTab", "portable_path", "unique_name"]
 
 
-def portable_path(path: str | Path, base: Path) -> str:
-    """Chemin relatif au répertoire du projet s'il s'y trouve, absolu sinon."""
-    target = Path(path).expanduser().resolve()
-    try:
-        return target.relative_to(Path(base).resolve()).as_posix()
-    except ValueError:
-        return str(target)
+def origin_label(library) -> str:
+    """Origine affichée d'un type ou d'une vérification."""
+    if library is None:
+        return tr("gui.library.origin_project")
+    return tr("gui.library.standard") if library.standard else library.label
+
+
+def params_text(values: dict) -> str:
+    return ", ".join(f"{k}={v}" for k, v in values.items())
+
+
+def type_param_specs(dt: DocType) -> list[ParamSpec]:
+    """Paramètres d'un type présentés au formulaire (``TypeParam`` → ``ParamSpec``)."""
+    return [ParamSpec(p.name, "str", p.required, p.default, label=p.description or p.name)
+            for p in dt.params.values()]
 
 
 def unique_name(base: str, existing) -> str:
@@ -51,8 +67,8 @@ class ProjectTab(Tab):
         panes.add(self._build_documents(panes), weight=3)
         bottom = ttk.Frame(panes)
         panes.add(bottom, weight=2)
-        bottom.columnconfigure(0, weight=1)
-        bottom.columnconfigure(1, weight=1)
+        bottom.columnconfigure(0, weight=1, uniform="half")     # moitiés égales, quelle que soit la largeur demandée
+        bottom.columnconfigure(1, weight=1, uniform="half")
         bottom.rowconfigure(0, weight=1)
         self._build_links(bottom).grid(row=0, column=0, sticky="nsew", padx=(0, PAD))
         self._build_types(bottom).grid(row=0, column=1, sticky="nsew")
@@ -82,15 +98,17 @@ class ProjectTab(Tab):
 
     def _build_documents(self, parent) -> ttk.LabelFrame:
         box = ttk.LabelFrame(parent, text=tr("gui.project.documents"), padding=PAD)
-        cols = [("alias", tr("gui.col.alias"), 90), ("type", tr("report.col.type"), 110),
-                ("path", tr("report.col.path"), 320), ("elements", tr("report.col.elements"), 70),
-                ("state", tr("gui.col.state"), 220), ("modifies", tr("gui.col.modifies"), 80)]
+        cols = [("alias", tr("gui.col.alias"), 90), ("type", tr("report.col.type"), 160),
+                ("path", tr("report.col.path"), 260), ("elements", tr("report.col.elements"), 70),
+                ("state", tr("gui.col.state"), 160), ("modifies", tr("gui.col.modifies"), 80),
+                ("params", tr("gui.col.params"), 200)]
+        self._buttons(box, (("add", self.on_add_document), ("edit", self.on_edit_document),     # placés d'abord :
+                            ("params", self.on_document_params), ("remove", self.on_remove_document),  # toujours visibles
+                            ("open", self.on_open_document), ("show", self.on_show_document))
+                      ).pack(side="right", fill="y", padx=(PAD, 0))
         self.documents = ScrolledTree(box, cols, height=8)
         self.documents.pack(side="left", fill="both", expand=True)
         self.documents.tree.bind("<Double-1>", lambda _e: self.on_edit_document())
-        self._buttons(box, (("add", self.on_add_document), ("edit", self.on_edit_document),
-                            ("remove", self.on_remove_document), ("open", self.on_open_document),
-                            ("show", self.on_show_document))).pack(side="left", fill="y", padx=PAD)
         return box
 
     def _build_links(self, parent) -> ttk.LabelFrame:
@@ -105,9 +123,10 @@ class ProjectTab(Tab):
         self.link_vars["kind"].set(LINK_KINDS[0])
         self.link_combos = {}
         for i, key in enumerate(("downstream", "kind", "upstream")):
-            combo = ttk.Combobox(form, textvariable=self.link_vars[key], state="readonly", width=12,
+            combo = ttk.Combobox(form, textvariable=self.link_vars[key], state="readonly", width=7,
                                  values=LINK_KINDS if key == "kind" else ())
-            combo.grid(row=0, column=i, padx=1)
+            combo.grid(row=0, column=i, padx=1, sticky="ew")
+            form.columnconfigure(i, weight=1)
             self.link_combos[key] = combo
         ttk.Button(form, text=tr("gui.btn.add"), command=self.on_add_link).grid(row=0, column=3, padx=PAD)
         ttk.Button(form, text=tr("gui.btn.remove"), command=self.on_remove_link).grid(row=0, column=4)
@@ -115,15 +134,18 @@ class ProjectTab(Tab):
 
     def _build_types(self, parent) -> ttk.LabelFrame:
         box = ttk.LabelFrame(parent, text=tr("gui.project.types"), padding=PAD)
-        self.types = ScrolledTree(box, [("name", tr("gui.col.name"), 130), ("role", tr("report.col.role"), 90),
-                                        ("extractor", tr("gui.col.extractor"), 90),
-                                        ("used", tr("gui.col.used"), 120)], height=6)
-        self.types.pack(side="left", fill="both", expand=True)
-        self.types.tree.bind("<Double-1>", lambda _e: self.on_edit_type())
+        self.types = ScrolledTree(box, [("name", tr("gui.col.name"), 170), ("origin", tr("gui.col.origin"), 90),
+                                        ("role", tr("report.col.role"), 70),
+                                        ("extractor", tr("gui.col.extractor"), 70),
+                                        ("params", tr("gui.col.params"), 130),
+                                        ("used", tr("gui.col.used"), 110)], height=6)
         self._buttons(box, (("new", self.on_new_type), ("edit", self.on_edit_type),
                             ("duplicate", self.on_duplicate_type), ("remove", self.on_remove_type),
+                            ("libraries", self.on_libraries),
                             ("import", self.app.import_types), ("export", self.app.export_types))
-                      ).pack(side="left", fill="y", padx=PAD)
+                      ).pack(side="right", fill="y", padx=(PAD, 0))
+        self.types.pack(side="left", fill="both", expand=True)
+        self.types.tree.bind("<Double-1>", lambda _e: self.on_edit_type())
         return box
 
     # ================================================================== affichage
@@ -163,8 +185,9 @@ class ProjectTab(Tab):
         for doc in self.project.documents:
             count, state, failed = self.doc_state(doc.alias)
             tags = ("error",) if failed else ()
-            self.documents.tree.insert("", "end", iid=doc.alias,
-                                       values=(doc.alias, doc.type, doc.path, count, state, doc.modifies), tags=tags)
+            self.documents.tree.insert("", "end", iid=doc.alias, tags=tags,
+                                       values=(doc.alias, doc.type, doc.path, count, state, doc.modifies,
+                                               params_text(doc.params)))
         self.documents.tree.tag_configure("error", foreground="#c62828")
         aliases = [d.alias for d in self.project.documents]
         self.link_combos["downstream"].configure(values=aliases)
@@ -176,10 +199,16 @@ class ProjectTab(Tab):
             self.links.tree.insert("", "end", iid=str(i), values=(link.downstream, link.kind, link.upstream))
 
     def fill_types(self) -> None:
+        """Tous les types disponibles : ceux du projet, puis ceux des bibliothèques (en gris)."""
         self.types.clear()
-        for name, dt in self.project.doc_types.items():
+        for name, entry in libs.available_types(self.project).items():
+            dt = entry.item
             used = ", ".join(d.alias for d in self.project.documents if d.type == name)
-            self.types.tree.insert("", "end", iid=name, values=(name, dt.role, dt.extractor or tr("gui.auto"), used))
+            params = ", ".join(p.name + ("" if p.required else "?") for p in dt.params.values())
+            self.types.tree.insert("", "end", iid=name, tags=("library",) if entry.library else (),
+                                   values=(name, origin_label(entry.library), dt.role,
+                                           dt.extractor or tr("gui.auto"), params, used))
+        self.types.tree.tag_configure("library", foreground="#555")
 
     # ================================================================== informations
     def _info_changed(self, key: str) -> None:
@@ -201,7 +230,7 @@ class ProjectTab(Tab):
             raise ValueError(tr("val.alias_empty"))
         if alias != current and self.project.document(alias) is not None:
             raise ValueError(tr("val.alias_dup", alias=alias))
-        if doc_type not in self.project.doc_types:
+        if libs.find_type(self.project, doc_type) is None:
             raise ValueError(tr("val.type_unknown", type=doc_type))
         if not str(path).strip():
             raise ValueError(tr("gui.project.path_missing"))
@@ -218,20 +247,38 @@ class ProjectTab(Tab):
         if current and any(d.modifies == current for d in self.project.documents) and modifies:
             raise ValueError(tr("val.modifies_chain", alias=current))
 
+    def check_params(self, doc_type: str, params: dict | None) -> dict:
+        """Valeurs des paramètres d'un document, contrôlées par l'instanciation de son type."""
+        params = {str(k): str(v) for k, v in (params or {}).items()}
+        dt = libs.find_type(self.project, doc_type)
+        if dt is None:
+            raise ValueError(tr("val.type_unknown", type=doc_type))
+        try:
+            libs.instantiate(dt, params)
+        except ProjectError as exc:
+            raise ValueError(exc.message) from exc
+        return params
+
+    def default_type(self) -> str:
+        return next(iter(libs.available_types(self.project)), "")
+
     def add_document(self, path: str | Path, alias: str | None = None, doc_type: str | None = None,
-                     description: str = "", modifies: str = "") -> DocumentRef:
+                     description: str = "", modifies: str = "", params: dict | None = None) -> DocumentRef:
         alias = alias or unique_name(Path(path).stem.upper().replace(" ", "_"),
                                      (d.alias for d in self.project.documents))
-        doc_type = doc_type or next(iter(self.project.doc_types), "")
+        doc_type = doc_type or self.default_type()
         self._check_document(alias, doc_type, str(path), modifies=modifies)
-        doc = DocumentRef(alias, portable_path(path, self.project.base_dir), doc_type, description, modifies)
+        params = self.check_params(doc_type, params)
+        doc = DocumentRef(alias, portable_path(path, self.project.base_dir), doc_type, description, modifies,
+                          params=params)
         self.project.documents.append(doc)
         self._changed()
         return doc
 
     def update_document(self, alias: str, new_alias: str | None = None, doc_type: str | None = None,
                         path: str | Path | None = None, description: str | None = None,
-                        modifies: str | None = None) -> DocumentRef:
+                        modifies: str | None = None, params: dict | None = None) -> DocumentRef:
+        """Modifie un document ; sans ``params``, les valeurs que le nouveau type déclare sont gardées."""
         doc = self.project.document(alias)
         new_alias = new_alias if new_alias is not None else doc.alias
         doc_type = doc_type if doc_type is not None else doc.type
@@ -243,6 +290,10 @@ class ProjectTab(Tab):
             path_text = str(path)
         modifies = modifies if modifies is not None else doc.modifies
         self._check_document(new_alias, doc_type, path_text, current=alias, modifies=modifies)
+        if params is None:
+            declared = libs.find_type(self.project, doc_type).params
+            params = {k: v for k, v in doc.params.items() if k in declared}
+        params = self.check_params(doc_type, params)
         if new_alias != alias:
             for link in self.project.links:
                 link.downstream = new_alias if link.downstream == alias else link.downstream
@@ -251,7 +302,7 @@ class ProjectTab(Tab):
                 check.documents = [new_alias if d == alias else d for d in check.documents]
             for other in self.project.documents:
                 other.modifies = new_alias if other.modifies == alias else other.modifies
-        doc.alias, doc.type, doc.path, doc.modifies = new_alias, doc_type, path_text, modifies
+        doc.alias, doc.type, doc.path, doc.modifies, doc.params = new_alias, doc_type, path_text, modifies, params
         if description is not None:
             doc.description = description
         self._changed()
@@ -297,10 +348,26 @@ class ProjectTab(Tab):
 
     # ================================================================== types (API)
     def add_type(self, dt: DocType) -> None:
+        """Ajoute un type au projet ; un type de bibliothèque de même nom est alors masqué."""
         if dt.name in self.project.doc_types:
             raise ValueError(tr("gui.type.exists", name=dt.name))
         self.project.doc_types[dt.name] = dt
         self._changed()
+
+    def is_project_type(self, name: str) -> bool:
+        return name in self.project.doc_types
+
+    def copy_type_to_project(self, name: str) -> DocType:
+        """Copie un type de bibliothèque dans le projet, sous le même nom, pour l'adapter."""
+        if self.is_project_type(name):
+            return self.project.doc_types[name]
+        dt = libs.find_type(self.project, name)
+        if dt is None:
+            raise ValueError(tr("val.type_unknown", type=name))
+        dt = copy.deepcopy(dt)
+        self.project.doc_types[name] = dt
+        self._changed()
+        return dt
 
     def replace_type(self, old_name: str, dt: DocType) -> None:
         if dt.name != old_name and dt.name in self.project.doc_types:
@@ -313,18 +380,36 @@ class ProjectTab(Tab):
         self._changed()
 
     def duplicate_type(self, name: str) -> str:
-        dt = copy.deepcopy(self.project.doc_types[name])
-        dt.name = unique_name(f"{name}_copie", self.project.doc_types)
+        """Copie adaptable d'un type (du projet ou d'une bibliothèque) sous un nouveau nom."""
+        dt = copy.deepcopy(libs.find_type(self.project, name))
+        dt.name = unique_name(f"{name}_copie", libs.available_types(self.project))
         self.project.doc_types[dt.name] = dt
         self._changed()
         return dt.name
 
     def remove_type(self, name: str) -> None:
+        """Retire un type du projet ; s'il masquait un type de bibliothèque, ce dernier reprend sa place."""
+        if not self.is_project_type(name):
+            raise ValueError(tr("gui.library.type_readonly", name=name,
+                                origin=origin_label(libs.type_origin(self.project, name))))
         used = [d.alias for d in self.project.documents if d.type == name]
-        if used:
+        fallback = any(name in lib.doc_types for lib in libs.libraries(self.project))
+        if used and not fallback:
             raise ValueError(tr("gui.type.used", name=name, documents=", ".join(used)))
         del self.project.doc_types[name]
         self._changed()
+
+    # ================================================================== bibliothèques (API)
+    def set_libraries(self, entries: list[str]) -> None:
+        """Remplace la liste des bibliothèques déclarées puis les recharge."""
+        if list(entries) == list(self.project.libraries):
+            return
+        self.project.libraries = list(entries)
+        libs.load_libraries(self.project)
+        self._changed()
+
+    def libraries_dialog(self, modal: bool = True) -> LibrariesDialog:
+        return LibrariesDialog(self, self.project, self.app.dialogs, modal=modal)
 
     def _changed(self) -> None:
         self.app.project_edited(self)
@@ -344,7 +429,7 @@ class ProjectTab(Tab):
 
     def document_dialog(self, doc: DocumentRef | None = None, path: str = "", modal: bool = True) -> FormDialog:
         fields = (("alias", tr("gui.col.alias"), "entry"),
-                  ("type", tr("report.col.type"), "readonly", list(self.project.doc_types)),
+                  ("type", tr("report.col.type"), "readonly", list(libs.available_types(self.project))),
                   ("path", tr("report.col.path"), "file", document_filetypes()),
                   ("description", tr("gui.project.description"), "entry"),
                   ("modifies", tr("gui.project.modifies"), "readonly",
@@ -355,7 +440,7 @@ class ProjectTab(Tab):
         else:
             values = {"alias": unique_name(Path(path).stem.upper().replace(" ", "_"),
                                            (d.alias for d in self.project.documents)) if path else "",
-                      "type": next(iter(self.project.doc_types), ""), "path": path, "modifies": ""}
+                      "type": self.default_type(), "path": path, "modifies": ""}
         current = doc.alias if doc else None
         dialog = FormDialog(self, tr("gui.project.document"), fields, values, self.app.dialogs,
                             lambda v: self._check_document(v["alias"], v["type"], v["path"], current,
@@ -363,27 +448,64 @@ class ProjectTab(Tab):
                             base_dir=self.project.base_dir)
         return dialog
 
+    def params_dialog(self, doc_type: str, values: dict | None = None, modal: bool = True) -> ParamDialog | None:
+        """Dialogue des valeurs de paramètres d'un type (None si le type n'en déclare pas)."""
+        dt = libs.find_type(self.project, doc_type)
+        if dt is None or not dt.params:
+            return None
+        return ParamDialog(self, tr("gui.library.params_title", type=doc_type), type_param_specs(dt),
+                           values, modal=modal)
+
+    def ask_params(self, doc_type: str, values: dict | None = None) -> dict | None:
+        """Valeurs saisies, réduites à celles qui diffèrent du défaut ; None si abandon."""
+        dialog = self.params_dialog(doc_type, values)
+        if dialog is None:
+            return {}
+        result = dialog.show()
+        if result is None:
+            return None
+        dt = libs.find_type(self.project, doc_type)
+        return {k: str(v) for k, v in result.items() if k in dt.params and str(v) != dt.params[k].default}
+
     def on_add_document(self) -> None:
-        if not self.project.doc_types:
-            self.app.error(tr("gui.project.no_type"))
-            return
         path = self.app.dialogs.ask_open_file(self, tr("gui.project.add_document"), document_filetypes(),
                                              str(self.project.base_dir))
         if not path:
             return
         values = self.document_dialog(path=path).show()
-        if values:
+        if not values:
+            return
+        params = self.ask_params(values["type"])
+        if params is not None:
             self._guarded(self.add_document, values["path"], values["alias"], values["type"], values["description"],
-                          values.get("modifies") or "")
+                          values.get("modifies") or "", params)
 
     def on_edit_document(self) -> None:
         alias = self._selected(self.documents)
         if alias is None:
             return
-        values = self.document_dialog(self.project.document(alias)).show()
-        if values:
-            self._guarded(self.update_document, alias, values["alias"], values["type"], values["path"],
-                          values["description"], values.get("modifies") or "")
+        doc = self.project.document(alias)
+        values = self.document_dialog(doc).show()
+        if not values:
+            return
+        params = self.ask_params(values["type"], doc.params) if values["type"] != doc.type else None
+        if values["type"] != doc.type and params is None:
+            return
+        self._guarded(self.update_document, alias, values["alias"], values["type"], values["path"],
+                      values["description"], values.get("modifies") or "", params)
+
+    def on_document_params(self) -> None:
+        alias = self._selected(self.documents)
+        if alias is None:
+            return
+        doc = self.project.document(alias)
+        dt = libs.find_type(self.project, doc.type)
+        if dt is None or not dt.params:
+            self.app.dialogs.show_info(self, tr("gui.btn.params"), tr("gui.library.no_params", type=doc.type))
+            return
+        params = self.ask_params(doc.type, doc.params)
+        if params is not None:
+            self._guarded(lambda: self.update_document(alias, params=params))
 
     def on_remove_document(self) -> None:
         alias = self._selected(self.documents)
@@ -410,6 +532,7 @@ class ProjectTab(Tab):
             self.remove_link(int(index))
 
     def type_editor(self, name: str | None = None, modal: bool = True) -> DocTypeEditor:
+        """Éditeur d'un type du projet (un type de bibliothèque est d'abord copié par ``on_edit_type``)."""
         dt = self.project.doc_types.get(name) if name else None
         others = [n for n in self.project.doc_types if n != name]
         return DocTypeEditor(self, dt, others, self.project, self.app.dialogs, modal=modal)
@@ -423,6 +546,12 @@ class ProjectTab(Tab):
         name = self._selected(self.types)
         if name is None:
             return
+        if not self.is_project_type(name):
+            origin = origin_label(libs.type_origin(self.project, name))
+            if not self.app.dialogs.ask_yes_no(self, tr("gui.library.copy_type_title"),
+                                               tr("gui.library.copy_type", name=name, origin=origin)):
+                return
+            self.copy_type_to_project(name)
         dt = self.type_editor(name).show()
         if dt is not None:
             self._guarded(self.replace_type, name, dt)
@@ -436,3 +565,8 @@ class ProjectTab(Tab):
         name = self._selected(self.types)
         if name:
             self._guarded(self.remove_type, name)
+
+    def on_libraries(self) -> None:
+        entries = self.libraries_dialog().show()
+        if entries is not None:
+            self.set_libraries(entries)

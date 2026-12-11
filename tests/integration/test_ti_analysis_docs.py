@@ -11,6 +11,7 @@ from collections import Counter
 import pytest
 
 from reqtrack import guard
+from reqtrack.core import library as libs
 from reqtrack.core.analysis import analyse
 from reqtrack.core.model import Derivation, DocType
 from reqtrack.core.project_io import load_project
@@ -61,9 +62,10 @@ def test_TI_REQTRACK_0040_a_cache_in_analysis(docs_copy, counting_extractor):
     assert calls == ["PTI_REQTRACK.md"]
 
     calls.clear()
-    data = p.doc_types["PLAN_TEST"].to_dict()
+    name = p.document("PTV").type                 # type de bibliothèque : copié dans le projet, qui le masque
+    data = libs.find_type(p, name).to_dict()
     data["attributes"].append({"name": "prerequis", "pattern": r"^\[Prérequis\]\s*(?P<value>.+?)\s*$"})
-    p.doc_types["PLAN_TEST"] = DocType.from_dict("PLAN_TEST", data, "doc_types.PLAN_TEST")
+    p.doc_types[name] = DocType.from_dict(name, data, f"doc_types.{name}")
     r4 = analyse(p)
     assert sorted(calls) == ["PTA_REQTRACK.md", "PTI_REQTRACK.md", "PTU_REQTRACK.md", "PTV_REQTRACK.md"]
     assert all(e.attr("prerequis") for e in r4.elements_by_doc["PTV"])

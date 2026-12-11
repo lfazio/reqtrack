@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from ..i18n import tr
+from .library import find_type
 from .model import Derivation
 from .vv import VStatus
 
@@ -333,7 +334,7 @@ def graph_layout(project, result=None, positions: dict | None = None) -> GraphLa
         x0 = MARGIN + (full - span) / 2
         for i, alias in enumerate(layer):
             doc = project.document(alias)
-            dt = project.doc_types.get(doc.type)
+            dt = find_type(project, doc.type)
             node = GraphNode(alias, doc.type, dt.role if dt else "", depth,
                              x0 + i * (NODE_W + GAP_X), MARGIN + depth * (NODE_H + GAP_Y), modifies=doc.modifies)
             if result is not None:

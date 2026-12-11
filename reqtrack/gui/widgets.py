@@ -38,6 +38,15 @@ def _file_options(parent, title: str, filetypes=(), **options) -> dict:
     return out
 
 
+def portable_path(path: str | Path, base: Path) -> str:
+    """Chemin relatif au répertoire du projet s'il s'y trouve, absolu sinon."""
+    target = Path(path).expanduser().resolve()
+    try:
+        return target.relative_to(Path(base).resolve()).as_posix()
+    except ValueError:
+        return str(target)
+
+
 def document_filetypes() -> list[tuple[str, str]]:
     """Filtre des documents à parcourir, d'après les extracteurs enregistrés (extensions comprises) :
     tous les formats pris en charge, un filtre par extracteur, puis tous les fichiers."""

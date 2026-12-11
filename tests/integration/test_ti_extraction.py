@@ -1,6 +1,7 @@
 """TI_REQTRACK_0030_a — extraction et capture par le registre, mêmes exigences en trois formats."""
 import pytest
 
+from reqtrack.core import library as libs
 from reqtrack.core.capture import capture
 from reqtrack.core.model import DocType
 from reqtrack.core.project_io import load_project
@@ -40,7 +41,7 @@ EXPECTED = {
 
 @pytest.fixture
 def srs_type():
-    return load_project(DOCS_PROJECT, plugins=False).doc_types["SRS"]
+    return libs.document_types(load_project(DOCS_PROJECT, plugins=False))["SRS"]
 
 
 def _summary(elements):

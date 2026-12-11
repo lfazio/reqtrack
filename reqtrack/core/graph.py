@@ -124,13 +124,16 @@ class TraceGraph:
                 or any(t == alias and self.role(m) == "résultat" for m, t in self.modifier_targets.items()))
 
     def role(self, alias: str) -> str | None:
-        doc = self.project.document(alias)
-        dt = self.project.doc_types.get(doc.type) if doc else None
+        dt = self.doc_type(alias)
         return dt.role if dt else None
 
     def doc_type(self, alias: str):
-        doc = self.project.document(alias)
-        return self.project.doc_types.get(doc.type) if doc else None
+        """Type concret du document (type générique instancié avec ses paramètres)."""
+        types = self.__dict__.get("_doc_types")
+        if types is None:
+            from .library import document_types
+            types = self.__dict__["_doc_types"] = document_types(self.project)
+        return types.get(alias)
 
     # ------------------------------------------------------------------ cycles
     def find_cycles(self) -> list[list[str]]:

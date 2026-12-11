@@ -122,7 +122,7 @@ def test_TU_REQTRACK_0360_a_project_documents_and_links(mini_app, monkeypatch):
     app = mini_app
     tab = app.tab("project")
     assert [r[0] for r in tab.documents.rows()] == ["UP", "DOWN", "TST", "RES"]
-    assert tab.documents.rows()[0][3:] == ("3", tr("gui.state.ok"), "")
+    assert tab.documents.rows()[0][3:] == ("3", tr("gui.state.ok"), "", "")
     assert tab.links.rows() == [("DOWN", "couvre", "UP"), ("TST", "vérifie", "DOWN"), ("RES", "résultat", "TST")]
     app.mark_modified(False)
 
@@ -194,15 +194,19 @@ def test_TU_REQTRACK_0360_a_project_dialogs(mini_app):
     edit = tab.document_dialog(app.project.document("UP"), modal=False)
     assert edit.values()["path"] == "UP.md" and edit.ok() is True       # alias inchangé accepté
 
+    # sans type propre au projet, les types de la bibliothèque standard restent proposés
     app.project.doc_types.clear()
-    tab.on_add_document()
-    assert app.dialogs.errors[-1] == tr("gui.project.no_type")
+    dialog = tab.document_dialog(path=str(app.project.base_dir / "autre.md"), modal=False)
+    assert dialog.values()["type"] == "EXIGENCE_BALISEE"
+    dialog.cancel()
 
 
 def test_TU_REQTRACK_0360_a_project_types(mini_app):
     app, tab = mini_app, mini_app.tab("project")
-    assert [r[0] for r in tab.types.rows()] == ["REQ", "TEST", "RES"]
-    assert tab.types.rows()[0][3] == "UP, DOWN"
+    # types du projet d'abord, puis ceux de la bibliothèque standard
+    assert [r[0] for r in tab.types.rows()][:3] == ["REQ", "TEST", "RES"]
+    assert [r[1] for r in tab.types.rows()][:4] == [tr("gui.library.origin_project")] * 3 + [tr("gui.library.standard")]
+    assert tab.types.rows()[0][5] == "UP, DOWN"
     name = tab.duplicate_type("REQ")
     assert name == "REQ_copie" and app.project.doc_types[name] is not app.project.doc_types["REQ"]
     with pytest.raises(ValueError, match="UP, DOWN"):
@@ -262,10 +266,11 @@ def test_TU_REQTRACK_0360_a_doctype_editor_validation(mini_app):
 
 def test_TU_REQTRACK_0360_a_doctype_editor_layout(mini_app):
     editor = mini_app.tab("project").type_editor("REQ", modal=False)
-    general, rules, _trial = editor.pages.tabs()
+    general, rules, params, _trial = editor.pages.tabs()
     assert str(editor.ignore_lines.master) == general            # lignes ignorées : page Général
     assert str(editor.references.master) == rules and str(editor.attributes.master) == rules
-    for page in range(3):                                         # à la taille par défaut, boutons visibles
+    assert str(editor.params.master) == params
+    for page in range(4):                                         # à la taille par défaut, boutons visibles
         editor.pages.select(page)
         editor.update()
         assert editor.buttons.winfo_ismapped()
@@ -356,7 +361,8 @@ def test_TU_REQTRACK_0360_a_checks_tab(mini_app):
     spec = tab.add_check()
     assert spec == CheckSpec("attribute_pattern", "warning", ["UP", "DOWN"],
                              {"attribute": "justification", "pattern": r"^[IADT](, [IADT])*$"}, "justification IADT")
-    assert app.modified and tab.view.rows() == [("justification IADT", "attribute_pattern", "warning", "UP, DOWN")]
+    assert app.modified and tab.view.rows() == [("justification IADT", tr("gui.library.origin_project"),
+                                                 "attribute_pattern", "warning", "UP, DOWN")]
 
     tab.kind.set("derived_justified")
     tab.build_params()
@@ -364,7 +370,8 @@ def test_TU_REQTRACK_0360_a_checks_tab(mini_app):
     tab.set_documents([])
     tab.view.tree.selection_remove(tab.view.tree.selection())
     tab.on_apply()                                       # sans sélection : ajout
-    assert tab.view.rows()[1] == ("dérivées", "derived_justified", "warning", tr("gui.all"))
+    assert tab.view.rows()[1] == ("dérivées", tr("gui.library.origin_project"), "derived_justified", "warning",
+                                  tr("gui.all"))
 
     tab.select(0)
     assert tab.kind.get() == "attribute_pattern" and tab.form.raw("attribute") == "justification"
