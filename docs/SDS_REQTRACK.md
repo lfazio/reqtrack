@@ -48,7 +48,7 @@ Le logiciel est organisé en un paquet Python `reqtrack` comprenant les sous-paq
 
 [Exigence] AL_REQTRACK_NFR_0020_a : Dépendances externes
 
-Les bibliothèques tierces (python-docx, pdfplumber, pypdf, openpyxl, PyYAML) sont importées de façon paresseuse par une fonction utilitaire unique qui, en cas d'absence, lève une erreur indiquant le paquet pip à installer. pdfplumber est le moteur PDF principal et pypdf le moteur de repli.
+Les bibliothèques tierces (python-docx, pdfplumber, pypdf, openpyxl, PyYAML, ttkbootstrap) sont importées de façon paresseuse par une fonction utilitaire unique qui, en cas d'absence, lève une erreur indiquant le paquet pip à installer. pdfplumber est le moteur PDF principal et pypdf le moteur de repli. ttkbootstrap est facultative : son absence fait seulement afficher l'interface avec le thème standard.
 
 [Source] SP_REQTRACK_NFR_0010_a, SP_REQTRACK_FR_0303_a, SP_REQTRACK_NFR_0080_a
 
@@ -87,6 +87,12 @@ Le dépôt comprend un répertoire `tests` (pytest) dont chaque test porte dans 
 Les extracteurs ouvrent les documents exclusivement en lecture binaire et ne disposent d'aucune fonction d'écriture. Toutes les écritures de fichiers de l'outil (projet, cache, instantanés, rapports, conversions, préférences, journaux) passent par une garde d'écriture unique qui refuse toute destination égale à un document déclaré du projet chargé et toute destination existante lorsque l'écrasement n'est pas autorisé. Aucun composant ne renomme, ne déplace ni ne supprime de document.
 
 [Source] SP_REQTRACK_NFR_0130_a
+
+[Exigence] AL_REQTRACK_NFR_0090_a : Thème de l'interface
+
+Un module unique de l'IHM, `gui.theme`, applique le thème de l'interface ; c'est le seul à connaître la bibliothèque de thèmes ttkbootstrap. Les onglets et dialogues restent écrits avec les widgets `tkinter.ttk` : le thème fournit les styles de ces widgets, sans remplacer leurs classes. Les widgets Tk ordinaires (textes, canevas des vues dessinées, libellés colorés) gardent leurs couleurs ; seul leur fond, quand ils n'en ont pas de propre, suit celui du thème. Le thème choisi est appliqué au démarrage depuis les préférences et peut être changé par le menu Outils sans redémarrage. Une absence ou une erreur de la bibliothèque est journalisée et donne le thème standard de Tk.
+
+[Source] SP_REQTRACK_NFR_0140_a, SP_REQTRACK_NFR_0010_a
 
 ### 3.2 Modèle et persistance
 

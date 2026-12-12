@@ -3,7 +3,7 @@
 | Champ | Valeur |
 |---|---|
 | Document | NOTICE_REQTRACK |
-| Version du logiciel | 0.5.0 |
+| Version du logiciel | 0.6.0 |
 | Date | 2026-12-11 |
 | Public | Utilisateurs de REQTRACK : rédacteurs d'exigences, responsables de la traçabilité et des essais |
 
@@ -78,9 +78,23 @@ L'installation fournit les commandes `reqtrack` et `reqtrack-gui`.
 reqtrack-gui examples/demo/demo.rqtk.yaml
 ```
 
-Les préférences (projets récents, taille de la fenêtre, dernier répertoire) et le journal
+Les préférences (projets récents, taille de la fenêtre, dernier répertoire, thème) et le journal
 `reqtrack.log` sont rangés dans le répertoire de configuration de l'utilisateur :
 `%APPDATA%\reqtrack` sous Windows, `~/.config/reqtrack` sous Linux.
+
+### 2.4 Thème de l'interface
+
+L'interface est dessinée par un thème moderne, `bootstrap-light` par défaut, fourni par la
+bibliothèque ttkbootstrap. Le menu **Outils › Thème de l'interface** propose d'autres thèmes
+clairs et le thème « Standard (système) » de Tk. Le thème choisi s'applique aussitôt, sans perdre
+l'analyse affichée, et il est retrouvé au lancement suivant. Les couleurs qui ont un sens
+(statuts de vérification, couverture, conformité, sévérité des anomalies) ne changent pas d'un
+thème à l'autre.
+
+![Tableau de bord de l'exemple avec le thème minty-light](captures/28_theme.png)
+
+Si ttkbootstrap n'est pas installé, l'interface s'ouvre avec le thème standard et le menu ne
+propose que celui-ci.
 
 ## 3. Prise en main avec l'exemple
 
@@ -746,5 +760,6 @@ reqtrack analyse projet.rqtk.yaml --fail-on error
 | « Le module … est requis » ou « Aucun moteur PDF disponible » | Une bibliothèque optionnelle manque. Installez-la avec la commande `pip` indiquée ; seul le format concerné est indisponible. |
 | Résultats qui ne reflètent pas une modification | Le cache est invalidé par la date et la taille de chaque document, et par ses règles de capture. En cas de doute, cochez « Sans cache ». |
 | Référence inconnue ou résultat obsolète | Un identifiant cité n'existe pas, ou cite un indice de révision antérieur (`_a` alors que l'élément est à `_b`). Corrigez le document source ou mettez à jour le résultat. |
+| Interface d'aspect ancien, menu de thèmes réduit au thème standard | La bibliothèque ttkbootstrap manque ou n'a pas pu être chargée (avertissement dans le journal). Installez-la avec `pip install ttkbootstrap` ; l'exécutable Windows l'inclut. |
 | « Erreur inattendue de l'interface » | Une action de l'interface a échoué. Le message résume l'erreur ; sa trace complète est dans le journal. Joignez ce journal à votre signalement. |
 | Diagnostic détaillé | Menu Aide, « Ouvrir le journal » (`reqtrack.log` dans le répertoire de configuration) ; option `--verbose` en ligne de commande. |

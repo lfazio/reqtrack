@@ -27,6 +27,7 @@ sys.path.insert(1, str(ROOT / "tests"))
 from PIL import ImageGrab                                        # noqa: E402
 
 from reqtrack.core.model import RegexSpec                         # noqa: E402
+from reqtrack.gui import theme                                  # noqa: E402
 from reqtrack.gui.app import App                                # noqa: E402
 from reqtrack.gui.report_wizard import ReportWizard             # noqa: E402
 from reqtrack.reports import generate_report, preset            # noqa: E402
@@ -96,6 +97,11 @@ def demo_tour(app, project: Path) -> None:
     shot(app, "01_projet")
     app.select_tab("dashboard")
     shot(app, "24_tableau_de_bord")
+    status = app.status_var.get()
+    app.set_theme("minty-light")                 # thème choisi par le menu Outils
+    shot(app, "28_theme")
+    app.set_theme(theme.DEFAULT_THEME)
+    app.status_var.set(status)                   # captures suivantes : message de l'analyse
 
     tab = app.tab("project")
     dialog = tab.document_dialog(app.project.document("ESSAIS"), modal=False)

@@ -1002,7 +1002,7 @@ L'outil doit signaler, parmi les anomalies de l'analyse :
 
 [Exigence] SP_REQTRACK_NFR_0010_a : Environnement d'exécution
 
-L'outil doit fonctionner avec Python 3.12 ou supérieur et ne dépendre, en plus de la bibliothèque standard, que de python-docx, pdfplumber, pypdf, openpyxl et PyYAML.
+L'outil doit fonctionner avec Python 3.12 ou supérieur et ne dépendre, en plus de la bibliothèque standard, que de python-docx, pdfplumber, pypdf, openpyxl et PyYAML, et, pour la seule présentation de l'interface graphique, de ttkbootstrap, dont l'absence ne doit pas empêcher l'outil de fonctionner.
 
 [Source] BU_REQTRACK_0014
 
@@ -1103,3 +1103,11 @@ Les documents déclarés dans le projet sont la seule référence des éléments
 [Source] BU_REQTRACK_0021
 
 [Justification] T, I
+
+[Exigence] SP_REQTRACK_NFR_0140_a : Présentation de l'interface
+
+L'interface graphique doit avoir une présentation moderne : boutons, cases à cocher, listes, onglets et barres de défilement dessinés par un thème actuel, appliqué à toutes les fenêtres. L'utilisateur doit pouvoir choisir le thème parmi plusieurs thèmes clairs et le thème standard du système, sans redémarrer l'outil ni perdre l'analyse affichée ; son choix doit être conservé d'une session à l'autre. Le thème ne doit modifier ni les couleurs porteuses de sens (statuts, couverture, conformité, sévérités), ni la taille minimale des fenêtres, et les boutons des boîtes de dialogue doivent rester visibles à leur taille par défaut. Si la bibliothèque de thèmes est absente ou en échec, l'interface doit s'afficher avec le thème standard.
+
+[Source] BU_REQTRACK_0011
+
+[Justification] D

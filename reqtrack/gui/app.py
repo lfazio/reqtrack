@@ -35,6 +35,7 @@ from .matrix_tab import MatrixTab
 from .project_tab import ProjectTab
 from .regex_tab import RegexTab
 from .reports_tab import ReportsTab
+from . import theme
 from .vcycle_tab import VCycleTab
 from .widgets import PAD, Dialogs, FormDialog
 from .worker import AnalysisWorker, TaskWorker
@@ -66,6 +67,7 @@ class App(tk.Tk):
         super().__init__(className="Reqtrack")
         self.prefs_dir = prefs_dir
         self.prefs = load_preferences(prefs_dir)
+        self.theme_var = tk.StringVar(self, theme.apply_theme(self, self.prefs.theme or theme.DEFAULT_THEME))
         self.dialogs = dialogs or Dialogs()
         self.analyse_func = analyse_func
         self.auto_analyse = auto_analyse
@@ -144,6 +146,13 @@ class App(tk.Tk):
         m.add_command(label=tr("gui.cmd.export_types"), command=self.export_types)
         m.add_separator()
         m.add_command(label=tr("gui.cmd.junit"), command=self.junit_dialog)
+        m.add_separator()
+        themes = tk.Menu(m)
+        m.add_cascade(label=tr("gui.cmd.theme"), menu=themes)
+        for name in theme.theme_names():
+            themes.add_radiobutton(label=tr("gui.theme.standard") if name == theme.STANDARD else name,
+                                   value=name, variable=self.theme_var, command=lambda n=name: self.set_theme(n))
+        self.theme_menu = themes
 
         m = menu("help")
         m.add_command(label=tr("gui.cmd.about"), command=self.about)
@@ -361,6 +370,16 @@ class App(tk.Tk):
 
     def save_preferences(self) -> None:
         self._save_prefs()
+
+    def set_theme(self, name: str) -> str:
+        """Applique un thème de l'interface sans redémarrage et l'enregistre dans les préférences."""
+        applied = theme.apply_theme(self, name)
+        self.theme_var.set(applied)
+        self.prefs.theme = applied
+        self._save_prefs()
+        self.set_status(tr("gui.theme.applied", theme=tr("gui.theme.standard") if applied == theme.STANDARD
+                           else applied))
+        return applied
 
     def _save_prefs(self) -> None:
         try:

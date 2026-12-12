@@ -15,7 +15,7 @@ from reqtrack.compat import read_text, yaml_load
 from vtools import ROOT, check_notice
 
 PKG = ROOT / "reqtrack"
-THIRD_PARTY = {"docx", "pdfplumber", "pypdf", "openpyxl", "yaml", "PIL"}
+THIRD_PARTY = {"docx", "pdfplumber", "pypdf", "openpyxl", "yaml", "PIL", "ttkbootstrap"}
 TEST_NAME = re.compile(r"^test_(T[UIVA])_REQTRACK_(\d{4}_[a-z])_\w+$")
 PLAN_OF_LEVEL = {"TU": "PTU", "TI": "PTI", "TV": "PTV", "TA": "PTA"}
 DIR_LEVEL = {"unit": "TU", "integration": "TI", "validation": "TV", "acceptance": "TA"}
@@ -41,7 +41,7 @@ def _environment():
     text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert 'requires-python = ">=3.12"' in text
     deps = set(re.findall(r'^\s*"([A-Za-z][\w.-]*)', text.split("dependencies = [", 1)[1].split("]", 1)[0], re.M))
-    assert deps == {"python-docx", "pdfplumber", "pypdf", "openpyxl", "PyYAML"}
+    assert deps == {"python-docx", "pdfplumber", "pypdf", "openpyxl", "PyYAML", "ttkbootstrap"}
     stdlib = set(sys.stdlib_module_names)
     for path in _sources():
         foreign = _imports(path) - stdlib - THIRD_PARTY - {"reqtrack", "__future__"}

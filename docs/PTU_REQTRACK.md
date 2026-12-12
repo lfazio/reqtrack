@@ -725,3 +725,20 @@ Python 3.12, pytest, pytest-cov, reportlab (génération de PDF), Xvfb pour les 
 6. Activer la zone Conformité du tableau de bord.
 
 [Résultat attendu] Matrice conforme au calcul du cœur, filtres appliqués ; volet et justification conformes à la ligne, élément ouvert dans l'onglet Éléments ; matrice et synthèse recalculées après chaque saisie sans nouvelle analyse, projet marqué modifié ; chaque passage sous 200 ms ; accords relus à l'identique après réouverture ; configuration proposée par défaut puis enregistrée ; tableau de bord ouvrant l'onglet Conformité sur le document.
+
+[Test] TU_REQTRACK_0560_a : Thème de l'interface
+
+[Source] SDD_REQTRACK_NFR_0100_a, SDD_REQTRACK_FR_0430_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py` ; affichage virtuel ; bibliothèque ttkbootstrap installée.
+
+[Procédure]
+
+1. Sur une fenêtre portant un libellé sans couleur, un libellé et un canevas de couleur explicite : appliquer chaque thème clair, puis un nom inconnu, le thème standard et de nouveau un thème clair ; mesurer chaque application.
+2. Créer une application, la fermer, en créer une seconde.
+3. Remplacer l'import de la bibliothèque par une absence, puis créer une application.
+4. Choisir des thèmes par le menu Outils › Thème de l'interface ; relire les préférences ; créer une nouvelle application.
+
+[Résultat attendu] Thème en usage, styles de base construits, fond de la fenêtre et des widgets sans couleur égal à celui du thème, couleurs explicites conservées, chaque application sous 1 s ; nom inconnu remplacé par le thème par défaut, thème et fond d'origine rétablis à l'identique par le thème standard ; seconde application thémée, style rattaché à sa fenêtre ; sans la bibliothèque, thème standard, avertissement au journal, menu réduit au thème standard et interface complète ; menu de boutons radio, thème choisi annoncé dans la barre d'état, enregistré dans les préférences et réappliqué au démarrage suivant.

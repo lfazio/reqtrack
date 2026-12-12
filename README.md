@@ -74,8 +74,9 @@ Sous Windows, l'environnement s'active avec `.venv\Scripts\activate`.
 
 L'installation fournit deux commandes : `reqtrack` (ligne de commande) et `reqtrack-gui`
 (interface graphique). Les dépendances sont python-docx, pdfplumber (avec pypdf en repli),
-openpyxl et PyYAML. Une bibliothèque absente ne désactive que le format concerné, avec un
-message explicite.
+openpyxl, PyYAML et ttkbootstrap (thème de l'interface). Une bibliothèque absente ne désactive
+que le format concerné, avec un message explicite ; sans ttkbootstrap, l'interface s'affiche
+avec le thème standard de Tk.
 
 ### Exécutable Windows (sans installer Python)
 
@@ -415,7 +416,14 @@ L'analyse et la génération de rapports s'exécutent dans des fils séparés, s
 projet : l'interface reste réactive et le projet reste modifiable pendant ce temps. Les
 modifications faites dans l'interface ne concernent que le fichier projet YAML, enregistré
 avec « Enregistrer ». Les préférences (projets récents, géométrie, positions du graphe des
-documents) sont stockées dans le répertoire de configuration de l'utilisateur.
+documents, thème) sont stockées dans le répertoire de configuration de l'utilisateur.
+
+L'interface est dessinée par un thème moderne de la bibliothèque ttkbootstrap (`bootstrap-light`
+par défaut). Le menu Outils › « Thème de l'interface » propose d'autres thèmes clairs
+(`pulse-light`, `minty-light`, `sandstone-light`, `united-light`, `nord-light`,
+`solarized-light`) et le thème standard du système. Le changement est immédiat, sans perdre
+l'analyse affichée, et le choix est retrouvé au démarrage suivant. Les couleurs porteuses de sens
+(statuts, couverture, conformité, sévérités) sont les mêmes dans tous les thèmes.
 
 ## Ligne de commande
 
@@ -639,7 +647,7 @@ conformity:
 Le répertoire `docs/` contient la documentation d'ingénierie de l'outil, écrite au format
 qu'il analyse : besoin (BU), SRS, SDS, SDD, plans de test (PTA, PTV, PTI, PTU) et rapports de
 test (RTA, RTV, RTI, RTU). Les rapports sont des documents modificateurs de leur plan : on
-compte 12 documents, 422 éléments et 146 blocs de résultat. Le projet
+compte 12 documents, 428 éléments et 149 blocs de résultat. Le projet
 `docs/reqtrack_docs.rqtk.yaml` les décrit, uniquement avec les types et les vérifications de la
 bibliothèque standard. Le besoin, la SRS, la SDS et la SDD y sont lus dans leur version Word
 (`docs/*.docx`) ; les plans et les rapports de test, que la campagne réécrit, restent en

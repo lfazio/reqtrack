@@ -832,6 +832,23 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 
 [Résultat attendu] Matrice colorée selon le niveau convenu, chaque niveau écrit ; synthèse et tableau de bord à jour après chaque saisie ; justification détaillée et navigation vers l'élément ; projet marqué modifié, accords relus après réouverture ; captures d'écran jointes.
 
+[Test] TV_REQTRACK_0540_a : Présentation de l'interface
+
+[Source] SP_REQTRACK_NFR_0140_a
+
+[Méthode] D
+
+[Prérequis] IHM lancée sur une copie de la démonstration, fenêtre de 1024 × 768 ; bibliothèque ttkbootstrap installée.
+
+[Procédure]
+
+1. Analyser la démonstration ; afficher le tableau de bord, la couverture et le dialogue d'un document.
+2. Choisir par le menu Outils › Thème de l'interface un autre thème clair, puis le thème standard.
+3. Choisir un troisième thème, quitter, relancer l'IHM.
+4. Réduire la fenêtre à sa taille minimale (900 × 600), analyser, ouvrir l'éditeur de type.
+
+[Résultat attendu] Thème moderne appliqué dès le démarrage ; couleurs des statuts de couverture identiques dans chaque thème ; changement de thème immédiat, analyse conservée ; thème retrouvé au redémarrage ; taille minimale respectée, boutons des dialogues visibles ; captures d'écran jointes.
+
 ### 3.9 Exigences non fonctionnelles inspectées
 
 [Test] TV_REQTRACK_0350_a : Inspection de l'environnement, du code et de la documentation

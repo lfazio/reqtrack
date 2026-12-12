@@ -185,7 +185,7 @@ class RegexField(ttk.Frame):
             flags.grid(row=0, column=2, sticky="e")
         for i, name in enumerate(FLAG_NAMES):
             ttk.Checkbutton(flags, text=name[0], variable=self.flag_vars[name],
-                            command=self.validate).grid(row=0, column=i)
+                            command=self.validate).grid(row=0, column=i, padx=(4, 0))
         self.message = tk.Label(self, anchor="w", fg=KO_COLOR, justify="left")
         self.message.grid(row=1, column=1, columnspan=2, sticky="ew")
         self.error = ""

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "reqtrack"
-version = "0.5.0"
+version = "0.6.0"
 description = "Outil générique de traçabilité des exigences (DOCX, PDF, Markdown, JUnit) avec IHM tkinter"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -15,6 +15,7 @@ dependencies = [
   "pypdf>=3.0",
   "openpyxl>=3.1",
   "PyYAML>=6.0",
+  "ttkbootstrap>=2.2,<3",
 ]
 
 [project.optional-dependencies]

@@ -4,7 +4,7 @@
 mêmes bibliothèques. Construction : ``python packaging/build_exe.py``."""
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata
 
 HERE = Path(SPECPATH)
 ROOT = HERE.parent
@@ -15,9 +15,12 @@ hidden = [
     *collect_submodules("reqtrack"),
     *collect_submodules("docx"), *collect_submodules("openpyxl"), *collect_submodules("pdfplumber"),
     *collect_submodules("pdfminer"), *collect_submodules("pypdf"), "yaml", "PIL.Image",
+    *collect_submodules("ttkbootstrap"), "PIL.ImageTk",
 ]
-# Modèle DOCX par défaut de python-docx, tables de caractères de pdfminer.
-datas = [*collect_data_files("docx"), *collect_data_files("pdfminer"), *collect_data_files("openpyxl")]
+# Modèle DOCX par défaut de python-docx, tables de caractères de pdfminer, ressources des thèmes de
+# l'interface et métadonnées de ttkbootstrap (sa version est lue dans ses métadonnées).
+datas = [*collect_data_files("docx"), *collect_data_files("pdfminer"), *collect_data_files("openpyxl"),
+         *collect_data_files("ttkbootstrap"), *copy_metadata("ttkbootstrap")]
 excludes = ["pytest", "_pytest", "reportlab", "IPython", "numpy"]
 
 

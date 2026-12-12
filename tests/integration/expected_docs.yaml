@@ -2,20 +2,20 @@
 # À mettre à jour lorsque la documentation évolue (ajout ou suppression d'éléments).
 elements:
   BU: 30
-  SRS: 121
-  SDS: 38
-  SDD: 87
+  SRS: 122
+  SDS: 39
+  SDD: 88
   PTA: 19
-  PTV: 53
-  PTI: 19
-  PTU: 55
+  PTV: 54
+  PTI: 20
+  PTU: 56
 
 # Documents modificateurs : document modifié et nombre de blocs (un par cas de test).
 modifiers:
   RTA: {target: PTA, blocks: 19}
-  RTV: {target: PTV, blocks: 53}
-  RTI: {target: PTI, blocks: 19}
-  RTU: {target: PTU, blocks: 55}
+  RTV: {target: PTV, blocks: 54}
+  RTI: {target: PTI, blocks: 20}
+  RTU: {target: PTU, blocks: 56}
 
 # Couverture de chaque lien déclaré dans le projet, en pourcentage.
 coverage_percent: 100.0

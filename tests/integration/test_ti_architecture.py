@@ -13,7 +13,7 @@ from _docs import DOCS, ROOT
 PKG = ROOT / "reqtrack"
 SUBPACKAGES = ("core", "extractors", "reports", "gui")
 BASE = {"__init__", "__main__", "cli", "compat", "errors", "guard", "i18n", "log", "system"}
-THIRD_PARTY = ("docx", "openpyxl", "pdfplumber", "pypdf", "yaml", "PIL")
+THIRD_PARTY = ("docx", "openpyxl", "pdfplumber", "pypdf", "yaml", "PIL", "ttkbootstrap")
 # dépendances autorisées entre couches (SDS AL_REQTRACK_NFR_0010_a) ; les modules de base
 # (garde, libellés, erreurs, compatibilité, système, journal) sont utilisables partout.
 ALLOWED = {

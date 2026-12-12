@@ -374,6 +374,7 @@ class Preferences:
     geometry: str = ""
     last_dir: str = ""
     verbose: bool = False
+    theme: str = ""                 # thème de l'interface (gui.theme) ; vide : thème par défaut
     # graphe des documents : position des nœuds déplacés, par projet (chemin) puis alias → [x, y]
     graph_positions: dict[str, dict[str, list[float]]] = field(default_factory=dict)
 
@@ -398,6 +399,7 @@ def load_preferences(directory: Path | None = None) -> Preferences:
             geometry=str(data.get("geometry") or ""),
             last_dir=str(data.get("last_dir") or ""),
             verbose=bool(data.get("verbose", False)),
+            theme=str(data.get("theme") or ""),
             graph_positions=_positions(data.get("graph_positions")),
         )
         del prefs.recent_projects[MAX_RECENT:]
@@ -425,6 +427,8 @@ def _positions(value) -> dict[str, dict[str, list[float]]]:
 def save_preferences(prefs: Preferences, directory: Path | None = None) -> Path:
     data = {"schema_version": SCHEMA_VERSION, "recent_projects": prefs.recent_projects[:MAX_RECENT],
             "geometry": prefs.geometry, "last_dir": prefs.last_dir, "verbose": prefs.verbose}
+    if prefs.theme:
+        data["theme"] = prefs.theme
     if prefs.graph_positions:
         data["graph_positions"] = {k: {a: [round(xy[0], 1), round(xy[1], 1)] for a, xy in v.items()}
                                    for k, v in prefs.graph_positions.items() if v}

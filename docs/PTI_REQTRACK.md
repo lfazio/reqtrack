@@ -308,3 +308,19 @@ Python 3.12, dépendances de `requirements.txt`, pytest, reportlab, Xvfb pour TI
 4. Générer le rapport type `matrice_conformite` dans les trois formats et relire chaque fichier.
 
 [Résultat attendu] Niveaux attendus identiques dans le DOCX et dans sa source ; toutes les exigences du besoin attendues et convenues C et couvertes, taux 100 % ; statut V&V de chaque ligne égal à celui de l'analyse, avertissement `conformity_unverified` pour chaque besoin que la dernière campagne n'a pas vérifié et pour lui seul, aucune autre anomalie de conformité ; accord modifié relu après rechargement et seul fichier des accords réécrit ; rapports conformes à la matrice ; empreintes des documents inchangées.
+
+[Test] TI_REQTRACK_0200_a : Interface thémée de bout en bout
+
+[Source] AL_REQTRACK_NFR_0090_a, AL_REQTRACK_FR_0180_a
+
+[Méthode] T
+
+[Prérequis] Copie de la documentation REQTRACK ; affichage virtuel ; bibliothèque ttkbootstrap installée.
+
+[Procédure]
+
+1. Lancer l'IHM au thème par défaut, ouvrir et analyser la copie ; afficher chaque onglet en mesurant la durée de son affichage.
+2. Relever les couleurs des marques des vues Conformité, Anomalies et Couverture ; appliquer successivement un autre thème clair, le thème standard et le thème par défaut, en mesurant chaque changement.
+3. Ouvrir le dialogue d'un document et l'éditeur de type de la SRS à leur taille par défaut.
+
+[Résultat attendu] Chaque onglet affiché en moins de 200 ms ; chaque changement de thème en moins de 1 s, sans nouvelle analyse : même résultat, même projet non modifié, mêmes couleurs de marques, synthèse et liste des éléments conservées ; boutons des dialogues visibles dans leur fenêtre ; empreintes des documents inchangées.
