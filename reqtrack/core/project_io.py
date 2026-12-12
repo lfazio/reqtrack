@@ -216,22 +216,29 @@ def validate_project(project: Project, check_kinds: Iterable[str] | None = None)
     issues += _conformity_issues(project, aliases, modifiers)
     known = set(check_kinds) if check_kinds is not None else None
     for i, check in enumerate(project.checks):
-        kp = f"checks[{i}]"
-        if check.use:
-            try:
-                check = libs.resolve_check(project, check, kp)
-            except ProjectError as exc:
-                issues.append(ValidationIssue(exc.key_path, exc.message))
-                continue
-            issues += _check_param_issues(check, kp)
-        if known is not None and check.kind not in known:
-            issues.append(ValidationIssue(f"{kp}.kind", tr("val.check_unknown", kind=check.kind)))
-        if check.severity not in SEVERITIES:
-            issues.append(ValidationIssue(f"{kp}.severity", tr("val.severity", severity=check.severity,
-                                                                expected=", ".join(SEVERITIES))))
-        for j, alias in enumerate(check.documents):
-            if alias not in aliases:
-                issues.append(ValidationIssue(f"{kp}.documents[{j}]", tr("val.link_doc_unknown", alias=alias)))
+        found = _check_issues(project, check, f"checks[{i}]", known, aliases)
+        if not check.enabled:           # désactivée : signalée sans bloquer l'analyse
+            found = [ValidationIssue(v.key_path, v.message, "warning") for v in found]
+        issues += found
+    return issues
+
+
+def _check_issues(project: Project, check, kp: str, known, aliases: set[str]) -> list[ValidationIssue]:
+    issues = []
+    if check.use:
+        try:
+            check = libs.resolve_check(project, check, kp)
+        except ProjectError as exc:
+            return [ValidationIssue(exc.key_path, exc.message)]
+        issues += _check_param_issues(check, kp)
+    if known is not None and check.kind not in known:
+        issues.append(ValidationIssue(f"{kp}.kind", tr("val.check_unknown", kind=check.kind)))
+    if check.severity not in SEVERITIES:
+        issues.append(ValidationIssue(f"{kp}.severity", tr("val.severity", severity=check.severity,
+                                                            expected=", ".join(SEVERITIES))))
+    for j, alias in enumerate(check.documents):
+        if alias not in aliases:
+            issues.append(ValidationIssue(f"{kp}.documents[{j}]", tr("val.link_doc_unknown", alias=alias)))
     return issues
 
 

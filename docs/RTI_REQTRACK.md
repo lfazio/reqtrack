@@ -6,7 +6,7 @@
 | Date | 2026-12-12 |
 | Plan exécuté | PTI_REQTRACK |
 | Niveau vérifié | SDS_REQTRACK |
-| Version du logiciel | 0.6.0 |
+| Version du logiciel | 0.7.0 |
 | Statut | Campagne exécutée |
 
 ## 1. Objet
@@ -17,7 +17,7 @@ Ce rapport consigne les résultats de l'exécution du plan PTI_REQTRACK. Il est 
 
 Rapport généré par REQTRACK à partir de « junit_integration.xml » le 2026-12-12.
 
-Version testée : 0.6.0. Campagne du 2026-12-12 : 29 essais pytest du répertoire `tests/integration` (29 réussis, 0 en échec, 0 non exécutés), Python 3.12.3 sous Linux. Un cas est PASS si tous ses essais réussissent, FAIL sinon (échec ou essai non exécuté), avec la justification.
+Version testée : 0.7.0. Campagne du 2026-12-12 : 29 essais pytest du répertoire `tests/integration` (29 réussis, 0 en échec, 0 non exécutés), Python 3.12.3 sous Linux. Un cas est PASS si tous ses essais réussissent, FAIL sinon (échec ou essai non exécuté), avec la justification.
 
 | Cas | PASS | FAIL |
 |---|---|---|

@@ -328,3 +328,19 @@ Ce plan décrit les tests d'acceptation (recette) de REQTRACK, qui démontrent q
 4. Produire la matrice de conformité en XLSX pour le client.
 
 [Résultat attendu] Chaque exigence présente son niveau attendu, lu dans le document, son niveau convenu et une justification construite à partir de la traçabilité et des résultats de test ; l'écart est signalé et commenté ; l'accord est conservé après réouverture ; le classeur contient la synthèse et la matrice ; seul le fichier des accords est écrit, aucun document n'est modifié.
+
+[Test] TA_REQTRACK_0020_a : Revue des anomalies et mise au point des vérifications
+
+[Source] BU_REQTRACK_0005, BU_REQTRACK_0003, BU_REQTRACK_0019, BU_REQTRACK_0020
+
+[Méthode] D
+
+[Prérequis] Copie de la documentation REQTRACK ; affichage virtuel.
+
+[Procédure]
+
+1. Ouvrir la copie dans l'IHM et analyser ; repérer dans l'onglet Éléments l'exigence dérivée de la SRS et lire sa justification ; la retrouver dans le cycle en V, le tableau de bord, la couverture du lien SRS > BU et le rapport des dérivées.
+2. Ajouter une vérification trop stricte ; analyser ; repérer dans l'onglet Éléments les exigences colorées et lire leurs anomalies dans le panneau.
+3. Désactiver la vérification sans la supprimer ; analyser ; enregistrer et rouvrir le projet.
+
+[Résultat attendu] Exigence dérivée de la SRS présentée comme dérivée justifiée dans chaque vue ; exigences en anomalie colorées et anomalies listées pour la sélection ; anomalies disparues après désactivation, vérification conservée avec ses réglages après réouverture ; aucun document modifié.

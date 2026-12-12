@@ -293,7 +293,7 @@ def test_TV_REQTRACK_0290_a_analysis_views(make_app, docs_copy, tmp_path, monkey
     issues = app.tab("issues")
     issues.set_filters(severities=["info"])        # les avertissements de conformité dépendent de la campagne
     issues.activate(issues.view.tree.get_children("")[0])
-    assert app.current_tab() == "elements" and elements.selected_key() == ("SDD", "SDD_REQTRACK_NFR_0080_a")
+    assert app.current_tab() == "elements" and elements.selected_key() == ("SRS", "SP_REQTRACK_NFR_0150_a")
     app.show_impact(("SRS", "SP_REQTRACK_FR_0301_a"))
     impact = app.tab("impact")
     assert app.current_tab() == "impact" and impact.items("down") and impact.items("up")

@@ -15,7 +15,7 @@ from pathlib import Path
 from . import __version__, guard
 from .compat import yaml_error_types
 from .core.analysis import AnalysisResult, analyse
-from .core.checks import SEVERITY_ORDER
+from .core.checks import SEVERITY_ORDER, enabled_summary
 from .core.project_io import load_project
 from .errors import ReportError, ReqtrackError
 from .i18n import tr
@@ -134,6 +134,10 @@ def cmd_analyse(args) -> int:
     project = result.project
     _out(tr("cli.project_line", name=project.name, version=project.version, documents=len(project.documents),
             elements=element_count(result), duration=result.duration))
+    if project.checks:
+        active, disabled = enabled_summary(project)
+        _out(tr("cli.checks_line", active=active, disabled=len(disabled))
+             + (tr("cli.checks_disabled", names=", ".join(disabled)) if disabled else ""))
     if not args.quiet:
         _out(tr("cli.coverage"))
         for label, cov in result.coverage.items():

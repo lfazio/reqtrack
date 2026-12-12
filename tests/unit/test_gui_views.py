@@ -118,9 +118,10 @@ def test_TU_REQTRACK_0370_a_elements_tree_filters_and_detail(mini_app, pump):
     assert tab.populated == set()                              # remplissage paresseux
     assert tab.rows("DOWN") == ["B_1_a", "B_2_a", "B_3_a"] and tab.populated == {"DOWN"}
     tags = {tree.item(i, "text"): tree.item(i, "tags") for i in tree.get_children(tab.doc_iid["DOWN"])}
-    assert tags == {"B_1_a": ("verified",), "B_2_a": ("failed",), "B_3_a": ("derived",)}
+    # B_3_a, dérivée, n'est vérifiée par aucun test : avertissement « non couvert », fond orange
+    assert tags == {"B_1_a": ("verified",), "B_2_a": ("failed",), "B_3_a": ("derived", "issue_warning")}
     values = tree.item(tab.iid_of[("DOWN", "B_2_a")], "values")
-    assert [str(v) for v in values] == ["Deux", "l. 3", "2", Derivation.TRACED.value, "Échec", "", ""]
+    assert [str(v) for v in values] == ["Deux", "", "l. 3", "2", Derivation.TRACED.value, "Échec", "", ""]
 
     tab.set_filter("^B_[12]")
     assert [tree.item(i, "text") for i in tree.get_children("")] == ["DOWN (2)"]

@@ -3,7 +3,7 @@
 | Champ | Valeur |
 |---|---|
 | Document | NOTICE_REQTRACK |
-| Version du logiciel | 0.6.0 |
+| Version du logiciel | 0.7.0 |
 | Date | 2026-12-11 |
 | Public | Utilisateurs de REQTRACK : rédacteurs d'exigences, responsables de la traçabilité et des essais |
 
@@ -403,6 +403,17 @@ le projet » la remplace par une vérification propre au projet, modifiable libr
 
 ![Vérification METHODE_OBLIGATOIRE de la bibliothèque, sévérité redéfinie en avertissement](captures/07b_verification_bibliotheque.png)
 
+Une vérification peut être désactivée sans être supprimée, par exemple le temps de mettre à jour
+les documents qu'elle signale. La colonne Active indique son état (✓ ou —) et une vérification
+désactivée est grisée. « Activer / désactiver » agit sur les vérifications sélectionnées : la
+sélection peut être multiple. La case « Active » du formulaire donne l'état enregistré par
+« Appliquer ». Une vérification désactivée garde son nom, ses documents et ses paramètres, mais
+elle n'est plus exécutée : ses anomalies disparaissent à l'analyse suivante. Elle est enregistrée
+dans le projet avec `enabled: false`. `reqtrack analyse` indique le nombre de vérifications
+actives et le nom des vérifications désactivées.
+
+![Deux vérifications désactivées : grisées, conservées avec leurs réglages](captures/07c_verification_desactivee.png)
+
 ## 7. Analyser et explorer les résultats
 
 F5 lance l'analyse, « Annuler l'analyse » l'interrompt en conservant les résultats précédents.
@@ -436,14 +447,28 @@ L'arbre présente les éléments par document, avec :
 - la dérivation ;
 - le statut de vérification : vert pour vérifié, rouge pour échec, noir pour non exécuté ou
   non testé ;
+- les anomalies, décomptées par sévérité : « 1 E · 2 A · 1 I » signifie une erreur, deux
+  avertissements et une information ;
 - la section et le nombre de révisions non acceptées (section 4.5).
 
+La ligne d'un élément a un fond rouge clair si sa plus grave anomalie est une erreur, orange
+clair si c'est un avertissement ; la couleur de son texte reste celle de son statut. La ligne
+d'un document suit la plus grave anomalie du document et de ses éléments. Les anomalies d'un
+rapport de test modificateur sont rangées sous le cas qu'il complète.
+
 Les filtres en haut de l'onglet agissent sur l'identifiant, le titre, le texte et la section
-(expression régulière) et sur la dérivation. Le panneau de droite détaille l'élément sélectionné : texte,
+(expression régulière) et sur la dérivation ; la case « Avec anomalie » ne garde que les
+éléments qui en ont, et les documents qui ont une anomalie propre. Le panneau de droite détaille l'élément sélectionné : texte,
 attributs, références amont avec leur statut, éléments aval. Un clic droit propose « Ouvrir le
 document » et « Impact ».
 
 ![Onglet Éléments : détail du composant CPT_020](captures/08_elements.png)
+
+La sélection est multiple (Ctrl et Maj). Sous le détail, le panneau « Anomalies de la
+sélection » liste les anomalies des éléments sélectionnés ; pour un document, il liste les
+siennes et celles de ses éléments. Un double clic sur une anomalie sélectionne son élément.
+
+![Onglet Éléments : trois éléments sélectionnés et leurs anomalies, une erreur et deux avertissements](captures/08g_anomalies_elements.png)
 
 Le détail d'une exigence touchée par une modification suivie indique sa section, le nombre et
 les auteurs de ses révisions ; son texte est celui de la version analysée.
@@ -541,7 +566,9 @@ Le schéma place :
 Chaque boîte indique le nombre d'éléments, le taux de couverture et le taux de vérification,
 ou le décompte OK / KO / NE / NA pour un rapport. Sa couleur suit le plus faible de ses taux :
 vert à 100 %, jaune à partir de 80 %, rouge en dessous. Les exigences dérivées, justifiées ou
-non, sont comptées en violet. Un clic sur une boîte ouvre ses éléments.
+non, sont comptées en violet, à chaque niveau qui a un document amont. Dans la documentation de
+REQTRACK, la SRS et la SDD ont chacune une exigence dérivée justifiée. Un clic sur une boîte
+ouvre ses éléments.
 
 ![Cycle en V de l'exemple : résultats reliés au plan par un lien « résultat »](captures/11_cycle_v_demo.png)
 
@@ -726,7 +753,7 @@ l'intégration continue :
 
 | Commande | Rôle |
 |---|---|
-| `reqtrack analyse PROJET [--no-cache] [--fail-on error\|warning\|info\|never]` | Couverture par lien, documents modificateurs et anomalies. |
+| `reqtrack analyse PROJET [--no-cache] [--fail-on error\|warning\|info\|never]` | Vérifications actives et désactivées, couverture par lien, documents modificateurs et anomalies. |
 | `reqtrack report PROJET --preset NOM -o SORTIE [--param clé=valeur]` | Rapport type ; `--spec FICHIER` ou `--name NOM` pour un rapport personnalisé. |
 | `reqtrack presets` | Liste des rapports types. |
 | `reqtrack library [PROJET]` | Bibliothèques du projet puis bibliothèque standard : types, paramètres, vérifications, noms masqués. |
@@ -735,6 +762,7 @@ l'intégration continue :
 | `reqtrack snapshot PROJET -o FICHIER` | Instantané. |
 | `reqtrack diff PROJET INSTANTANÉ` | Comparaison avec un instantané. |
 | `reqtrack gui [PROJET]` | Interface graphique. |
+| `reqtrack --version` | Version de REQTRACK, celle de la boîte Aide › À propos. |
 
 Codes de sortie :
 

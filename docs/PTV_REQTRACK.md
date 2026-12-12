@@ -849,6 +849,55 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 
 [Résultat attendu] Thème moderne appliqué dès le démarrage ; couleurs des statuts de couverture identiques dans chaque thème ; changement de thème immédiat, analyse conservée ; thème retrouvé au redémarrage ; taille minimale respectée, boutons des dialogues visibles ; captures d'écran jointes.
 
+[Test] TV_REQTRACK_0550_a : Activation des vérifications
+
+[Source] SP_REQTRACK_FR_0612_a
+
+[Méthode] T
+
+[Prérequis] Copie de la documentation REQTRACK ; affichage virtuel.
+
+[Procédure]
+
+1. Ajouter à la copie une vérification qui produit des anomalies ; analyser.
+2. Désactiver cette vérification et une vérification de bibliothèque, enregistrer, rouvrir le projet et l'analyser.
+3. Modifier un paramètre de la vérification désactivée, la réactiver et analyser.
+4. Exécuter `reqtrack analyse` sur la copie.
+
+[Résultat attendu] Anomalies de la vérification présentes, puis absentes une fois désactivée, retrouvées après réactivation avec le paramètre modifié ; vérifications désactivées enregistrées avec leurs réglages et l'état `enabled: false` ; état de chaque vérification indiqué par l'interface et la ligne de commande ; documents inchangés.
+
+[Test] TV_REQTRACK_0560_a : Anomalies dans la liste des éléments
+
+[Source] SP_REQTRACK_FR_0920_a
+
+[Méthode] D
+
+[Prérequis] IHM lancée sur une copie de la démonstration, fenêtre de 1280 × 800. La copie reçoit deux vérifications : identifiants de la spécification limités aux exigences fonctionnelles (erreur), méthode d'essai limitée au test (avertissement).
+
+[Procédure]
+
+1. Analyser la démonstration ; ouvrir l'onglet Éléments et déplier les documents.
+2. Sélectionner un élément qui a un avertissement, puis plusieurs éléments, dont un en erreur, puis un document.
+3. Activer le filtre « Avec anomalie » ; ouvrir un élément par un double clic dans le panneau.
+
+[Résultat attendu] Lignes et documents colorés selon leur plus grave anomalie, décompte par sévérité ; panneau listant les anomalies de la sélection ; filtre limité aux éléments avec anomalie ; élément sélectionné depuis le panneau ; captures d'écran jointes.
+
+[Test] TV_REQTRACK_0570_a : Identification de la version
+
+[Source] SP_REQTRACK_NFR_0150_a
+
+[Méthode] T
+
+[Prérequis] Code source, documentation REQTRACK et ses rapports de test ; affichage virtuel.
+
+[Procédure]
+
+1. Lire la version déclarée par `pyproject.toml` et celle du paquet.
+2. Exécuter `reqtrack --version` ; ouvrir la boîte Aide › À propos.
+3. Lire la version testée citée par chaque rapport de test de la documentation.
+
+[Résultat attendu] Une seule version, affichée par la ligne de commande et l'interface, et citée par chaque rapport de test.
+
 ### 3.9 Exigences non fonctionnelles inspectées
 
 [Test] TV_REQTRACK_0350_a : Inspection de l'environnement, du code et de la documentation

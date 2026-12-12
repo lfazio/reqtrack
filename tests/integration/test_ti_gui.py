@@ -31,7 +31,8 @@ def test_TI_REQTRACK_0100_a_gui_driven_on_reqtrack_docs(make_app, docs_copy, exp
     assert worst < MAX_EVENT_S, f"traitement d'événement de {worst * 1000:.0f} ms"
     total = sum(expected_docs["elements"].values())
     unverified = campaign_warnings(app.result)       # besoins convenus « C » mais pas encore vérifiés
-    assert app.summary_var.get() == tr("gui.summary", elements=total, error=0, warning=len(unverified), info=1)
+    assert app.summary_var.get() == tr("gui.summary", elements=total, error=0, warning=len(unverified),
+                                                 info=len(expected_docs["issues"]["info"]))
 
     # 2. contenu de chaque onglet (rafraîchis à l'affichage, chacun en moins de 200 ms)
     durations = {}
@@ -65,12 +66,12 @@ def test_TI_REQTRACK_0100_a_gui_driven_on_reqtrack_docs(make_app, docs_copy, exp
     assert vcycle.boxes["BU"].level == 0 and vcycle.boxes["SDD"].level == 3
     assert vcycle.boxes["PTU"].y == vcycle.boxes["SDD"].y and vcycle.boxes["RTU"].side == "result"
     issues = app.tab("issues")
-    info = expected_docs["issues"]["info"][0]
     assert [r[:4] for r in issues.rows() if r[1] != "conformity_unverified"] == \
-        [("info", info["code"], info["doc"], info["element"])]
+        [("info", i["code"], i["doc"], i["element"]) for i in expected_docs["issues"]["info"]]
     assert {r[3] for r in issues.rows() if r[1] == "conformity_unverified"} == unverified
 
-    # 3. propagation d'une sélection : Anomalies → Éléments → Impact
+    # 3. propagation d'une sélection : Anomalies → Éléments → Impact (première information)
+    info = expected_docs["issues"]["info"][0]
     app.select_tab("issues")
     issues.set_filters(severities=["info"])
     issues.activate(issues.view.tree.get_children("")[0])

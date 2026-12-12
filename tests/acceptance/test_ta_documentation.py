@@ -208,7 +208,8 @@ def test_TA_REQTRACK_0012_a_derived_requirements(make_app, docs_copy, tmp_path, 
     app.select_tab("elements")
     elements = app.tab("elements")
     elements.set_filter(derivation=Derivation.DERIVED_JUSTIFIED.value)
-    assert elements.rows("SDD") == [justified] and elements.rows("SDS") == [] and elements.rows("SRS") == []
+    assert elements.rows("SDD") == [justified] and elements.rows("SDS") == []
+    assert elements.rows("SRS") == ["SP_REQTRACK_NFR_0150_a"]                 # dérivée de la SRS
     assert elements.select(("SDD", justified))
     reason = g.element(("SDD", justified)).attr("derivee")
     assert reason and reason[:60] in elements.detail_text()
@@ -236,7 +237,7 @@ def test_TA_REQTRACK_0012_a_derived_requirements(make_app, docs_copy, tmp_path, 
     assert {"SRS", "SDS", "SDD"} <= set(by_doc) and out.is_file()
     app.select_tab("vcycle")
     canvas = app.tab("vcycle").canvas
-    for alias, (j, u) in {"SDS": (0, 1), "SDD": (0, 1)}.items():
+    for alias, (j, u) in {"SRS": (1, 0), "SDS": (0, 1), "SDD": (0, 1)}.items():
         assert tr("gui.vcycle.derived", justified=j, unjustified=u) in box_texts(canvas, alias), alias
     screenshot(app, "TA_0012_cycle_en_v")
 

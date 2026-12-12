@@ -26,7 +26,7 @@ sys.path.insert(1, str(ROOT / "tests"))
 
 from PIL import ImageGrab                                        # noqa: E402
 
-from reqtrack.core.model import RegexSpec                         # noqa: E402
+from reqtrack.core.model import CheckSpec, RegexSpec              # noqa: E402
 from reqtrack.gui import theme                                  # noqa: E402
 from reqtrack.gui.app import App                                # noqa: E402
 from reqtrack.gui.report_wizard import ReportWizard             # noqa: E402
@@ -254,6 +254,31 @@ def library_tour(app, project: Path) -> None:
     app.mark_modified(False)                 # copie temporaire : rien à enregistrer
 
 
+def anomalies_tour(app, project: Path) -> None:
+    """Copie de la démonstration complétée de deux vérifications : anomalies dans l'onglet
+    Éléments (sélection multiple et panneau), puis une vérification désactivée sans être supprimée."""
+    app.open_project(project)
+    checks = app.tab("checks")
+    checks.add_check(CheckSpec("id_pattern", "error", ["SPEC"], {"pattern": r"EXF-\d{3}"}, "FONCTIONNELLES_SEULEMENT"))
+    checks.add_check(CheckSpec("attribute_values", "warning", ["ESSAIS"], {"attribute": "methode", "values": ["T"]},
+                               "ESSAIS_AUTOMATISES"))
+    analyse(app)
+    app.select_tab("elements")
+    elements = app.tab("elements")
+    for alias in elements.doc_iid:
+        elements.populate(alias)
+        elements.view.tree.item(elements.doc_iid[alias], open=True)
+    elements.select_keys([("SPEC", "ENF-001"), ("ESSAIS", "ESSAI-04"), ("ESSAIS", "ESSAI-06")])
+    shot(app, "08g_anomalies_elements")
+    app.select_tab("checks")
+    last = len(app.project.checks) - 1
+    checks.set_enabled([last - 1, last], False)          # la première reste visible grisée
+    analyse(app)
+    checks.select(last)
+    shot(app, "07c_verification_desactivee")
+    app.mark_modified(False)                 # copie temporaire : rien à enregistrer
+
+
 def docs_tour(app, project: Path) -> None:
     app.geometry("1420x860+0+0")             # douze documents : cycle en V plus large
     app.open_project(project)
@@ -312,6 +337,7 @@ def main() -> int:
     try:
         demo_tour(app, demo)
         library_tour(app, copy_demo("demo_bibliotheque"))
+        anomalies_tour(app, copy_demo("demo_anomalies"))
         docs_tour(app, docs)
     finally:
         app.destroy()

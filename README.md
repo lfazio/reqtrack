@@ -141,9 +141,9 @@ reqtrack-gui mon_projet.rqtk.yaml
 | **Lien** | `downstream` (aval) cite `upstream` (amont) avec une nature : `couvre` (exigence → exigence), `vérifie` (test → exigence) ou `résultat` (résultat → test, sauf rapport modificateur). Le nombre de niveaux n'est pas limité ; un élément peut citer plusieurs sources. |
 | **Document modificateur** | Document déclaré avec `modifies: <alias>` : ses blocs ne sont pas des éléments de traçabilité, ils complètent les éléments de même identifiant du document modifié (voir [Documents modificateurs](#documents-modificateurs)). |
 | **Couverture** | Pour chaque lien, part des éléments amont cités par au moins un élément aval. |
-| **Dérivée** | Élément sans source amont. Il est classé tracé, dérivé justifié, dérivé non justifié, dérivé non déclaré ou incohérent, selon le marqueur et l'attribut de justification du type. |
+| **Dérivée** | Élément sans source amont. Il est classé tracé, dérivé justifié, dérivé non justifié, dérivé non déclaré ou incohérent, selon le marqueur et l'attribut de justification du type. Une exigence dérivée peut apparaître à tout niveau qui a un document amont : SRS, SDS, SDD ou tout autre document d'exigences lié à un amont. |
 | **V&V** | Verdict d'un résultat (Réussi, Échoué, Non exécuté, Non applicable) via `verdict_attribute` et `verdict_map`. Statut d'une exigence (Vérifiée, Échec, Non exécutée, Non testée, Non applicable), propagé vers l'amont si `propagate_status` est vrai. |
-| **Vérifications** | Règles déclaratives : `id_pattern`, `attribute_required`, `attribute_pattern`, `attribute_values`, `reference_required`, `derived_justified`, `derived_consistency`, `attribute_consistency` (par exemple, cohérence de la méthode de test avec la justification de l'exigence). Chacune a une sévérité `error`, `warning` ou `info`. |
+| **Vérifications** | Règles déclaratives : `id_pattern`, `attribute_required`, `attribute_pattern`, `attribute_values`, `reference_required`, `derived_justified`, `derived_consistency`, `attribute_consistency` (par exemple, cohérence de la méthode de test avec la justification de l'exigence). Chacune a une sévérité `error`, `warning` ou `info`. Une vérification peut être désactivée sans être supprimée (`enabled: false`) : elle garde ses réglages mais n'est plus exécutée. |
 | **Anomalies** | Références inconnues ou obsolètes, doublons, éléments non couverts, tests sans résultat, documents illisibles, résultats des vérifications. |
 | **Impact** | Éléments amont et aval d'un élément ; comparaison avec un instantané (éléments ajoutés, supprimés, modifiés et impactés). |
 
@@ -370,7 +370,14 @@ libraries: [../commun/equipe.yaml]
 checks:
   - {use: PRIO_PRESENTE, documents: [SPEC]}
   - {use: JUSTIFICATION_IADT, documents: [SPEC], severity: warning, params: {pattern: 'T'}}
+  - {use: SOURCE_OBLIGATOIRE, documents: [SPEC], enabled: false}   # désactivée, conservée
 ```
+
+`enabled: false` désactive une vérification, propre au projet ou de bibliothèque, sans la
+supprimer : elle reste enregistrée avec ses réglages, n'est pas exécutée et ne bloque pas
+l'analyse ; une erreur de sa configuration (vérification générique inconnue, paramètre manquant)
+n'est signalée qu'en avertissement. `enabled` vaut vrai par défaut et n'est écrit que s'il est
+faux.
 
 La bibliothèque standard fournit les types `EXIGENCE_BALISEE`, `PLAN_TEST_BALISE`,
 `RAPPORT_TEST_BALISE` et `RESULTATS_JUNIT`, ainsi que neuf vérifications usuelles d'un cycle en
@@ -399,8 +406,8 @@ reqtrack-gui [PROJET]
 |---|---|
 | Projet | Informations, documents (état de la dernière analyse, ouverture par le système), liens, types de documents (éditeur avec validation des expressions à la frappe et essai sur un document), import et export de types. |
 | Tableau de bord | Vue rapide : documents, éléments, couverture, exigences vérifiées, anomalies, dérivés ; barres de couverture par lien, statuts V&V par document, avancement des documents modificateurs, documents en cours de révision. Chaque indicateur ouvre la vue détaillée correspondante. |
-| Vérifications | Liste des vérifications et formulaire construit d'après les paramètres du type choisi. |
-| Éléments | Arbre document → éléments avec colonnes Section et Révisions, filtre regex (identifiant, titre, texte, section) et filtre de dérivation ; détail en lecture seule (section, révisions, texte avec ses tableaux et ses images, attributs, amont avec statut, aval). Le menu « Voir dans le document » ouvre l'élément dans l'onglet Document. |
+| Vérifications | Liste des vérifications (colonne Active : ✓ ou —, vérifications désactivées grisées) et formulaire construit d'après les paramètres du type choisi. « Activer / désactiver » agit sur une sélection multiple ; la case « Active » du formulaire donne l'état enregistré. |
+| Éléments | Arbre document → éléments avec colonnes Anomalies (décompte par sévérité, par exemple « 1 E · 2 A »), Section et Révisions ; fond rouge clair ou orange clair selon la plus grave anomalie de l'élément, ou du document et de ses éléments ; filtre regex (identifiant, titre, texte, section), filtre de dérivation et case « Avec anomalie » ; sélection multiple. Détail en lecture seule (section, révisions, texte avec ses tableaux et ses images, attributs, amont avec statut, aval) et, dessous, panneau des anomalies de la sélection : un double clic sur l'une d'elles sélectionne son élément. Les anomalies d'un rapport de test modificateur sont rangées sous le cas qu'il complète. Le menu « Voir dans le document » ouvre l'élément dans l'onglet Document. |
 | Document | Un document lu comme l'original : à gauche son plan (titres et sous-titres, puis éléments à leur place, colorés selon leur statut), à droite sa page (titres hiérarchisés, éléments avec leurs tableaux et leurs images ; un format non affichable, EMF par exemple, est remplacé par un cadre portant son nom). Un clic dans le plan fait défiler la page ; un double clic ouvre l'élément dans l'onglet Éléments. Les préfixes de style (`style_prefix`) n'y sont pas montrés. |
 | Couverture | Lien (taux) → élément amont (vert : couvert, rouge : non couvert) → éléments aval ; éléments dérivés en violet. |
 | Matrice | Matrice amont × aval virtualisée, avec en-têtes figés et infobulle. |
@@ -429,7 +436,7 @@ l'analyse affichée, et le choix est retrouvé au démarrage suivant. Les couleu
 
 | Commande | Rôle |
 |---|---|
-| `reqtrack analyse PROJET [--no-cache] [--fail-on error\|warning\|info\|never] [--quiet]` | Couverture par lien, documents modificateurs, matrice de conformité (décomptes par niveau convenu, taux, écarts) et anomalies. |
+| `reqtrack analyse PROJET [--no-cache] [--fail-on error\|warning\|info\|never] [--quiet]` | Vérifications actives et désactivées (« Vérifications : 8 active(s), 1 désactivée(s) : NOM »), couverture par lien, documents modificateurs, matrice de conformité (décomptes par niveau convenu, taux, écarts) et anomalies. |
 | `reqtrack report PROJET (--preset NOM \| --spec FICHIER [--name NOM] \| --name NOM) [--format html\|docx\|xlsx] [-o SORTIE] [--param clé=valeur]…` | Génère un rapport type, un rapport du projet ou un rapport défini dans un fichier séparé. Sans `-o`, la sortie est l'`output` de la spécification. |
 | `reqtrack presets` | Liste des rapports types. |
 | `reqtrack library [PROJET]` | Bibliothèques du projet puis bibliothèque standard : types et paramètres, vérifications, noms masqués. Code 2 si une bibliothèque est illisible. |
@@ -439,7 +446,9 @@ l'analyse affichée, et le choix est retrouvé au démarrage suivant. Les couleu
 | `reqtrack diff PROJET INSTANTANÉ` | Éléments ajoutés, supprimés, modifiés et impactés depuis l'instantané. |
 | `reqtrack gui [PROJET]` | Interface graphique. |
 
-L'option globale `-v`/`--verbose` active le journal détaillé.
+L'option globale `-v`/`--verbose` active le journal détaillé ; `reqtrack --version` affiche la
+version, la même que la boîte Aide › À propos et que la version testée citée par les rapports de
+test de la campagne.
 
 Codes de sortie :
 
@@ -647,12 +656,15 @@ conformity:
 Le répertoire `docs/` contient la documentation d'ingénierie de l'outil, écrite au format
 qu'il analyse : besoin (BU), SRS, SDS, SDD, plans de test (PTA, PTV, PTI, PTU) et rapports de
 test (RTA, RTV, RTI, RTU). Les rapports sont des documents modificateurs de leur plan : on
-compte 12 documents, 428 éléments et 149 blocs de résultat. Le projet
+compte 12 documents, 437 éléments et 155 blocs de résultat. Le projet
 `docs/reqtrack_docs.rqtk.yaml` les décrit, uniquement avec les types et les vérifications de la
 bibliothèque standard. Le besoin, la SRS, la SDS et la SDD y sont lus dans leur version Word
 (`docs/*.docx`) ; les plans et les rapports de test, que la campagne réécrit, restent en
 Markdown. Chaque besoin porte son niveau de conformité attendu (`[Conformité] C`), et le fichier
-`docs/reqtrack_docs.conformite.yaml` les niveaux convenus. REQTRACK s'analyse donc lui-même :
+`docs/reqtrack_docs.conformite.yaml` les niveaux convenus. Deux exigences dérivées justifiées
+illustrent les dérivées à des niveaux différents : SP_REQTRACK_NFR_0150_a dans la SRS
+(identification de la version) et SDD_REQTRACK_NFR_0080_a dans la SDD. REQTRACK s'analyse donc
+lui-même :
 
 ```bash
 reqtrack analyse docs/reqtrack_docs.rqtk.yaml

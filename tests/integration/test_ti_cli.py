@@ -36,7 +36,8 @@ def test_TI_REQTRACK_0090_a_cli_end_to_end(docs_copy, tmp_path, junit_file, expe
         plan, n = info["target"], info["blocks"]
         assert any(line.split()[:4] == [report, "→", plan, str(n)] and f"{n}/{n}" in line for line in out.splitlines())
     unverified = campaign_warnings(analyse_file(docs_copy))
-    assert f"Anomalies : 0 erreur(s), {len(unverified)} avertissement(s), 1 information(s)" in out
+    infos = len(expected_docs["issues"]["info"])                     # dérivées justifiées de la SRS et de la SDD
+    assert f"Anomalies : 0 erreur(s), {len(unverified)} avertissement(s), {infos} information(s)" in out
     code, out, _ = reqtrack("analyse", docs_copy, "--fail-on", "info", "--quiet", cwd=work)
     assert code == 1 and "Seuil « info » atteint" in out
 

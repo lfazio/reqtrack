@@ -2,20 +2,20 @@
 # À mettre à jour lorsque la documentation évolue (ajout ou suppression d'éléments).
 elements:
   BU: 30
-  SRS: 122
+  SRS: 125
   SDS: 39
   SDD: 88
-  PTA: 19
-  PTV: 54
+  PTA: 20
+  PTV: 57
   PTI: 20
-  PTU: 56
+  PTU: 58
 
 # Documents modificateurs : document modifié et nombre de blocs (un par cas de test).
 modifiers:
-  RTA: {target: PTA, blocks: 19}
-  RTV: {target: PTV, blocks: 54}
+  RTA: {target: PTA, blocks: 20}
+  RTV: {target: PTV, blocks: 57}
   RTI: {target: PTI, blocks: 20}
-  RTU: {target: PTU, blocks: 56}
+  RTU: {target: PTU, blocks: 58}
 
 # Couverture de chaque lien déclaré dans le projet, en pourcentage.
 coverage_percent: 100.0
@@ -26,10 +26,13 @@ issues:
   error: 0
   warning: 0
   info:
+    - {code: derived, doc: SRS, element: SP_REQTRACK_NFR_0150_a}
     - {code: derived, doc: SDD, element: SDD_REQTRACK_NFR_0080_a}
 
 # Éléments non tracés (classification autre que TRACED), par document.
 derived:
+  SRS:
+    SP_REQTRACK_NFR_0150_a: DERIVED_JUSTIFIED
   SDD:
     SDD_REQTRACK_NFR_0080_a: DERIVED_JUSTIFIED
 

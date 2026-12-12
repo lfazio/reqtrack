@@ -88,9 +88,11 @@ def test_TI_REQTRACK_0070_a_every_preset_every_format(docs_result, tmp_path, log
     assert len(coverage.rows) == len(docs_result.project.links) == 7 and {r[-1] for r in coverage.rows} == {"100.0"}
     counts = {r[0]: r[1:] for r in next(s for s in synth.sections if s.kind == "derived").tables[0].rows}
     sdd = expected_docs["elements"]["SDD"]                      # une exigence dérivée justifiée
+    srs = expected_docs["elements"]["SRS"]                      # une exigence dérivée justifiée
     assert "BU" not in counts and counts["SDD"] == [str(sdd - 1), "1", "0", "0", "0", str(sdd)]
+    assert counts["SRS"] == [str(srs - 1), "1", "0", "0", "0", str(srs)]
     derived = build_report(docs_result, PRESETS["derivees"], now=NOW).sections[0].tables[1]
-    assert [r[1] for r in derived.rows] == ["SDD_REQTRACK_NFR_0080_a"]
+    assert [r[1] for r in derived.rows] == ["SP_REQTRACK_NFR_0150_a", "SDD_REQTRACK_NFR_0080_a"]
     assert sha256_tree(DOCS, "*") == before
 
 

@@ -78,9 +78,9 @@ Les erreurs sont représentées par une hiérarchie d'exceptions propre à l'out
 
 [Exigence] AL_REQTRACK_NFR_0070_a : Tests et documentation
 
-Le dépôt comprend un répertoire `tests` (pytest) dont chaque test porte dans son nom l'identifiant du cas de test TU ou TI qu'il réalise, un fichier README décrivant installation et usage, un guide des règles d'expressions régulières, une notice d'utilisation illustrée de captures d'écran (`docs/notice`, en Markdown et en Word) et la documentation d'ingénierie dans `docs`, accompagnée d'un projet REQTRACK l'analysant.
+Le dépôt comprend un répertoire `tests` (pytest) dont chaque test porte dans son nom l'identifiant du cas de test TU ou TI qu'il réalise, un fichier README décrivant installation et usage, un guide des règles d'expressions régulières, une notice d'utilisation illustrée de captures d'écran (`docs/notice`, en Markdown et en Word) et la documentation d'ingénierie dans `docs`, accompagnée d'un projet REQTRACK l'analysant. Chaque rapport de test produit par la campagne cite comme version testée le numéro de version du paquet.
 
-[Source] SP_REQTRACK_NFR_0100_a, SP_REQTRACK_NFR_0120_a
+[Source] SP_REQTRACK_NFR_0100_a, SP_REQTRACK_NFR_0120_a, SP_REQTRACK_NFR_0150_a
 
 [Exigence] AL_REQTRACK_NFR_0080_a : Accès en lecture seule aux documents
 
@@ -191,9 +191,9 @@ Le composant Graphe de traçabilité indexe à part les éléments des documents
 
 [Exigence] AL_REQTRACK_FR_0080_a : Composant Vérifications
 
-Le module `core.checks` produit les anomalies : vérifications intégrées (doublons, références inconnues ou obsolètes, éléments non couverts, éléments dérivés, cycles, tests sans résultat) et vérifications déclaratives enregistrées dans un registre par type, dont la vérification de cohérence entre un attribut aval et un attribut amont, et les vérifications de justification et de cohérence de dérivation exploitant la classification de dérivation. Une vérification qui cite une vérification générique est d'abord rendue concrète par `core.library`.
+Le module `core.checks` produit les anomalies : vérifications intégrées (doublons, références inconnues ou obsolètes, éléments non couverts, éléments dérivés, cycles, tests sans résultat) et vérifications déclaratives enregistrées dans un registre par type, dont la vérification de cohérence entre un attribut aval et un attribut amont, et les vérifications de justification et de cohérence de dérivation exploitant la classification de dérivation. Une vérification qui cite une vérification générique est d'abord rendue concrète par `core.library`. Une vérification déclarée désactivée n'est ni exécutée ni prise en compte pour le périmètre des contrôles de dérivation ; la validation du projet ne signale ses défauts qu'en avertissement. Le module indexe enfin les anomalies par élément, celles d'un bloc de document modificateur étant rattachées au cas qu'il complète, pour les vues de l'IHM.
 
-[Source] SP_REQTRACK_FR_0404_a, SP_REQTRACK_FR_0606_a, SP_REQTRACK_FR_0607_a, SP_REQTRACK_FR_0705_a, SP_REQTRACK_FR_0609_a, SP_REQTRACK_FR_0610_a, SP_REQTRACK_FR_0611_a
+[Source] SP_REQTRACK_FR_0404_a, SP_REQTRACK_FR_0606_a, SP_REQTRACK_FR_0607_a, SP_REQTRACK_FR_0705_a, SP_REQTRACK_FR_0609_a, SP_REQTRACK_FR_0610_a, SP_REQTRACK_FR_0611_a, SP_REQTRACK_FR_0612_a, SP_REQTRACK_FR_0920_a
 
 [Exigence] AL_REQTRACK_FR_0090_a : Composant V&V
 
@@ -249,9 +249,9 @@ Le module `core.junit` lit un rapport JUnit XML, identifie les cas de test par e
 
 [Exigence] AL_REQTRACK_FR_0150_a : Interface en ligne de commande
 
-Le module `cli` fournit, via argparse, la commande `reqtrack` et ses sous-commandes `analyse`, `report`, `presets`, `init`, `junit2md`, `snapshot`, `diff`, `library` (consultation des bibliothèques) et `gui` (lancement de l'IHM, également accessible par la commande `reqtrack-gui`) ; les codes de sortie sont 0 (succès), 1 (anomalies au-delà du seuil) et 2 (erreur d'utilisation ou de projet). La commande `analyse` affiche la synthèse de conformité de chaque document concerné.
+Le module `cli` fournit, via argparse, la commande `reqtrack` et ses sous-commandes `analyse`, `report`, `presets`, `init`, `junit2md`, `snapshot`, `diff`, `library` (consultation des bibliothèques) et `gui` (lancement de l'IHM, également accessible par la commande `reqtrack-gui`) ; les codes de sortie sont 0 (succès), 1 (anomalies au-delà du seuil) et 2 (erreur d'utilisation ou de projet). La commande `analyse` affiche la synthèse de conformité de chaque document concerné et le nombre de vérifications actives et désactivées, avec le nom de ces dernières. L'option `--version` affiche le numéro de version de l'outil, défini une seule fois dans le paquet.
 
-[Source] SP_REQTRACK_FR_1101_a, SP_REQTRACK_FR_1102_a, SP_REQTRACK_FR_1103_a, SP_REQTRACK_FR_1104_a, SP_REQTRACK_FR_1105_a
+[Source] SP_REQTRACK_FR_1101_a, SP_REQTRACK_FR_1102_a, SP_REQTRACK_FR_1103_a, SP_REQTRACK_FR_1104_a, SP_REQTRACK_FR_1105_a, SP_REQTRACK_FR_0612_a, SP_REQTRACK_NFR_0150_a
 
 [Exigence] AL_REQTRACK_FR_0160_a : Architecture de l'IHM
 
@@ -261,15 +261,15 @@ Le paquet `gui` comprend une application principale (fenêtre, menus, barre d'ou
 
 [Exigence] AL_REQTRACK_FR_0170_a : Éditeurs de configuration
 
-L'IHM comprend un onglet Projet (documents et paramètres de leur type, liens, types avec leur origine, réglages), un dialogue des bibliothèques, un éditeur de type de document en fenêtre modale (paramètres et structure des titres compris, essai présentant les éléments et le plan obtenus) et un onglet Vérifications (vérifications du projet et vérifications de bibliothèque) ; toute modification marque le projet comme modifié.
+L'IHM comprend un onglet Projet (documents et paramètres de leur type, liens, types avec leur origine, réglages), un dialogue des bibliothèques, un éditeur de type de document en fenêtre modale (paramètres et structure des titres compris, essai présentant les éléments et le plan obtenus) et un onglet Vérifications (vérifications du projet et vérifications de bibliothèque, chacune activable et désactivable) ; toute modification marque le projet comme modifié.
 
-[Source] SP_REQTRACK_FR_0902_a, SP_REQTRACK_FR_0903_a, SP_REQTRACK_FR_0904_a, SP_REQTRACK_FR_0917_a, SP_REQTRACK_FR_0314_a
+[Source] SP_REQTRACK_FR_0902_a, SP_REQTRACK_FR_0903_a, SP_REQTRACK_FR_0904_a, SP_REQTRACK_FR_0917_a, SP_REQTRACK_FR_0314_a, SP_REQTRACK_FR_0612_a
 
 [Exigence] AL_REQTRACK_FR_0180_a : Vues d'analyse
 
-L'IHM comprend les onglets Éléments, Document, Couverture, Matrice, Conformité, Cycle en V, Anomalies et Impact ; une sélection d'élément dans un onglet peut être transmise aux autres onglets par l'application, et chaque élément peut être ouvert dans son document source. Les vues Éléments, Couverture et Cycle en V exploitent la classification de dérivation pour l'affichage, le filtrage et la coloration. L'onglet Conformité garde les niveaux convenus saisis dans les accords du projet en mémoire, recalcule la matrice par `core.conformity` et laisse l'enregistrement du projet écrire le fichier des accords.
+L'IHM comprend les onglets Éléments, Document, Couverture, Matrice, Conformité, Cycle en V, Anomalies et Impact ; une sélection d'élément dans un onglet peut être transmise aux autres onglets par l'application, et chaque élément peut être ouvert dans son document source. Les vues Éléments, Couverture et Cycle en V exploitent la classification de dérivation pour l'affichage, le filtrage et la coloration. L'onglet Conformité garde les niveaux convenus saisis dans les accords du projet en mémoire, recalcule la matrice par `core.conformity` et laisse l'enregistrement du projet écrire le fichier des accords. L'onglet Éléments présente les anomalies de chaque élément d'après l'index de `core.checks` : décompte, couleur de la plus grave et panneau des anomalies de la sélection.
 
-[Source] SP_REQTRACK_FR_0914_a, SP_REQTRACK_FR_0918_a, SP_REQTRACK_FR_0919_a, SP_REQTRACK_FR_0905_a, SP_REQTRACK_FR_0906_a, SP_REQTRACK_FR_0907_a, SP_REQTRACK_FR_0908_a, SP_REQTRACK_FR_0909_a, SP_REQTRACK_FR_0910_a, SP_REQTRACK_FR_0912_a
+[Source] SP_REQTRACK_FR_0920_a, SP_REQTRACK_FR_0914_a, SP_REQTRACK_FR_0918_a, SP_REQTRACK_FR_0919_a, SP_REQTRACK_FR_0905_a, SP_REQTRACK_FR_0906_a, SP_REQTRACK_FR_0907_a, SP_REQTRACK_FR_0908_a, SP_REQTRACK_FR_0909_a, SP_REQTRACK_FR_0910_a, SP_REQTRACK_FR_0912_a
 
 [Exigence] AL_REQTRACK_FR_0190_a : Testeur d'expressions régulières
 

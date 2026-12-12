@@ -276,7 +276,7 @@ def test_TU_REQTRACK_0490_a_checks_from_library(mini_app, monkeypatch):
     spec = tab.add_from_library("JUSTIFICATION_IADT")
     assert spec == CheckSpec("", "", ["UP", "DOWN"], {}, "", "JUSTIFICATION_IADT")
     description = "Justification de la forme [IADT](, [IADT])"
-    assert text_rows(tab.view)[0] == (description, "Standard", "attribute_pattern", "error", "UP, DOWN")
+    assert text_rows(tab.view)[0] == (description, "✓", "Standard", "attribute_pattern", "error", "UP, DOWN")
     assert str(tab.kind_box.cget("state")) == "disabled" and tab.kind.get() == "attribute_pattern"
     assert tab.form.raw("pattern") == r"[IADT](?:\s*,\s*[IADT])*" and "JUSTIFICATION_IADT" in tab.use_info.cget("text")
     # redéfinitions : sévérité et motif ; seules les valeurs différentes de la générique sont gardées
@@ -298,7 +298,7 @@ def test_TU_REQTRACK_0490_a_checks_from_library(mini_app, monkeypatch):
     assert concrete == CheckSpec("attribute_pattern", "error", ["UP", "DOWN"],
                                  {"attribute": "justification", "pattern": "[IADT]"}, description)
     assert tab.use == "" and str(tab.kind_box.cget("state")) == "readonly"
-    assert text_rows(tab.view)[0][1] == tr("gui.library.origin_project")
+    assert text_rows(tab.view)[0][2] == tr("gui.library.origin_project")
     with pytest.raises(ValueError):
         tab.detach_check(0)
     tab.on_detach()
@@ -311,7 +311,7 @@ def test_TU_REQTRACK_0490_a_checks_from_library(mini_app, monkeypatch):
     # une bibliothèque modifiée change l'origine affichée à la resynchronisation
     app.project.checks.append(CheckSpec("", "", [], {}, "", "DISPARUE"))
     tab.project_edited()
-    assert text_rows(tab.view)[-1][1:3] == ("?", "?")
+    assert text_rows(tab.view)[-1][2:4] == ("?", "?")
 
 
 # --------------------------------------------------------------------------- 6. exportation

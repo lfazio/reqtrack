@@ -742,3 +742,38 @@ Python 3.12, pytest, pytest-cov, reportlab (génération de PDF), Xvfb pour les 
 4. Choisir des thèmes par le menu Outils › Thème de l'interface ; relire les préférences ; créer une nouvelle application.
 
 [Résultat attendu] Thème en usage, styles de base construits, fond de la fenêtre et des widgets sans couleur égal à celui du thème, couleurs explicites conservées, chaque application sous 1 s ; nom inconnu remplacé par le thème par défaut, thème et fond d'origine rétablis à l'identique par le thème standard ; seconde application thémée, style rattaché à sa fenêtre ; sans la bibliothèque, thème standard, avertissement au journal, menu réduit au thème standard et interface complète ; menu de boutons radio, thème choisi annoncé dans la barre d'état, enregistré dans les préférences et réappliqué au démarrage suivant.
+
+[Test] TU_REQTRACK_0570_a : Activation des vérifications
+
+[Source] SDD_REQTRACK_FR_0100_a, SDD_REQTRACK_FR_0260_a, SDD_REQTRACK_FR_0660_a, SDD_REQTRACK_FR_0460_a, SDD_REQTRACK_FR_0420_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py` ; affichage virtuel ; projet Markdown synthétique avec une vérification propre au projet et une vérification de bibliothèque qui produisent chacune des anomalies.
+
+[Procédure]
+
+1. Relire et réécrire une vérification désactivée et une vérification active ; relire une valeur `enabled` invalide.
+2. Analyser le projet, désactiver chaque vérification, analyser de nouveau, puis les réactiver ; désactiver une vérification `derived_justified`.
+3. Désactiver une vérification de bibliothèque inconnue et une vérification sans paramètre obligatoire ; valider et analyser le projet.
+4. Dans l'onglet Vérifications : lire la colonne Active ; désactiver une sélection de plusieurs vérifications par le bouton, puis la réactiver ; enregistrer une vérification désactivée par la case du formulaire ; enregistrer le projet et le rouvrir.
+5. Exécuter `reqtrack analyse` sur le projet et `reqtrack --version`.
+
+[Résultat attendu] `enabled: false` écrit seulement pour une vérification désactivée, valeur invalide signalée avec son chemin de clé ; anomalies d'une vérification désactivée absentes, réglages conservés, anomalies retrouvées après réactivation ; vérification de dérivation désactivée sans effet sur le périmètre de l'anomalie `derived` ; défauts d'une vérification désactivée signalés en avertissement, analyse exécutée ; colonne et lignes grisées conformes, projet marqué modifié, état relu après réouverture ; ligne « Vérifications » de la ligne de commande avec les noms désactivés ; version affichée égale à celle du paquet.
+
+[Test] TU_REQTRACK_0580_a : Anomalies dans l'onglet Éléments
+
+[Source] SDD_REQTRACK_FR_0470_a, SDD_REQTRACK_FR_0250_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py` ; affichage virtuel ; projet synthétique comprenant des éléments avec erreurs, avertissements et informations, un document modificateur dont un bloc porte une anomalie et une anomalie de niveau document.
+
+[Procédure]
+
+1. Calculer l'index des anomalies par élément, la plus grave sévérité et les décomptes.
+2. Analyser le projet dans l'IHM ; lire la colonne Anomalies, les marques de chaque élément et de chaque document.
+3. Sélectionner un élément, puis plusieurs éléments, puis un document ; lire le panneau des anomalies ; mesurer la durée de chaque passage de la boucle d'événements.
+4. Activer une anomalie du panneau ; activer le filtre « Avec anomalie ».
+
+[Résultat attendu] Anomalies d'un bloc de modificateur rangées sous le cas complété, anomalies de document sous leur document ; décomptes et plus grave sévérité exacts ; colonne et couleurs conformes à l'index, couleur du statut V&V conservée ; panneau limité aux anomalies de la sélection, document compris ; chaque passage sous 200 ms ; élément de l'anomalie sélectionné ; seuls les éléments qui ont une anomalie affichés.

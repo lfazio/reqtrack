@@ -6,7 +6,7 @@
 | Date | 2026-12-12 |
 | Plan exécuté | PTA_REQTRACK |
 | Niveau vérifié | BU_REQTRACK |
-| Version du logiciel | 0.6.0 |
+| Version du logiciel | 0.7.0 |
 | Statut | Campagne exécutée |
 
 ## 1. Objet
@@ -17,11 +17,11 @@ Ce rapport consigne les résultats de l'exécution du plan PTA_REQTRACK. Il est 
 
 Rapport généré par REQTRACK à partir de « junit_acceptance.xml » le 2026-12-12.
 
-Version testée : 0.6.0. Campagne du 2026-12-12 : 20 essais pytest du répertoire `tests/acceptance` (19 réussis, 0 en échec, 1 non exécutés), Python 3.12.3 sous Linux. Un cas est PASS si tous ses essais réussissent, FAIL sinon (échec ou essai non exécuté), avec la justification.
+Version testée : 0.7.0. Campagne du 2026-12-12 : 21 essais pytest du répertoire `tests/acceptance` (20 réussis, 0 en échec, 1 non exécutés), Python 3.12.3 sous Linux. Un cas est PASS si tous ses essais réussissent, FAIL sinon (échec ou essai non exécuté), avec la justification.
 
 | Cas | PASS | FAIL |
 |---|---|---|
-| 19 | 18 | 1 |
+| 20 | 19 | 1 |
 
 ## 3. Résultats
 
@@ -100,5 +100,9 @@ Version testée : 0.6.0. Campagne du 2026-12-12 : 20 essais pytest du répertoir
 [Resultat] PASS
 
 [Test] TA_REQTRACK_0019_a : Matrice de conformité pour le client
+
+[Resultat] PASS
+
+[Test] TA_REQTRACK_0020_a : Revue des anomalies et mise au point des vérifications
 
 [Resultat] PASS

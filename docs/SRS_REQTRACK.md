@@ -537,6 +537,14 @@ Une bibliothèque doit pouvoir contenir des vérifications génériques nommées
 
 [Justification] T
 
+[Exigence] SP_REQTRACK_FR_0612_a : Activation des vérifications
+
+Chaque vérification déclarée par le projet, propre au projet ou issue d'une bibliothèque, doit pouvoir être désactivée puis réactivée sans être supprimée. Une vérification désactivée reste enregistrée dans le projet avec tous ses réglages et reste modifiable. Elle n'est pas exécutée par l'analyse et ne produit aucune anomalie ; un défaut de sa configuration est signalé sans empêcher l'analyse. L'interface graphique et la ligne de commande doivent indiquer l'état de chaque vérification.
+
+[Source] BU_REQTRACK_0005, BU_REQTRACK_0003
+
+[Justification] T
+
 ### 3.7 Vérification et validation (cycle en V)
 
 [Exigence] SP_REQTRACK_FR_0701_a : Verdict d'un cas de test
@@ -818,6 +826,19 @@ L'interface doit présenter la matrice de conformité de chaque document concern
 La synthèse (décomptes par niveau, taux de conformité, écarts) doit être affichée dans la vue et dans le tableau de bord. Un niveau convenu saisi marque le projet modifié ; l'enregistrement du projet écrit aussi le fichier des accords.
 
 [Source] BU_REQTRACK_0030, BU_REQTRACK_0011
+
+[Justification] D
+
+[Exigence] SP_REQTRACK_FR_0920_a : Anomalies dans la liste des éléments
+
+La liste des éléments doit signaler les anomalies de chaque élément :
+- une colonne donne le nombre de ses anomalies par sévérité ;
+- sa ligne est colorée selon la plus grave : rouge pour une erreur, orange pour un avertissement ;
+- chaque document de la liste est coloré selon la plus grave des anomalies de ses éléments et de ses anomalies propres.
+
+Un panneau doit lister les anomalies des éléments sélectionnés, sélection multiple comprise, ou celles du document sélectionné ; un double clic sur une anomalie doit sélectionner l'élément concerné. Un filtre doit limiter la liste aux éléments qui ont au moins une anomalie. Une anomalie portée par un résultat de test d'un document modificateur doit être rattachée au cas de test que ce résultat complète.
+
+[Source] BU_REQTRACK_0005, BU_REQTRACK_0011
 
 [Justification] D
 
@@ -1111,3 +1132,13 @@ L'interface graphique doit avoir une présentation moderne : boutons, cases à c
 [Source] BU_REQTRACK_0011
 
 [Justification] D
+
+[Exigence] SP_REQTRACK_NFR_0150_a : Identification de la version
+
+L'outil doit porter un numéro de version unique, affiché par l'interface graphique (menu Aide › À propos) et par la ligne de commande (`reqtrack --version`), et cité comme version testée par les rapports de test de la campagne.
+
+[Source] Dérivée
+
+[Dérivée] Exigence introduite par la spécification : un rapport de test ou un signalement d'anomalie doit désigner sans ambiguïté la version testée ou utilisée. Aucun besoin ne la demande ; elle découle de l'organisation des essais du cycle en V.
+
+[Justification] T

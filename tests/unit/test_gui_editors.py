@@ -364,7 +364,7 @@ def test_TU_REQTRACK_0360_a_checks_tab(mini_app):
     spec = tab.add_check()
     assert spec == CheckSpec("attribute_pattern", "warning", ["UP", "DOWN"],
                              {"attribute": "justification", "pattern": r"^[IADT](, [IADT])*$"}, "justification IADT")
-    assert app.modified and tab.view.rows() == [("justification IADT", tr("gui.library.origin_project"),
+    assert app.modified and tab.view.rows() == [("justification IADT", "✓", tr("gui.library.origin_project"),
                                                  "attribute_pattern", "warning", "UP, DOWN")]
 
     tab.kind.set("derived_justified")
@@ -373,8 +373,8 @@ def test_TU_REQTRACK_0360_a_checks_tab(mini_app):
     tab.set_documents([])
     tab.view.tree.selection_remove(tab.view.tree.selection())
     tab.on_apply()                                       # sans sélection : ajout
-    assert tab.view.rows()[1] == ("dérivées", tr("gui.library.origin_project"), "derived_justified", "warning",
-                                  tr("gui.all"))
+    assert tab.view.rows()[1] == ("dérivées", "✓", tr("gui.library.origin_project"), "derived_justified",
+                                  "warning", tr("gui.all"))
 
     tab.select(0)
     assert tab.kind.get() == "attribute_pattern" and tab.form.raw("attribute") == "justification"

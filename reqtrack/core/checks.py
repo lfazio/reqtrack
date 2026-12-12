@@ -261,11 +261,13 @@ register_check("attribute_consistency", check_attribute_consistency,
 
 # --------------------------------------------------------------------------- exécution
 def _resolved_checks(project) -> list[CheckSpec]:
-    """Vérifications du projet, génériques résolues ; celles qui ne se résolvent pas sont omises
-    (``run_checks`` les signale)."""
+    """Vérifications actives du projet, génériques résolues ; celles qui ne se résolvent pas sont
+    omises (``run_checks`` les signale)."""
     from .library import resolve_check
     out = []
     for spec in project.checks:
+        if not spec.enabled:
+            continue
         try:
             out.append(resolve_check(project, spec))
         except ReqtrackError:
@@ -273,11 +275,25 @@ def _resolved_checks(project) -> list[CheckSpec]:
     return out
 
 
+def check_label(spec: CheckSpec) -> str:
+    """Nom affiché d'une vérification déclarée : son nom, à défaut la générique ou la nature."""
+    return spec.name or spec.use or spec.kind
+
+
+def enabled_summary(project) -> tuple[int, list[str]]:
+    """Nombre de vérifications actives et noms des vérifications désactivées."""
+    return (sum(1 for c in project.checks if c.enabled),
+            [check_label(c) for c in project.checks if not c.enabled])
+
+
 def run_checks(ctx: CheckContext) -> list[Issue]:
-    """Vérifications intégrées puis déclaratives ; une vérification en échec devient une anomalie."""
+    """Vérifications intégrées puis déclaratives actives ; une vérification en échec devient une
+    anomalie, une vérification désactivée n'est pas exécutée."""
     from .library import resolve_check
     issues = builtin_issues(ctx)
     for i, spec in enumerate(ctx.project.checks):
+        if not spec.enabled:
+            continue
         label = spec.name or spec.kind or spec.use
         try:
             spec = resolve_check(ctx.project, spec, f"checks[{i}]")
@@ -299,3 +315,35 @@ def run_checks(ctx: CheckContext) -> list[Issue]:
                                 check=label))
     order = ctx.graph.doc_order
     return sorted(issues, key=lambda x: x.sort_key(order))
+
+
+# --------------------------------------------------------------------------- index pour les vues
+def issues_by_element(graph, issues) -> dict[tuple[str, str], list[Issue]]:
+    """Anomalies rangées par élément affiché (SDD_REQTRACK_FR_0250_a). Une anomalie d'un bloc de
+    document modificateur est rangée sous le cas qu'il complète ; une anomalie sans élément, ou
+    d'un élément introuvable, sous la clé ``(alias, "")`` de son document (le document modifié
+    pour un modificateur). Chaque anomalie est rangée une fois, dans l'ordre reçu."""
+    out: dict[tuple[str, str], list[Issue]] = {}
+    for issue in issues:
+        doc, element = issue.doc, issue.element
+        target = graph.modifier_targets.get(doc)
+        if target is not None:
+            status = graph.modification_status.get((doc, element)) if element else None
+            doc, element = target, (status[1] or "") if status else ""
+        elif element and graph.element((doc, element)) is None:
+            element = ""
+        out.setdefault((doc, element), []).append(issue)
+    return out
+
+
+def worst_severity(issues) -> str:
+    """Plus grave des sévérités des anomalies (``""`` s'il n'y en a aucune)."""
+    return min((i.severity for i in issues), key=lambda s: SEVERITY_ORDER.get(s, 9), default="")
+
+
+def severity_counts(issues) -> dict[str, int]:
+    """Nombre d'anomalies par sévérité, de la plus grave à la moins grave, sévérités absentes omises."""
+    counts: dict[str, int] = {}
+    for issue in issues:
+        counts[issue.severity] = counts.get(issue.severity, 0) + 1
+    return dict(sorted(counts.items(), key=lambda kv: SEVERITY_ORDER.get(kv[0], 9)))

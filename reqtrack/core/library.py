@@ -290,7 +290,7 @@ def resolve_check(project: Project, spec: CheckSpec, path: str = "") -> CheckSpe
     params.update(spec.params)
     return CheckSpec(kind=generic.kind, severity=spec.severity or generic.severity,
                      documents=list(spec.documents), params=params,
-                     name=spec.name or generic.description or generic.name)
+                     name=spec.name or generic.description or generic.name, enabled=spec.enabled)
 
 
 def check_origin(project: Project, spec: CheckSpec) -> Library | None:

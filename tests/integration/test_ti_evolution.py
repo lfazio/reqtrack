@@ -84,6 +84,7 @@ CHANGES = {
 }
 EXPECTED = {("SDS", i) if f.startswith("SDS") else ("SDD", i): cls
             for f, items in CHANGES.items() for i, (_, cls) in items.items()}
+EXPECTED[("SRS", "SP_REQTRACK_NFR_0150_a")] = D.DERIVED_JUSTIFIED      # dérivée de la SRS
 EXPECTED[("SDD", "SDD_REQTRACK_NFR_0080_a")] = D.DERIVED_JUSTIFIED
 
 
@@ -95,11 +96,10 @@ def test_TI_REQTRACK_0120_a_derivation_classes(docs_copy):
     g = r.graph
     got = {e.key: e.derivation for a in ("SRS", "SDS", "SDD") for e in g.derived(a)}
     assert got == EXPECTED
-    for alias in ("SDS", "SDD"):
+    for alias in ("SRS", "SDS", "SDD"):
         expected_counts = Counter(c for (doc, _), c in EXPECTED.items() if doc == alias)
         expected_counts[D.TRACED] = len(g.elements(alias)) - sum(expected_counts.values())
         assert g.derivation_counts[alias] == expected_counts
-    assert g.derivation_counts["SRS"] == Counter({D.TRACED: len(g.elements("SRS"))})
     assert "BU" not in g.derivation_counts  # document sans amont : non classé
 
     def flagged(code, severity=None):

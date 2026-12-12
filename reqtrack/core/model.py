@@ -777,7 +777,8 @@ class Link:
 class CheckSpec:
     """Vérification déclarée. Avec ``use``, elle applique une vérification générique
     (SDD_REQTRACK_FR_0660_a) : ``kind`` et ``severity`` vides sont alors ceux de la générique,
-    et ``params`` ne contient que les redéfinitions."""
+    et ``params`` ne contient que les redéfinitions. Une vérification désactivée (``enabled``
+    faux) reste enregistrée avec ses réglages, mais n'est pas exécutée (SDD_REQTRACK_FR_0260_a)."""
 
     kind: str
     severity: str = "error"
@@ -785,6 +786,7 @@ class CheckSpec:
     params: dict = field(default_factory=dict)
     name: str = ""
     use: str = ""
+    enabled: bool = True
 
     def to_dict(self) -> dict:
         out: dict = {}
@@ -797,6 +799,8 @@ class CheckSpec:
         if self.severity or not self.use:
             out["severity"] = self.severity
         out.update({"documents": list(self.documents), "params": dict(self.params)})
+        if not self.enabled:
+            out["enabled"] = False
         return out
 
     @classmethod
@@ -807,7 +811,8 @@ class CheckSpec:
                    _get(data, "severity", path, required=False, default="" if use else "error"),
                    [str(d) for d in _get(data, "documents", path, list, required=False, default=[])],
                    _get(data, "params", path, dict, required=False, default={}),
-                   _get(data, "name", path, required=False, default=""), use)
+                   _get(data, "name", path, required=False, default=""), use,
+                   _get(data, "enabled", path, bool, required=False, default=True))
 
 
 DEFAULT_LEVELS = ("C", "PC", "NC", "N/A")
