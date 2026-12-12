@@ -17,11 +17,11 @@ Ce rapport consigne les résultats de l'exécution du plan PTA_REQTRACK. Il est 
 
 Rapport généré par REQTRACK à partir de « junit_acceptance.xml » le 2026-12-12.
 
-Version testée : 0.7.0. Campagne du 2026-12-12 : 21 essais pytest du répertoire `tests/acceptance` (20 réussis, 0 en échec, 1 non exécutés), Python 3.12.3 sous Linux. Un cas est PASS si tous ses essais réussissent, FAIL sinon (échec ou essai non exécuté), avec la justification.
+Version testée : 0.7.0. Campagne du 2026-12-12 : 21 essais pytest du répertoire `tests/acceptance` (21 réussis, 0 en échec, 0 non exécutés), Python 3.12.3 sous Linux. Un cas est PASS si tous ses essais réussissent, FAIL sinon (échec ou essai non exécuté), avec la justification. Le cas TA_REQTRACK_0008_a est complété par l'intégration continue (workflow GitHub Actions « Portabilité », exécution 48945263404 du 2026-12-12 sur le commit 427fb9c) : Linux 3.12 : 462 essais, 0 en échec; Windows 3.12 : 462 essais, 0 en échec. Pire événement de l'interface pendant l'analyse du projet volumineux (TV_REQTRACK_0270_a) : Linux 3.12 24.2 ms, Windows 3.12 97.5 ms.
 
 | Cas | PASS | FAIL |
 |---|---|---|
-| 20 | 19 | 1 |
+| 20 | 20 | 0 |
 
 ## 3. Résultats
 
@@ -55,9 +55,7 @@ Version testée : 0.7.0. Campagne du 2026-12-12 : 21 essais pytest du répertoir
 
 [Test] TA_REQTRACK_0008_a : Portabilité
 
-[Resultat] FAIL
-
-[Justification] Non exécuté : poste Windows avec Python 3.12 indisponible (campagne sous linux, Python 3.12) (tests.acceptance.test_ta_qualite::test_TA_REQTRACK_0008_a_portability[win32-3.12])
+[Resultat] PASS
 
 [Test] TA_REQTRACK_0009_a : Volumétrie
 
