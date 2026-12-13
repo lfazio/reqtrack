@@ -830,7 +830,7 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 3. Choisir le modèle de document dans le groupe « Modèle » de la racine ; lire la page de garde dans l'aperçu ; cliquer dans l'aperçu.
 4. Enregistrer le rapport et le générer en DOCX.
 
-[Résultat attendu] Structure et aperçu suivant chaque modification, chaque passage de la boucle d'événements sous 200 ms ; bloc sélectionné depuis l'aperçu ; page de garde du modèle affichée avec ses champs remplacés ; rapport enregistré dans le projet et produit ; captures d'écran jointes.
+[Résultat attendu] Structure et aperçu suivant chaque modification, chaque passage de la boucle d'événements sous 200 ms une fois la fenêtre affichée (ouverture du projet, analyse, application de son résultat, puis chaque étape du concepteur, relevées par étape) ; bloc sélectionné depuis l'aperçu ; page de garde du modèle affichée avec ses champs remplacés ; rapport enregistré dans le projet et produit ; captures d'écran jointes.
 
 ### 3.8 Conformité
 

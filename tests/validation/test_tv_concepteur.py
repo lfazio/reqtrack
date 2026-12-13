@@ -6,14 +6,18 @@ REQTRACK, champs insérés par le menu, annuler et rétablir, modèle de documen
 """
 from __future__ import annotations
 
+import re
+import time
+import unicodedata
+
 import pytest
 
 pytest.importorskip("docx")
 
 import docx                                                     # noqa: E402
 
-from vtools import (declared_documents, designer_drag, fingerprints, open_and_analyse,  # noqa: E402
-                    pump_until, timed_update)
+from vtools import (declared_documents, designer_drag, fingerprints, pump_until,  # noqa: E402
+                    timed_update)
 
 from reqtrack.i18n import tr                                    # noqa: E402
 from reqtrack.reports.doc_template import load_template         # noqa: E402
@@ -50,18 +54,42 @@ def _invoke_field(menu, var: str, ref: str) -> None:
     raise AssertionError(f"champ {ref} absent du menu : {labels}")
 
 
-def test_TV_REQTRACK_0590_a_designer(make_app, docs_copy, screenshot, tmp_path):
+def _open_and_analyse(app, project, note) -> float:
+    """Ouvre ``project`` et l'analyse sans cache ; chaque phase est chronométrée à part : ouverture du
+    projet, passages pendant l'analyse, puis passage qui applique le résultat (onglet visible rafraîchi)."""
+    assert app.open_project(project) is True
+    worst = note("ouverture du projet", timed_update(app))
+    app.no_cache.set(True)
+    assert app.run_analysis() is True
+    deadline = time.monotonic() + 120
+    while app.analysing:
+        assert time.monotonic() < deadline, "analyse non terminée"
+        ms = timed_update(app)
+        worst = note("analyse en cours" if app.analysing else "résultat de l'analyse", ms)
+        time.sleep(0.005)
+    assert app.result is not None
+    return worst
+
+
+def _property_name(step: str) -> str:
+    """Nom de propriété JUnit ASCII d'une étape : « clic dans l'aperçu » → ``TV_0590_clic_dans_l_apercu_ms``."""
+    ascii_ = unicodedata.normalize("NFKD", step).encode("ascii", "ignore").decode()
+    return "TV_0590_" + re.sub(r"[^A-Za-z0-9]+", "_", ascii_).strip("_") + "_ms"
+
+
+def test_TV_REQTRACK_0590_a_designer(make_app, docs_copy, screenshot, tmp_path, record_testsuite_property):
     template = docs_copy.parent / TEMPLATE
     watched = [*declared_documents(docs_copy), template]
     before = fingerprints(watched)
     app = make_app()
     app.geometry("1280x800")
+    app.update()                                       # mise en place de la fenêtre (système de fenêtres)
     steps: dict[str, float] = {}                       # pire passage par étape (ms), pour le diagnostic
 
     def note(step: str, ms: float) -> float:
         steps[step] = max(steps.get(step, 0.0), ms)
         return max(steps.values())
-    worst = note("analyse", open_and_analyse(app, docs_copy, use_cache=False) * 1000)
+    worst = _open_and_analyse(app, docs_copy, note)
     reports = app.tab("reports")
     app.notebook.select(reports)
 
@@ -165,6 +193,8 @@ def test_TV_REQTRACK_0590_a_designer(make_app, docs_copy, screenshot, tmp_path):
     produced = docx.Document(str(out))
     assert any(p.text == TITLE for p in produced.paragraphs[:12])                     # page de garde du modèle
     assert any(p.style.name == "Heading 3" and " : " in p.text for p in produced.paragraphs)
+    for step, ms in steps.items():                     # relevés par poste (propriétés JUnit)
+        record_testsuite_property(_property_name(step), round(ms, 1))
     assert worst < FRAME_MS, f"pire passage de la boucle d'événements : {worst:.0f} ms " + \
         ", ".join(f"{k} {v:.0f}" for k, v in sorted(steps.items(), key=lambda kv: -kv[1])[:4])
     assert fingerprints(watched) == before                                           # documents et modèle intacts
