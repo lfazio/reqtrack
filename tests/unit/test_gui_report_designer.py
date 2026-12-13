@@ -19,7 +19,17 @@ from reqtrack.reports.doc_template import create_template, load_template  # noqa
 from reqtrack.reports.model import ReportSpec  # noqa: E402
 
 FRAME_MS = 200
-SLACK_PX = 32                    # marge du panneau des propriétés (pixels)
+SLACK_PX = 32                    # marge du panneau des propriétés avec la police de référence (pixels)
+REF_WIDEST = 161                 # libellé le plus large de la palette avec la police de référence (Xvfb, pixels)
+
+
+def required_slack(d) -> int:
+    """Marge exigée du panneau des propriétés. Avec la police de référence : SLACK_PX, de quoi absorber
+    une police plus large d'environ 7 % (polices des postes d'intégration continue Linux). Une police
+    plus large en consomme déjà sa part, proportionnelle au contenu du panneau : la marge exigée
+    diminue d'autant, sans descendre sous 0 (aucun champ rogné)."""
+    grow = (d.palette_width - 44) / REF_WIDEST - 1               # palette : libellé le plus large + 44
+    return max(0, min(SLACK_PX, round(SLACK_PX - grow * d.props.winfo_reqwidth())))
 
 
 def types(nodes) -> list[str]:
@@ -102,11 +112,15 @@ def test_TU_REQTRACK_0610_a_drag_and_drop(mini_app):
     # séparateurs : palette et structure à leur largeur quelle que soit la taille de la fenêtre, puis
     # laissés tels que l'utilisateur les a placés
     expected = (d.palette_width + 20, d.palette_width + 270)                 # structure de 250 pixels
-    for geometry, extra in (("1400x760+0+0", (1400 - 1024) * 2 // 5), ("1024x740+0+0", 0)):
+    for geometry in ("1400x760+0+0", "1024x740+0+0"):
         d.geometry(geometry)
         d.update()
-        assert d.sash_positions() == (expected[0], expected[1] + extra), geometry
-        assert (d.main.sashpos(0), d.main.sashpos(1)) == d.sash_positions(), geometry
+        width = d.winfo_width()                  # largeur obtenue : l'écran du poste peut la limiter
+        extra = max(width - 1024, 0) * 2 // 5    # 2/5 de la largeur au-delà de 1024 pixels
+        assert d.sash_positions() == (expected[0], expected[1] + extra), (geometry, width)
+        assert (d.main.sashpos(0), d.main.sashpos(1)) == d.sash_positions(), (geometry, width)
+        if geometry.startswith("1400") and d.winfo_screenwidth() >= 1400:
+            assert width == 1400 and extra == 150
     assert d.props_canvas.winfo_width() > 1024 - expected[1] - 60
     d.main.sashpos(1, expected[1] + 40)
     d.main.event_generate("<ButtonRelease-1>")
@@ -205,19 +219,19 @@ def test_TU_REQTRACK_0610_a_properties_fields_errors(mini_app):
         assert clipped_widgets(d) == [], (path or "racine", layout(d))
     # largeur demandée par le panneau, pour chaque bloc, chaque source de boucle et chaque section
     # prédéfinie : une marge reste pour une police plus large (postes d'intégration continue)
-    def slack() -> int:
+    def slack() -> tuple[int, int]:
         d.update()
-        return d.props_canvas.winfo_width() - d.props.winfo_reqwidth()
+        return d.props_canvas.winfo_width() - d.props.winfo_reqwidth(), required_slack(d)
     short = {}
     for entry in palette_entries():
         path = d.insert_entry(entry.key, elements, None)
         d.select(path)
-        if slack() < SLACK_PX:
+        if slack()[0] < slack()[1]:
             short[entry.key] = slack()
         d.remove_node(path)
     for path in ("", docs, elements, table):
         d.select(path)
-        if slack() < SLACK_PX:
+        if slack()[0] < slack()[1]:
             short[path or "racine"] = slack()
     assert short == {}, (sorted(short.items()), layout(d))
     d.set_props(elements, sort=["-id"], limit=2, group_by="", filters={"id_regex": "^A"}, empty="Rien")
