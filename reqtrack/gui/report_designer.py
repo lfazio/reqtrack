@@ -230,6 +230,11 @@ class Col:
     menu: Callable | None = None  # menu(parent, entry) -> bouton « Insérer un champ »
 
 
+STRUCTURE_WIDTH = 250            # largeur de la structure jusqu'à une fenêtre de 1024 pixels
+LABEL_WRAP = 140                 # libellés des propriétés : les longs passent sur deux lignes
+HINT_WRAP = 420                  # aides sous les propriétés
+
+
 class RowEditor(ttk.Frame):
     """Grille de lignes (dictionnaires) : ajout, retrait, déplacement ; ``on_change(lignes)`` à chaque saisie."""
 
@@ -434,15 +439,23 @@ class ReportDesigner(tk.Toplevel):
         self._place_sashes()
         self._update_now()
 
+    def sash_positions(self) -> tuple[int, int]:
+        """Positions voulues des séparateurs : palette à sa largeur, structure de 250 pixels jusqu'à une
+        fenêtre de 1024 pixels, puis les 2/5 de la largeur supplémentaire ; le reste aux propriétés, qui
+        tiennent ainsi entières dans 1000 pixels même avec une police plus large."""
+        extra = max(self.winfo_width() - 1024, 0) * 2 // 5
+        return self.palette_width + 20, self.palette_width + STRUCTURE_WIDTH + 20 + extra
+
     def _place_sashes(self, _event=None) -> None:
-        """Palette et structure à leur largeur, le reste aux propriétés et à l'aperçu (55 % / 45 %)."""
+        """Séparateurs aux positions voulues ; propriétés et aperçu à 55 % / 45 % de la hauteur."""
         size = (self.main.winfo_width(), self.main.winfo_height())
         if self.sashes_moved or size[0] <= 1 or size == self._sash_size:
             return
         self._sash_size = size
         try:
-            self.main.sashpos(0, self.palette_width + 20)
-            self.main.sashpos(1, self.palette_width + 310)
+            first, second = self.sash_positions()
+            self.main.sashpos(0, first)
+            self.main.sashpos(1, second)
             self.right.sashpos(0, max(size[1] * 11 // 20, 300))       # le volet droit a la hauteur de main
         except tk.TclError:
             pass
@@ -1196,11 +1209,12 @@ class ReportDesigner(tk.Toplevel):
     # ------------------------------------------------------------------ éléments de formulaire
     @staticmethod
     def _label(parent, row: int, text: str) -> None:
-        ttk.Label(parent, text=text).grid(row=row, column=0, sticky="nw", padx=(0, 8), pady=2)
+        ttk.Label(parent, text=text, wraplength=LABEL_WRAP, justify="left").grid(row=row, column=0, sticky="nw",
+                                                                             padx=(0, 8), pady=2)
 
     @staticmethod
     def _hint(parent, row: int, text: str) -> None:
-        ttk.Label(parent, text=text, foreground="#5a6b7d", wraplength=460, justify="left",
+        ttk.Label(parent, text=text, foreground="#5a6b7d", wraplength=HINT_WRAP, justify="left",
                   font=("TkDefaultFont", 9, "italic")).grid(row=row, column=0, columnspan=3, sticky="w", pady=(4, 0))
 
     def _entry(self, parent, value, on_change: Callable[[str], None], width: int = 30) -> ttk.Entry:
@@ -1256,7 +1270,7 @@ class ReportDesigner(tk.Toplevel):
         return frame
 
     def _text_box(self, parent, value: str, on_change: Callable[[str], None], height: int = 4) -> tk.Text:
-        text = tk.Text(parent, height=height, width=48, wrap="word", font="TkDefaultFont", undo=True)
+        text = tk.Text(parent, height=height, width=40, wrap="word", font="TkDefaultFont", undo=True)
         text.insert("1.0", value or "")
 
         def changed(_e=None) -> None:
@@ -1315,7 +1329,7 @@ class ReportDesigner(tk.Toplevel):
             target.changed()
 
     def _text_row(self, parent, row: int, label: str, path: str, value: str, on_change: Callable,
-                  width: int = 28, extra: tuple = ()) -> ttk.Entry:
+                  width: int = 26, extra: tuple = ()) -> ttk.Entry:
         self._label(parent, row, label)
         frame = ttk.Frame(parent)
         frame.grid(row=row, column=1, sticky="w", pady=2)
@@ -1357,13 +1371,13 @@ class ReportDesigner(tk.Toplevel):
         box.columnconfigure(1, weight=1)
         for row, key in enumerate(("name", "title", "author")):
             self._label(box, row, tr("gui.wizard.title_field") if key == "title" else tr(f"gui.wizard.{key}"))
-            self._entry(box, getattr(spec, key), lambda v, k=key: self._edit_root(k, v), 30).grid(
+            self._entry(box, getattr(spec, key), lambda v, k=key: self._edit_root(k, v), 26).grid(
                 row=row, column=1, sticky="w", pady=1)
         for row, key in ((3, "logo"), (4, "output")):
             self._label(box, row, tr(f"gui.wizard.{key}"))
             frame = ttk.Frame(box)
             frame.grid(row=row, column=1, sticky="w", pady=1)
-            entry = self._entry(frame, getattr(spec, key), lambda v, k=key: self._edit_root(k, v), 26)
+            entry = self._entry(frame, getattr(spec, key), lambda v, k=key: self._edit_root(k, v), 22)
             entry.pack(side="left")
             ttk.Button(frame, text="…", width=3, command=lambda k=key, e=entry: self._browse_root(k, e)).pack(
                 side="left", padx=(4, 0))
@@ -1403,11 +1417,11 @@ class ReportDesigner(tk.Toplevel):
                                        1, 6, 3))
         row += 1
         frame = self._row(layout, row, tr("report.page.font"),
-                          lambda p: self._entry(p, page.font, lambda v: self._edit_root("font", v.strip()), 11),
+                          lambda p: self._entry(p, page.font, lambda v: self._edit_root("font", v.strip()), 10),
                           lambda p: self._spin(p, int(page.font_size or 0), lambda v: self._edit_root("font_size", v),
                                                0, 24, 3),
                           lambda p: ttk.Label(p, text=tr("report.page.accent")),
-                          lambda p: self._entry(p, page.accent, lambda v: self._edit_root("accent", v.strip()), 8))
+                          lambda p: self._entry(p, page.accent, lambda v: self._edit_root("accent", v.strip()), 7))
         self._disable(frame, state)
         row += 1
         frame = self._row(layout, row, tr("report.page.table_style"),
@@ -1579,8 +1593,9 @@ class ReportDesigner(tk.Toplevel):
         if over in ("downstream", "upstream"):
             self._row(f, row, tr("report.prop.kind"),
                       lambda p: self._combo(p, props.get("kind", ""), [("", "—")] + [(k, k) for k in LINK_KINDS],
-                                            lambda v: set_("kind", v or None), 8),     # tient en 1024×768
-                      lambda p: ttk.Label(p, text=tr("report.prop.max_depth")),
+                                            lambda v: set_("kind", v or None), 8))
+            row += 1
+            self._row(f, row, tr("report.prop.max_depth"),
                       lambda p: self._spin(p, props.get("max_depth", 1), lambda v: set_("max_depth", v), 0, 20, 3))
             row += 1
         if over == "issues":
@@ -1629,7 +1644,7 @@ class ReportDesigner(tk.Toplevel):
         row += 1
         if not table:
             self._text_row(f, row, tr("report.prop.empty"), path, props.get("empty", ""),
-                           lambda v: set_("empty", v or None))
+                           lambda v: set_("empty", v or None), 20)
             row += 1
             var = props.get("var") or (info.var if info else "")
             self._hint(f, row, tr("gui.designer.hint.group", var=var) if props.get("group_by")
@@ -1663,7 +1678,7 @@ class ReportDesigner(tk.Toplevel):
         for r, key in enumerate(("id_regex", "title_regex", "text_regex", "section_regex")):
             label = tr(f"gui.wizard.{key}") if key != "section_regex" else tr("gui.designer.section_regex")
             ttk.Label(box, text=label).grid(row=r, column=0, sticky="w", padx=(0, 6))
-            field = RegexField(box, optional=True, width=26, show_flags=False, on_change=changed)
+            field = RegexField(box, optional=True, width=20, show_flags=False, on_change=changed)
             field.set(getattr(flt, key))
             field.grid(row=r, column=1, sticky="ew")
             widgets[key] = field
@@ -1677,7 +1692,7 @@ class ReportDesigner(tk.Toplevel):
                   ("attributes", format_attributes(flt.attributes), ""))
         for r, (key, value, hint) in enumerate(values, start=5):
             ttk.Label(box, text=tr(f"gui.wizard.{key}")).grid(row=r, column=0, sticky="w")
-            entry = self._entry(box, value, lambda _v: changed(), 30)
+            entry = self._entry(box, value, lambda _v: changed(), 24)
             entry.grid(row=r, column=1, sticky="w")
             if hint:
                 entry.bind("<Enter>", lambda _e, h=hint: self.status.configure(text=h, foreground=""))
@@ -1690,16 +1705,18 @@ class ReportDesigner(tk.Toplevel):
         var = tk.StringVar(f, node.get("match") or "all")
         frame = ttk.Frame(f)
         frame.grid(row=0, column=0, columnspan=3, sticky="w")
-        ttk.Label(frame, text=tr("report.prop.match")).pack(side="left")
+        ttk.Label(frame, text=tr("report.prop.match")).pack(side="left", anchor="n")
+        choices = ttk.Frame(frame)                                   # l'un sous l'autre : le panneau reste étroit
+        choices.pack(side="left")
         for value in ("all", "any"):
-            ttk.Radiobutton(frame, text=tr(f"report.match.{value}"), value=value, variable=var,
-                            command=lambda: self._edit(path, "match", var.get())).pack(side="left", padx=4)
+            ttk.Radiobutton(choices, text=tr(f"report.match.{value}"), value=value, variable=var,
+                            command=lambda: self._edit(path, "match", var.get())).pack(side="top", anchor="w", padx=4)
         refs = [ref for _name, items in self.field_choices(path) for ref, _label in items]
         suggestions = tuple(dict.fromkeys(STATUS_NAMES + DERIVATION_NAMES + SEVERITIES))
-        editor = RowEditor(f, [Col("field", tr("gui.designer.col.field"), "edit", tuple(refs), 12),
+        editor = RowEditor(f, [Col("field", tr("gui.designer.col.field"), "edit", tuple(refs), 10),
                                Col("op", tr("gui.designer.col.op"), "combo",
-                                   tuple((op, tr(f"report.op.{op}")) for op in CONDITION_OPS), 11),
-                               Col("value", tr("gui.designer.col.value"), "edit", suggestions, 8)],
+                                   tuple((op, tr(f"report.op.{op}")) for op in CONDITION_OPS), 10),
+                               Col("value", tr("gui.designer.col.value"), "edit", suggestions, 7)],
                            node.get("conditions") or [], lambda rows: self._edit(path, "conditions", rows),
                            {"field": refs[0] if refs else "", "op": "is", "value": ""},
                            tr("gui.designer.add_condition"))
@@ -1746,8 +1763,7 @@ class ReportDesigner(tk.Toplevel):
         self._row(f, 0, tr("report.prop.level"),
                   lambda p: self._combo(p, node.get("level"), [(n, str(n)) for n in range(1, 7)],
                                         lambda v: self._edit(path, "level", int(v)), 4))
-        self._text_row(f, 1, tr("report.prop.text"), path, node.get("text"), lambda v: self._edit(path, "text", v),
-                       34)
+        self._text_row(f, 1, tr("report.prop.text"), path, node.get("text"), lambda v: self._edit(path, "text", v))
         self._hint(f, 2, tr("gui.designer.hint.text"))
         return 3
 
@@ -1801,7 +1817,7 @@ class ReportDesigner(tk.Toplevel):
         # colonnes : grille sur toute la largeur, sous son libellé
         ttk.Label(f, text=tr("report.prop.columns")).grid(row=2, column=0, columnspan=3, sticky="w", pady=(4, 0))
         RowEditor(f, [Col("label", tr("gui.designer.col.label"), "entry", (), 10),
-                      Col("value", tr("gui.designer.col.value"), "entry", (), 14, menu),
+                      Col("value", tr("gui.designer.col.value"), "entry", (), 12, menu),
                       Col("width", tr("gui.designer.col.width"), "int", (), 3)],
                   node.get("columns") or [], lambda rows: self._edit(path, "columns", rows),
                   {"label": "", "value": ""}).grid(row=3, column=0, columnspan=3, sticky="w", pady=2)
@@ -1828,7 +1844,7 @@ class ReportDesigner(tk.Toplevel):
         self._label(f, 0, tr("report.prop.path"))
         frame = ttk.Frame(f)
         frame.grid(row=0, column=1, sticky="w", pady=2)
-        entry = self._entry(frame, node.get("path"), lambda v: self._edit(path, "path", v.strip() or None), 30)
+        entry = self._entry(frame, node.get("path"), lambda v: self._edit(path, "path", v.strip() or None), 24)
         entry.pack(side="left")
 
         def browse() -> None:
@@ -1857,12 +1873,12 @@ class ReportDesigner(tk.Toplevel):
             self._edit(path, "section", data)
         self._row(f, 0, tr("report.prop.section"),
                   lambda p: self._combo(p, kind, [(k, tr(f"report.section.{k}")) for k in SECTION_BUILDERS],
-                                        lambda v: self._edit(path, "section", {"kind": v}), 26, rebuild=True),
-                  lambda p: ttk.Label(p, text=tr("report.prop.level")),
+                                        lambda v: self._edit(path, "section", {"kind": v}), 24, rebuild=True))
+        self._row(f, 1, tr("report.prop.level"),
                   lambda p: self._spin(p, node.get("level"), lambda v: self._edit(path, "level", v), 1, 6, 3))
-        self._row(f, 1, tr("report.prop.title"),
-                  lambda p: self._entry(p, section.get("title", ""), lambda v: set_section("title", v), 34))
-        row = 2
+        self._row(f, 2, tr("report.prop.title"),
+                  lambda p: self._entry(p, section.get("title", ""), lambda v: set_section("title", v), 26))
+        row = 3
         for key, values in (("documents", [d.alias for d in self.project.documents]),
                             ("links", [link.label for link in self.project.links])):
             self._label(f, row, tr(f"gui.wizard.{key}"))
@@ -1879,13 +1895,13 @@ class ReportDesigner(tk.Toplevel):
         if stype is not None and stype.columns:
             self._row(f, row, tr("gui.wizard.columns"),
                       lambda p: self._entry(p, ", ".join(section.get("columns") or []),
-                                            lambda v: set_section("columns", split_list(v)), 40))
+                                            lambda v: set_section("columns", split_list(v)), 26))
             row += 1
             self._hint(f, row, ", ".join(stype.columns))
             row += 1
             self._row(f, row, tr("gui.wizard.sort"),
                       lambda p: self._entry(p, ", ".join(section.get("sort") or []),
-                                            lambda v: set_section("sort", split_list(v)), 40))
+                                            lambda v: set_section("sort", split_list(v)), 26))
             row += 1
         if stype is not None and stype.filters:
             row = self._filters_form(f, row, section.get("filters") or {}, lambda d: set_section("filters", d))
@@ -1893,7 +1909,8 @@ class ReportDesigner(tk.Toplevel):
             box = ttk.Labelframe(f, text=tr("gui.wizard.options"), padding=4)
             box.grid(row=row, column=0, columnspan=3, sticky="ew", pady=2)
             keys = [f"{e.doc}:{e.id}" for e in self.analysis.graph.elements()] if self.analysis else []
-            form = ParamForm(box, stype.options, section.get("options") or {}, keys, self.dialogs)
+            form = ParamForm(box, stype.options, section.get("options") or {}, keys, self.dialogs,
+                             field_width=24, label_wrap=LABEL_WRAP)
             form.pack(fill="x")
 
             def options_changed(*_a) -> None:

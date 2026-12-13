@@ -19,6 +19,7 @@ from reqtrack.reports.doc_template import create_template, load_template  # noqa
 from reqtrack.reports.model import ReportSpec  # noqa: E402
 
 FRAME_MS = 200
+SLACK_PX = 32                    # marge du panneau des propriétés (pixels)
 
 
 def types(nodes) -> list[str]:
@@ -100,11 +101,12 @@ def test_TU_REQTRACK_0610_a_drag_and_drop(mini_app):
     d = open_designer(mini_app)
     # séparateurs : palette et structure à leur largeur quelle que soit la taille de la fenêtre, puis
     # laissés tels que l'utilisateur les a placés
-    expected = (d.palette_width + 20, d.palette_width + 310)
-    for geometry in ("1400x760+0+0", "1024x740+0+0"):
+    expected = (d.palette_width + 20, d.palette_width + 270)                 # structure de 250 pixels
+    for geometry, extra in (("1400x760+0+0", (1400 - 1024) * 2 // 5), ("1024x740+0+0", 0)):
         d.geometry(geometry)
         d.update()
-        assert (d.main.sashpos(0), d.main.sashpos(1)) == expected, geometry
+        assert d.sash_positions() == (expected[0], expected[1] + extra), geometry
+        assert (d.main.sashpos(0), d.main.sashpos(1)) == d.sash_positions(), geometry
     assert d.props_canvas.winfo_width() > 1024 - expected[1] - 60
     d.main.sashpos(1, expected[1] + 40)
     d.main.event_generate("<ButtonRelease-1>")
@@ -171,6 +173,8 @@ def layout(d) -> str:
 def test_TU_REQTRACK_0610_a_properties_fields_errors(mini_app):
     (mini_app.project.base_dir / "logo.png").write_bytes(png_bytes(20, 10))
     d = open_designer(mini_app)
+    d.geometry("1000x700+0+0")                                   # taille par défaut de la fenêtre
+    d.update()
     docs = d.insert_entry("loop:documents", "", None)
     elements = d.insert_entry("loop:elements", docs, None)
     table = d.insert_node("table", elements)
@@ -199,6 +203,23 @@ def test_TU_REQTRACK_0610_a_properties_fields_errors(mini_app):
     for path in ("", docs, elements, table):                     # racine, boucles et tableau
         d.select(path)
         assert clipped_widgets(d) == [], (path or "racine", layout(d))
+    # largeur demandée par le panneau, pour chaque bloc, chaque source de boucle et chaque section
+    # prédéfinie : une marge reste pour une police plus large (postes d'intégration continue)
+    def slack() -> int:
+        d.update()
+        return d.props_canvas.winfo_width() - d.props.winfo_reqwidth()
+    short = {}
+    for entry in palette_entries():
+        path = d.insert_entry(entry.key, elements, None)
+        d.select(path)
+        if slack() < SLACK_PX:
+            short[entry.key] = slack()
+        d.remove_node(path)
+    for path in ("", docs, elements, table):
+        d.select(path)
+        if slack() < SLACK_PX:
+            short[path or "racine"] = slack()
+    assert short == {}, (sorted(short.items()), layout(d))
     d.set_props(elements, sort=["-id"], limit=2, group_by="", filters={"id_regex": "^A"}, empty="Rien")
     assert node_at(d, elements).props["filters"] == {"id_regex": "^A"}
     d.set_props("", title="Fiches", author="Moi", size="A3", numbering=True)

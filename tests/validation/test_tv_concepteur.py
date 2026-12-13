@@ -56,7 +56,12 @@ def test_TV_REQTRACK_0590_a_designer(make_app, docs_copy, screenshot, tmp_path):
     before = fingerprints(watched)
     app = make_app()
     app.geometry("1280x800")
-    worst = open_and_analyse(app, docs_copy, use_cache=False) * 1000
+    steps: dict[str, float] = {}                       # pire passage par étape (ms), pour le diagnostic
+
+    def note(step: str, ms: float) -> float:
+        steps[step] = max(steps.get(step, 0.0), ms)
+        return max(steps.values())
+    worst = note("analyse", open_and_analyse(app, docs_copy, use_cache=False) * 1000)
     reports = app.tab("reports")
     app.notebook.select(reports)
 
@@ -68,21 +73,22 @@ def test_TV_REQTRACK_0590_a_designer(make_app, docs_copy, screenshot, tmp_path):
     d.set_props("", name="fiches_srs_ihm", title=TITLE)
 
     # 2. glisser-déposer : boucle sur les documents, éléments groupés par section, éléments du groupe
-    worst = max(worst, designer_drag(d, d.palette, "loop:documents", d.iids[""], 0.5))
+    worst = note("glisser loop:documents", designer_drag(d, d.palette, "loop:documents", d.iids[""], 0.5))
     docs = "body[0]"
     assert d.spec().body[0].get("over") == "documents"
     d.set_props(docs, of=["SRS"])
-    worst = max(worst, designer_drag(d, d.palette, "loop:elements", d.iids[docs], 0.5))
+    worst = note("glisser loop:elements", designer_drag(d, d.palette, "loop:elements", d.iids[docs], 0.5))
     groups = f"{docs}.children[0]"
     d.set_props(groups, group_by="section", var="g")
-    worst = max(worst, designer_drag(d, d.palette, "heading", d.iids[groups], 0.5))
+    worst = note("glisser heading", designer_drag(d, d.palette, "heading", d.iids[groups], 0.5))
     d.set_props(f"{groups}.children[0]", level=2, text="{g.key}")
-    worst = max(worst, designer_drag(d, d.palette, "loop:items", d.iids[f"{groups}.children[0]"], 0.9))
+    worst = note("glisser loop:items",
+                 designer_drag(d, d.palette, "loop:items", d.iids[f"{groups}.children[0]"], 0.9))
     items = f"{groups}.children[1]"
     d.set_props(items, var="e")
     assert d.spec().nodes() and [n.type for n in d.spec().body[0].children[0].children] == ["heading", "loop"]
     # titre de l'élément : champs insérés par le menu « Insérer un champ »
-    worst = max(worst, designer_drag(d, d.palette, "heading", d.iids[items], 0.5))
+    worst = note("glisser heading", designer_drag(d, d.palette, "heading", d.iids[items], 0.5))
     title = f"{items}.children[0]"
     d.set_props(title, level=3, text="")
     d.select(title)
@@ -98,12 +104,13 @@ def test_TV_REQTRACK_0590_a_designer(make_app, docs_copy, screenshot, tmp_path):
     # fiche, condition et tableau aval, déposés après le titre puis les uns après les autres
     for key in ("fields", "if", "table"):
         last = d.spec().body[0].children[0].children[1].children
-        worst = max(worst, designer_drag(d, d.palette, key, d.iids[f"{items}.children[{len(last) - 1}]"], 0.9))
+        worst = note(f"glisser {key}",
+                     designer_drag(d, d.palette, key, d.iids[f"{items}.children[{len(last) - 1}]"], 0.9))
     fields, cond, table = (f"{items}.children[{i}]" for i in (1, 2, 3))
     d.set_props(fields, rows=[{"label": "Sources", "value": "{e.references}"},
                               {"label": "Statut V&V", "value": "{e.vstatus}", "status": "e"}])
     d.set_props(cond, conditions=[{"field": "e.vstatus", "op": "is", "value": "FAILED"}])
-    worst = max(worst, designer_drag(d, d.palette, "paragraph", d.iids[cond], 0.5))
+    worst = note("glisser paragraph", designer_drag(d, d.palette, "paragraph", d.iids[cond], 0.5))
     d.set_props(f"{cond}.children[0]", style="alert", text="Vérification en échec : {e.id}")
     d.set_props(table, title="Couverture aval", rows={"over": "downstream", "of": "e", "var": "a", "max_depth": 1},
                 columns=[{"label": "Identifiant", "value": "{a.id}", "width": 30},
@@ -118,7 +125,7 @@ def test_TV_REQTRACK_0590_a_designer(make_app, docs_copy, screenshot, tmp_path):
     assert d.redo() and d.spec().to_dict() == current
     d.select(items)
     d.flush()
-    worst = max(worst, timed_update(d))
+    worst = note("structure terminée", timed_update(d))
     screenshot(d, "TV_0590_concepteur")
     preview = d.preview_text()
     assert "SP_REQTRACK_FR_0101_a" in preview or "SP_REQTRACK_FR_0" in preview
@@ -129,7 +136,7 @@ def test_TV_REQTRACK_0590_a_designer(make_app, docs_copy, screenshot, tmp_path):
     d.set_props("", template=TEMPLATE)
     d.flush()
     d.select("")
-    worst = max(worst, timed_update(d))
+    worst = note("modèle choisi", timed_update(d))
     tpl = load_template(template)
     assert d.template_summary.cget("text") == tpl.summary()
     group = d.template_summary.master
@@ -147,16 +154,17 @@ def test_TV_REQTRACK_0590_a_designer(make_app, docs_copy, screenshot, tmp_path):
     assert index
     path = d.click_preview(index)
     assert path is not None and path.startswith(table) and d.selected == path
-    worst = max(worst, timed_update(d))
+    worst = note("clic dans l'aperçu", timed_update(d))
 
     # 4. enregistrement dans le projet, puis génération DOCX
     assert d.save() and d.winfo_exists()
     assert any(r.get("name") == "fiches_srs_ihm" for r in app.project.reports) and app.modified
     out = tmp_path / "fiches_srs_ihm.docx"
     d.generate(out, open_after=False)
-    worst = max(worst, pump_until(app, lambda: out.exists() and out.stat().st_size > 0) * 1000)
+    worst = note("génération DOCX", pump_until(app, lambda: out.exists() and out.stat().st_size > 0) * 1000)
     produced = docx.Document(str(out))
     assert any(p.text == TITLE for p in produced.paragraphs[:12])                     # page de garde du modèle
     assert any(p.style.name == "Heading 3" and " : " in p.text for p in produced.paragraphs)
-    assert worst < FRAME_MS, f"pire passage de la boucle d'événements : {worst:.0f} ms"
+    assert worst < FRAME_MS, f"pire passage de la boucle d'événements : {worst:.0f} ms " + \
+        ", ".join(f"{k} {v:.0f}" for k, v in sorted(steps.items(), key=lambda kv: -kv[1])[:4])
     assert fingerprints(watched) == before                                           # documents et modèle intacts

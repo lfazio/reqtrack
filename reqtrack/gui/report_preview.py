@@ -37,7 +37,8 @@ STATUS_BG = {"ok": "#d9ead3", "ko": "#f4cccc", "warn": "#fff2cc"}
 HIGHLIGHT = "#fff4c2"
 HIGHLIGHT_BORDER = "#f0ad4e"
 SLOW_S = 0.2                    # au-delà, les calculs suivants passent par un fil séparé
-SLICE = 25                      # blocs affichés par tranche
+SLICE = 25                      # blocs affichés au plus par tranche
+SLICE_S = 0.04                  # et durée d'une tranche : la boucle d'événements reprend la main
 TABLE_ROWS = 8                  # lignes d'un tableau de section prédéfinie montrées dans l'aperçu
 HEADING_SIZES = (15, 13, 12, 11, 10, 10)
 PARAGRAPH_TAGS = {"normal": "pbody", "note": "pnote", "alert": "palert", "quote": "pquote", "bullet": "pbullet",
@@ -236,12 +237,12 @@ class ReportPreview(ttk.Frame):
         if page.cover:
             self._cover()
         self._queue = list(blocks)
-        self._slice()
+        self._job = self.after(1, self._slice)      # calcul et page de garde déjà faits dans ce passage
 
     def _slice(self) -> None:
         self._job = None
-        count = 0
-        while self._queue and count < SLICE:
+        count, end = 0, time.perf_counter() + SLICE_S
+        while self._queue and count < SLICE and (count == 0 or time.perf_counter() < end):
             self._block(self._queue.pop(0))
             count += 1
         if self._queue:

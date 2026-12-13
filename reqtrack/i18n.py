@@ -1011,7 +1011,7 @@ MESSAGES: dict[str, str] = {
     "report.prop.role": "Rôle",
     "report.prop.var": "nommé",
     "report.prop.kind": "Nature du lien",
-    "report.prop.max_depth": "profondeur (0 : tout)",
+    "report.prop.max_depth": "Profondeur (0 : tout)",
     "report.prop.severities": "Sévérités",
     "report.prop.attribute": "Attribut",
     "report.prop.sort": "Trier par",

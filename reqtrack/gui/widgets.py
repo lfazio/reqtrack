@@ -317,7 +317,10 @@ class ParamForm(ttk.Frame):
     """Formulaire d'après des ``ParamSpec`` (str, regex, list, bool, choice, int, element, path)."""
 
     def __init__(self, master, params: Iterable[ParamSpec], values: dict | None = None,
-                 element_values: Iterable[str] = (), dialogs: Dialogs | None = None) -> None:
+                 element_values: Iterable[str] = (), dialogs: Dialogs | None = None,
+                 field_width: int = 50, label_wrap: int = 0) -> None:
+        """``field_width`` : largeur des champs (caractères) ; ``label_wrap`` : largeur au-delà de laquelle
+        un libellé passe à la ligne (pixels, 0 : jamais), pour les panneaux étroits."""
         super().__init__(master)
         self.params = list(params)
         self.dialogs = dialogs or Dialogs()
@@ -328,7 +331,8 @@ class ParamForm(ttk.Frame):
             ttk.Label(self, text=tr("gui.params.none"), foreground=GREY).grid(row=0, column=0, sticky="w")
         for row, param in enumerate(self.params):
             label = (param.label or param.name) + (" *" if param.required else "")
-            ttk.Label(self, text=label).grid(row=row, column=0, sticky="nw", padx=PAD, pady=2)
+            ttk.Label(self, text=label, wraplength=label_wrap, justify="left").grid(row=row, column=0, sticky="nw",
+                                                                                  padx=PAD, pady=2)
             value = values.get(param.name, param.default)
             self.columnconfigure(1, weight=1)
             if param.kind == "bool":
@@ -336,7 +340,7 @@ class ParamForm(ttk.Frame):
                 ttk.Checkbutton(self, variable=var).grid(row=row, column=1, sticky="w")
                 self.vars[param.name] = var
             elif param.kind == "regex":
-                field = RegexField(self, optional=not param.required, width=40)
+                field = RegexField(self, optional=not param.required, width=min(40, field_width))
                 field.set(str(value or ""))
                 field.grid(row=row, column=1, sticky="ew")
                 self.widgets[param.name] = field
@@ -344,18 +348,18 @@ class ParamForm(ttk.Frame):
                 var = tk.StringVar(self, "" if value is None else str(value))
                 choices = ([] if param.required else [""]) + [str(c) for c in param.choices]
                 ttk.Combobox(self, textvariable=var, values=choices, state="readonly",
-                             width=30).grid(row=row, column=1, sticky="w")
+                             width=min(30, field_width)).grid(row=row, column=1, sticky="w")
                 self.vars[param.name] = var
             elif param.kind == "element":
                 var = tk.StringVar(self, "" if value is None else str(value))
                 ttk.Combobox(self, textvariable=var, values=list(element_values),
-                             width=50).grid(row=row, column=1, sticky="ew")
+                             width=field_width).grid(row=row, column=1, sticky="ew")
                 self.vars[param.name] = var
             else:
                 if param.kind == "list" and isinstance(value, (list, tuple)):
                     value = ", ".join(map(str, value))
                 var = tk.StringVar(self, "" if value is None else str(value))
-                ttk.Entry(self, textvariable=var, width=50).grid(row=row, column=1, sticky="ew")
+                ttk.Entry(self, textvariable=var, width=field_width).grid(row=row, column=1, sticky="ew")
                 self.vars[param.name] = var
                 if param.kind == "path":
                     ttk.Button(self, text="…", width=3,
