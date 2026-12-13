@@ -423,14 +423,29 @@ class ReportDesigner(tk.Toplevel):
             self.bind(seq, lambda _e, f=func: (f(), "break")[1])
         self.refresh_tree()
         self.select("")
+        # séparateurs placés d'après la taille réelle de la fenêtre (connue à son affichage, puis à chaque
+        # redimensionnement), tant que l'utilisateur ne les a pas déplacés
+        self._sash_size: tuple[int, int] = (0, 0)
+        self.sashes_moved = False
+        self.main.bind("<Configure>", self._place_sashes, add="+")
+        for paned in (self.main, self.right):
+            paned.bind("<ButtonRelease-1>", lambda _e: setattr(self, "sashes_moved", True), add="+")
         self.update_idletasks()
+        self._place_sashes()
+        self._update_now()
+
+    def _place_sashes(self, _event=None) -> None:
+        """Palette et structure à leur largeur, le reste aux propriétés et à l'aperçu (55 % / 45 %)."""
+        size = (self.main.winfo_width(), self.main.winfo_height())
+        if self.sashes_moved or size[0] <= 1 or size == self._sash_size:
+            return
+        self._sash_size = size
         try:
             self.main.sashpos(0, self.palette_width + 20)
             self.main.sashpos(1, self.palette_width + 310)
-            self.right.sashpos(0, max(self.right.winfo_height() * 11 // 20, 300))
+            self.right.sashpos(0, max(size[1] * 11 // 20, 300))       # le volet droit a la hauteur de main
         except tk.TclError:
             pass
-        self._update_now()
 
     # ================================================================== construction
     def _build_toolbar(self) -> None:

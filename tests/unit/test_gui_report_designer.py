@@ -98,6 +98,22 @@ def node_at(d, path):
 # --------------------------------------------------------------------------- 2. glisser-déposer
 def test_TU_REQTRACK_0610_a_drag_and_drop(mini_app):
     d = open_designer(mini_app)
+    # séparateurs : palette et structure à leur largeur quelle que soit la taille de la fenêtre, puis
+    # laissés tels que l'utilisateur les a placés
+    expected = (d.palette_width + 20, d.palette_width + 310)
+    for geometry in ("1400x760+0+0", "1024x740+0+0"):
+        d.geometry(geometry)
+        d.update()
+        assert (d.main.sashpos(0), d.main.sashpos(1)) == expected, geometry
+    assert d.props_canvas.winfo_width() > 1024 - expected[1] - 60
+    d.main.sashpos(1, expected[1] + 40)
+    d.main.event_generate("<ButtonRelease-1>")
+    d.geometry("1060x740+0+0")
+    d.update()
+    assert d.sashes_moved and d.main.sashpos(1) != expected[1]
+    d.sashes_moved = False
+    d.geometry("1024x740+0+0")
+    d.update()
     loop = d.insert_entry("loop:elements", "", None)
     d.set_props(loop, of="UP")
     title = d.insert_node("heading", loop)
@@ -146,6 +162,12 @@ def clipped_widgets(d) -> list[str]:
     return out
 
 
+def layout(d) -> str:
+    """Disposition du concepteur, pour le diagnostic d'un débordement."""
+    return (f"fenêtre {d.winfo_width()}x{d.winfo_height()}, séparateurs {d.main.sashpos(0)}/{d.main.sashpos(1)} "
+            f"(palette {d.palette_width}), propriétés {d.props_canvas.winfo_width()} px")
+
+
 def test_TU_REQTRACK_0610_a_properties_fields_errors(mini_app):
     (mini_app.project.base_dir / "logo.png").write_bytes(png_bytes(20, 10))
     d = open_designer(mini_app)
@@ -173,10 +195,10 @@ def test_TU_REQTRACK_0610_a_properties_fields_errors(mini_app):
         d.update()
         for name, value in props.items():
             assert node_at(d, path).get(name) == value, (type_, name)
-        assert clipped_widgets(d) == [], type_                   # propriétés entières en 1024×768
+        assert clipped_widgets(d) == [], (type_, layout(d))      # propriétés entières en 1024×768
     for path in ("", docs, elements, table):                     # racine, boucles et tableau
         d.select(path)
-        assert clipped_widgets(d) == [], path or "racine"
+        assert clipped_widgets(d) == [], (path or "racine", layout(d))
     d.set_props(elements, sort=["-id"], limit=2, group_by="", filters={"id_regex": "^A"}, empty="Rien")
     assert node_at(d, elements).props["filters"] == {"id_regex": "^A"}
     d.set_props("", title="Fiches", author="Moi", size="A3", numbering=True)
