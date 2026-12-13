@@ -1,8 +1,9 @@
 """Onglet Rapports (SDD_REQTRACK_FR_0530_a).
 
 Rapports types et rapports personnalisés du projet ; génération dans un fil séparé (les
-paramètres obligatoires — élément, instantané — sont demandés) ; création et modification
-par l'assistant ; les définitions sont enregistrées dans le projet YAML.
+paramètres obligatoires — élément, instantané — sont demandés, les avertissements affichés) ;
+création et modification par le concepteur graphique (SDD_REQTRACK_FR_0820_a), ou par
+l'assistant rapide ; les définitions sont enregistrées dans le projet YAML.
 """
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ from ..reports.builders import report_title
 from ..reports.model import ReportSpec
 from .base import Tab
 from .project_tab import unique_name
+from .report_designer import ReportDesigner
 from .report_wizard import ReportWizard
 from .widgets import PAD, ParamDialog, ScrolledTree
 
@@ -43,8 +45,9 @@ class ReportsTab(Tab):
 
     def __init__(self, master, app) -> None:
         super().__init__(master, app)
-        self.view = ScrolledTree(self, [("title", tr("report.col.title"), 300), ("sections", tr("gui.col.sections"), 360),
-                                        ("output", tr("gui.col.output"), 260)], show="tree headings", height=20)
+        self.view = ScrolledTree(self, [("title", tr("report.col.title"), 280), ("kind", tr("gui.reports.col_kind"), 90),
+                                        ("sections", tr("gui.col.sections"), 330),
+                                        ("output", tr("gui.col.output"), 240)], show="tree headings", height=20)
         self.view.tree.heading("#0", text=tr("gui.col.name"))
         self.view.tree.column("#0", width=240)
         self.view.pack(fill="both", expand=True)
@@ -54,6 +57,7 @@ class ReportsTab(Tab):
         for key, func in (("generate", self.on_generate), ("new", self.on_new), ("edit", self.on_edit),
                           ("duplicate", self.on_duplicate), ("remove", self.on_remove)):
             ttk.Button(bar, text=tr(f"gui.btn.{key}"), command=func).pack(side="left", padx=(0, PAD))
+        ttk.Button(bar, text=tr("gui.reports.wizard"), command=self.on_wizard).pack(side="left", padx=(0, PAD))
         self.open_after = tk.BooleanVar(self, True)
         ttk.Checkbutton(bar, text=tr("gui.reports.open_after"), variable=self.open_after).pack(side="left", padx=PAD)
         self.last_label = ttk.Label(bar, foreground="#555")
@@ -75,21 +79,28 @@ class ReportsTab(Tab):
         tree = self.view.tree
         presets = tree.insert("", "end", text=tr("gui.reports.presets"), open=True)
         for name, spec in PRESETS.items():
-            iid = tree.insert(presets, "end", text=name, values=(report_title(spec), self._kinds(spec), ""))
+            iid = tree.insert(presets, "end", text=name,
+                              values=(report_title(spec), self._nature(spec), self._kinds(spec), ""))
             self.origin[iid] = ("preset", name)
         custom = tree.insert("", "end", text=tr("gui.reports.custom"), open=True)
         for i, data in enumerate(self.project.reports):
             try:
                 spec = ReportSpec.from_dict(data, f"reports[{i}]")
-                values = (report_title(spec), self._kinds(spec), spec.output)
+                values = (report_title(spec), self._nature(spec), self._kinds(spec), spec.output)
             except ReqtrackError as exc:
-                values = (str(exc), "", "")
+                values = (str(exc), "", "", "")
             name = str(data.get("name", ""))
             iid = tree.insert(custom, "end", text=name, values=values)
             self.origin[iid] = ("project", name)
 
     @staticmethod
+    def _nature(spec: ReportSpec) -> str:
+        return tr("gui.reports.kind_designed" if spec.designed else "gui.reports.kind_sections")
+
+    @staticmethod
     def _kinds(spec: ReportSpec) -> str:
+        if spec.designed:
+            return tr("gui.reports.blocks", count=sum(1 for _ in spec.nodes()))
         return ", ".join(s.kind for s in spec.sections)
 
     def selected(self) -> tuple[str, str] | None:
@@ -136,16 +147,24 @@ class ReportsTab(Tab):
                                                   str(self.project.base_dir), initial, f".{fmt}")
             if not path:
                 return None
+        chosen = EXTENSIONS.get(Path(path).suffix.lower())
+        if chosen and chosen != spec.format:          # le fichier choisi décide du format produit
+            spec = copy.copy(spec)
+            spec.format = chosen
         open_after = self.open_after.get() if open_after is None else open_after
         self.last_label.configure(text=tr("gui.reports.running", name=name))
-        return self.app.run_task(generate_report, self.app.result, spec, path, params,
-                                 on_done=lambda p: self._generated(p, open_after),
+        warnings: list[str] = []
+        return self.app.run_task(generate_report, self.app.result, spec, path, params, None, warnings,
+                                 on_done=lambda p: self._generated(p, open_after, warnings),
                                  on_error=self._failed)
 
-    def _generated(self, path: Path, open_after: bool) -> None:
+    def _generated(self, path: Path, open_after: bool, warnings: list[str] | None = None) -> None:
         self.last_output = Path(path)
         self.last_label.configure(text=tr("cli.report_done", path=path))
         self.app.set_status(tr("cli.report_done", path=path))
+        if warnings:
+            self.app.dialogs.show_info(self, tr("gui.btn.generate"),
+                                       tr("gui.reports.warnings", warnings="\n".join(warnings)))
         if open_after:
             system.open_file(path)
 
@@ -160,6 +179,21 @@ class ReportsTab(Tab):
     # ------------------------------------------------------------------ définitions
     def wizard(self, spec: ReportSpec | None = None, modal: bool = True) -> ReportWizard:
         return ReportWizard(self, self.project, self.app.result, spec, self.app.dialogs, modal)
+
+    def designer(self, spec: ReportSpec | None = None, modal: bool = True,
+                 original_name: str | None = None) -> ReportDesigner:
+        """Concepteur graphique ; « Enregistrer » range le rapport dans le projet (le rapport type
+        ``original_name=None`` est enregistré comme rapport du projet)."""
+        return ReportDesigner(self, self.project, self.app.result, spec, self.app.dialogs, modal,
+                              on_save=self.save_designed, app=self.app, original_name=original_name)
+
+    def save_designed(self, spec: ReportSpec, original_name: str | None) -> None:
+        """Enregistrement depuis le concepteur : remplace ``original_name`` s'il est un rapport du
+        projet, sinon ajoute le rapport (``ValueError`` si son nom est déjà pris)."""
+        if original_name and original_name in self.project_names():
+            self.replace_report(original_name, spec)
+        else:
+            self.add_report(spec)
 
     def add_report(self, spec: ReportSpec) -> None:
         if spec.name in self.project_names():
@@ -209,25 +243,37 @@ class ReportsTab(Tab):
         if sel:
             self.generate(sel[1])
 
-    def new_report(self) -> None:
-        spec = self.wizard().show()
-        if spec is not None:
-            self._guarded(self.add_report, spec)
+    def new_report(self, modal: bool = True) -> ReportDesigner:
+        """« Nouveau » : concepteur sur un rapport vide."""
+        designer = self.designer(modal=modal)
+        designer.show()
+        return designer
 
-    on_new = new_report
+    def on_new(self) -> None:
+        self.new_report()
+
+    def edit_report(self, name: str, origin: str = "project", modal: bool = True) -> ReportDesigner | None:
+        """« Modifier » : concepteur sur le rapport ``name`` (un rapport à sections y est converti en
+        blocs prédéfinis ; un rapport type est enregistré comme rapport du projet)."""
+        try:
+            current = self.spec_for(name)
+        except ReqtrackError as exc:
+            self.app.error(str(exc))
+            return None
+        designer = self.designer(current, modal, name if origin == "project" else None)
+        designer.show()
+        return designer
 
     def on_edit(self) -> None:
         sel = self.selected()
-        if not sel:
-            return
-        try:
-            current = self.spec_for(sel[1])
-        except ReqtrackError as exc:
-            self.app.error(str(exc))
-            return
-        spec = self.wizard(current).show()
+        if sel:
+            self.edit_report(sel[1], sel[0])
+
+    def on_wizard(self) -> None:
+        """« Assistant rapide… » : rapport à sections, en quatre étapes."""
+        spec = self.wizard().show()
         if spec is not None:
-            self._guarded(self.replace_report, sel[1] if sel[0] == "project" else "", spec)
+            self._guarded(self.add_report, spec)
 
     def on_duplicate(self) -> None:
         sel = self.selected()

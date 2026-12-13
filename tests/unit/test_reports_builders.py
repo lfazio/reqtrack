@@ -251,11 +251,15 @@ def test_TU_REQTRACK_0310_a_spec_errors(result):
 
 
 def test_TU_REQTRACK_0310_a_presets(result, tmp_path):
-    assert preset_names() == list(PRESETS) and len(PRESETS) == 13
+    assert preset_names() == list(PRESETS) and len(PRESETS) == 15
+    assert [n for n, s in PRESETS.items() if s.designed] == ["fiches_exigences", "dossier_verification"]
     snap = save_snapshot(result, tmp_path / "s.yaml")
     params = {"impact": {"element": "UP:A_1_a"}, "comparaison": {"snapshot": str(snap)}}
     for name in preset_names():
         data = build_report(result, preset(name, **params.get(name, {})), now=NOW)
+        if PRESETS[name].designed:          # rapport conçu : des blocs, pas de sections
+            assert data.blocks and not data.sections, name
+            continue
         assert data.sections and all(s.title for s in data.sections), name
     synth = build_report(result, preset("synthese_couverture"))
     assert [s.kind for s in synth.sections] == ["summary", "coverage", "documents_graph", "derived"]

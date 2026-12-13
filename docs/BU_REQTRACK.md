@@ -201,3 +201,9 @@ L'utilisateur a besoin de lire les éléments capturés d'un document dans l'ord
 L'utilisateur a besoin d'établir la matrice de conformité d'un document de besoins vis-à-vis de son client. Le document indique, pour chaque exigence, le niveau de conformité attendu : conforme (C), partiellement conforme (PC), non conforme (NC) ou non applicable (N/A). L'utilisateur saisit dans l'outil le niveau convenu avec le client, avec un commentaire, sans modifier le document. L'outil construit automatiquement la justification de chaque exigence à partir de la traçabilité et des résultats de vérification, signale les incohérences entre le niveau attendu, le niveau convenu et l'état de vérification, et présente la matrice dans l'interface et dans les rapports.
 
 [Conformité] C
+
+[Besoin] BU_REQTRACK_0031 : Conception graphique des rapports
+
+L'utilisateur a besoin de concevoir graphiquement ses propres rapports, sans écrire de code. Il organise les éléments capturés à sa guise : boucles sur les documents, les éléments, leurs liens amont et aval, leurs tests et leurs résultats, regroupements, tris et conditions. Il règle la mise en page : titres, fiches, tableaux, contenu des exigences, sauts de page, sommaire, en-têtes et pieds de page. Un aperçu lui montre le résultat pendant qu'il le compose. La présentation peut venir d'un modèle Word de son entreprise, qui fournit la page de garde type, les couleurs, les polices et les styles des rapports, sans que ce modèle soit jamais modifié.
+
+[Conformité] C

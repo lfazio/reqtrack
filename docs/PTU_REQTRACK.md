@@ -777,3 +777,78 @@ Python 3.12, pytest, pytest-cov, reportlab (génération de PDF), Xvfb pour les 
 4. Activer une anomalie du panneau ; activer le filtre « Avec anomalie ».
 
 [Résultat attendu] Anomalies d'un bloc de modificateur rangées sous le cas complété, anomalies de document sous leur document ; décomptes et plus grave sévérité exacts ; colonne et couleurs conformes à l'index, couleur du statut V&V conservée ; panneau limité aux anomalies de la sélection, document compris ; chaque passage sous 200 ms ; élément de l'anomalie sélectionné ; seuls les éléments qui ont une anomalie affichés.
+
+[Test] TU_REQTRACK_0590_a : Modèle et moteur des rapports conçus
+
+[Source] SDD_REQTRACK_FR_0790_a, SDD_REQTRACK_FR_0800_a, SDD_REQTRACK_FR_0100_a, SDD_REQTRACK_FR_0340_a, SDD_REQTRACK_FR_0360_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py` ; projet synthétique analysé comprenant des exigences, une conception, un plan et un rapport de test (verdicts réussi et échec), des titres, des attributs et des anomalies.
+
+[Procédure]
+
+1. Relire et réécrire chaque type de nœud et une mise en page complète ; relire un nœud de type inconnu, une propriété de mauvais type et un enfant sous un bloc qui n'en accepte pas ; réécrire un rapport à sections ; convertir un rapport à sections en rapport conçu.
+2. Exécuter une boucle de chaque source, puis avec filtres, tri croissant et décroissant, regroupement, limite et texte si vide ; imbriquer des boucles.
+3. Remplacer des champs de chaque nature de variable, les champs globaux, un champ seul de contenu riche et des accolades littérales ; lister les champs insérables selon la portée.
+4. Évaluer chaque opérateur de condition, la combinaison ET et OU et la branche « sinon », sur un libellé et sur un code de statut.
+5. Relever les erreurs d'arbres fautifs : variable hors de portée, champ inconnu, source incompatible, expression invalide, document inconnu, imbrication excessive.
+6. Produire plus de blocs que la limite ; produire l'aperçu limité aux premières itérations.
+
+[Résultat attendu] Aller-retour identique, erreurs signalées avec leur chemin de clé, rapport à sections identique à l'octet près, conversion sans perte ; itérations conformes au graphe, à l'impact, à la V&V, au plan, aux anomalies et à la conformité ; champs remplacés sans évaluation d'expression, contenu riche conservé, choix de champs limités aux variables en portée ; conditions conformes ; chaque erreur signalée avec la position du bloc ; erreur explicite au-delà de la limite ; trois itérations au plus par boucle suivies de « … et N autres ».
+
+[Test] TU_REQTRACK_0600_a : Rendus des rapports conçus
+
+[Source] SDD_REQTRACK_FR_0810_a, SDD_REQTRACK_FR_0350_a, SDD_REQTRACK_FR_0370_a, SDD_REQTRACK_FR_0380_a, SDD_REQTRACK_FR_0390_a, SDD_REQTRACK_FR_0400_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py` ; rapport conçu synthétique utilisant chaque type de bloc, mise en page en A3 paysage avec en-tête, pied de page, sommaire, numérotation, police et couleur d'accent.
+
+[Procédure]
+
+1. Produire le rapport en HTML et relire la feuille de style, la page de garde, le sommaire, les titres numérotés, les fiches, les colonnes, les classes de statut et le chemin de chaque bloc.
+2. Le produire en DOCX et relire, par python-docx, le format, l'orientation et les marges de chaque section, l'en-tête et le pied de page avec les champs `PAGE` et `NUMPAGES`, le champ `TOC`, les fiches ombrées, les styles des tableaux, les colonnes, les images et le contenu riche.
+3. Le produire en XLSX et relire, par openpyxl, la feuille « Rapport », les feuilles des tableaux et la mise en page d'impression.
+4. Produire un rapport à sections et comparer chaque fichier à celui de la version précédente.
+
+[Résultat attendu] Chaque bloc restitué dans chaque format, mise en page conforme à la spécification ; rapports à sections inchangés, horodatage mis à part.
+
+[Test] TU_REQTRACK_0610_a : Concepteur de rapport et aperçu
+
+[Source] SDD_REQTRACK_FR_0820_a, SDD_REQTRACK_FR_0830_a, SDD_REQTRACK_FR_0530_a, SDD_REQTRACK_FR_0440_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py` ; affichage virtuel ; projet synthétique analysé ; modèle de document synthétique.
+
+[Procédure]
+
+1. Ouvrir le concepteur sur un nouveau rapport ; insérer des blocs depuis la palette, par double clic et par glisser-déposer simulé avant, après et dans un conteneur ; déplacer un bloc ; tenter de le déplacer dans ses descendants ; envelopper un bloc dans une boucle puis dans une condition ; couper, copier, coller, dupliquer, supprimer.
+2. Régler les propriétés de chaque type de bloc, le concepteur à 1024×740 pixels, et relever les contrôles des propriétés qui dépassent le bord droit du panneau ; lister les champs proposés par « Insérer un champ » à différentes profondeurs ; saisir un champ hors de portée.
+3. Annuler et rétablir plusieurs modifications.
+4. Lire l'aperçu après chaque modification ; cliquer dans l'aperçu ; mesurer la durée de chaque passage de la boucle d'événements.
+5. Dans le groupe « Modèle » de la racine, choisir le modèle du projet, un autre modèle puis aucun ; lire le résumé et la correspondance des styles ; lire la page de garde de l'aperçu.
+6. Ouvrir un rapport à sections, l'enregistrer ; dans l'onglet Rapports, ouvrir le concepteur par Nouveau et Modifier et l'assistant rapide ; dans l'onglet Projet, choisir, créer et ouvrir le modèle par défaut.
+7. Par le menu « Actions », monter, descendre, dupliquer, copier, coller, envelopper, supprimer et couper un bloc, puis sur la racine ; ajouter, saisir, déplacer et retirer des lignes des grilles de colonnes et de fiche ; cocher puis décocher une sévérité d'une boucle des anomalies, choisir l'attribut d'une boucle des valeurs, saisir un filtre et une couverture ; choisir logo, sortie, image et modèle par les sélecteurs, abandonner puis faire échouer « Créer un modèle… » ; afficher des colonnes, une image, un calcul en tâche de fond et une erreur du moteur dans l'aperçu ; Vérifier sans erreur, Enregistrer sans nom puis avec une erreur.
+
+[Résultat attendu] Structure conforme à chaque action, déplacement dans les descendants refusé ; propriétés enregistrées, aucun contrôle hors du panneau ; champs proposés limités à la portée, bloc fautif en rouge avec son erreur ; annulation et rétablissement exacts ; aperçu à jour et bloc sélectionné par le clic, chaque passage sous 200 ms ; résumé, styles proposés et page de garde conformes au modèle choisi ; rapport converti sans perte et enregistré dans le projet ; modèle par défaut enregistré dans les réglages du projet, modèle créé lisible ; commandes sans effet hors d'un bloc ou en bout de liste, grilles et filtres enregistrés en valeurs (non en libellés), propriété retirée quand plus rien n'est coché ; chemins choisis relatifs au projet, échec de création signalé ; aperçu conforme, erreur du moteur affichée ; enregistrement refusé sans nom ou si l'erreur n'est pas acceptée.
+
+[Test] TU_REQTRACK_0620_a : Modèle de document Word
+
+[Source] SDD_REQTRACK_FR_0840_a, SDD_REQTRACK_FR_0070_a, SDD_REQTRACK_FR_0400_a, SDD_REQTRACK_FR_0420_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py` ; modèles synthétiques produits par python-docx ; projet synthétique analysé.
+
+[Procédure]
+
+1. Lire un modèle `.docx` et un modèle `.dotx`, puis un fichier absent et un fichier qui n'est pas un document Word.
+2. Délimiter la page de garde de modèles portant un saut de page en milieu de paragraphe, un paragraphe `pageBreakBefore` (direct et par son style), un saut de section, aucune rupture, puis un corps vide.
+3. Remplacer des champs découpés en plusieurs runs, dans un tableau, dans une zone de texte, dans les en-têtes et pieds de première page, de pages paires et par défaut ; insérer un champ inconnu.
+4. Relire les styles, les polices et les couleurs, y compris de thème ; associer des types de blocs à des styles, localisés ou absents.
+5. Produire un rapport conçu et un rapport type avec le modèle dans les trois formats ; résoudre le modèle effectif avec un modèle de projet, un modèle de rapport, `none`, `--template` et `--no-template`.
+6. Créer un modèle de départ et le relire ; tenter d'écrire un rapport sur le modèle ; valider un projet dont le modèle est absent, puis générer un rapport.
+
+[Résultat attendu] Modèles `.docx` et `.dotx` lus, erreur explicite sinon ; page de garde délimitée selon la règle, texte avant le saut gardé ; champs remplacés avec la mise en forme du premier run, champ inconnu laissé et signalé ; styles, polices et couleurs résolus, correspondance avec repli sur la présentation REQTRACK ; DOCX commençant par la page de garde, aux styles, en-têtes et pieds du modèle, fonds de statut gardés ; page de garde en HTML (image en `data:`) et feuille « Page de garde » en XLSX ; priorité option > rapport > projet ; modèle de départ conforme ; écriture refusée, empreinte du modèle inchangée ; avertissement de validation et erreur de génération explicites.

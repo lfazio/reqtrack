@@ -16,12 +16,13 @@ Ce document décrit l'architecture logicielle de REQTRACK : décomposition en co
 
 ```text
                 +-------------------- reqtrack.gui (tkinter) --------------------+
-                |  App, onglets, éditeurs, assistant de rapport, testeur regex   |
+                |  App, onglets, éditeurs, concepteur de rapport, testeur regex  |
                 +-------------------------------+--------------------------------+
                                                 |            reqtrack.cli (argparse)
                                                 v                    |
   +------------------------------- reqtrack.reports -----------------+-------------+
-  |  ReportSpec -> constructeurs de sections -> ReportData -> rendus HTML/DOCX/XLSX |
+  |  ReportSpec -> sections ou arbre de blocs -> ReportData -> rendus HTML/DOCX/XLSX |
+  |  modèle de document Word (page de garde, styles) appliqué par les rendus        |
   +---------------------------------------+-----------------------------------------+
                                           v
   +---------------------------------- reqtrack.core --------------------------------+
@@ -110,9 +111,9 @@ Le module `core.project_io` charge et enregistre le projet YAML (chargement sûr
 
 [Exigence] AL_REQTRACK_FR_0210_a : Format du fichier projet
 
-Le fichier projet YAML comporte les clés de premier niveau `schema_version`, `project` (nom, version, description), `settings` (propagation des statuts, répertoire de cache, seuil d'échec), `plugins`, `libraries` (chemins des bibliothèques, facultatif), `doc_types`, `documents`, `links`, `checks`, `reports` et `conformity` (matrice de conformité, facultatif : fichier des accords, documents, attribut du niveau attendu, niveaux, niveau non applicable). Un document peut porter les valeurs des paramètres de son type (`params`) ; une vérification peut citer une vérification générique (`use`). Les instantanés, le cache et les bibliothèques sont également des fichiers YAML portant `schema_version` ; une bibliothèque comporte les clés `library` (nom, version, description), `doc_types` et `checks`. Le fichier des accords de conformité porte `schema_version`, `project` et `agreements` (par document puis par identifiant : niveau, commentaire, date).
+Le fichier projet YAML comporte les clés de premier niveau `schema_version`, `project` (nom, version, description), `settings` (propagation des statuts, répertoire de cache, seuil d'échec, modèle de document des rapports, facultatif), `plugins`, `libraries` (chemins des bibliothèques, facultatif), `doc_types`, `documents`, `links`, `checks`, `reports` et `conformity` (matrice de conformité, facultatif : fichier des accords, documents, attribut du niveau attendu, niveaux, niveau non applicable). Un document peut porter les valeurs des paramètres de son type (`params`) ; une vérification peut citer une vérification générique (`use`). Les instantanés, le cache et les bibliothèques sont également des fichiers YAML portant `schema_version` ; une bibliothèque comporte les clés `library` (nom, version, description), `doc_types` et `checks`. Le fichier des accords de conformité porte `schema_version`, `project` et `agreements` (par document puis par identifiant : niveau, commentaire, date). Un rapport de `reports` est défini soit par ses `sections`, soit par sa mise en page (`page`) et son arbre de blocs (`body`) ; ces deux clés ne sont écrites que si elles sont présentes.
 
-[Source] SP_REQTRACK_FR_0101_a, SP_REQTRACK_FR_0103_a, SP_REQTRACK_FR_0501_a, SP_REQTRACK_FR_0213_a, SP_REQTRACK_FR_1201_a, SP_REQTRACK_FR_1203_a, SP_REQTRACK_NFR_0070_a
+[Source] SP_REQTRACK_FR_0101_a, SP_REQTRACK_FR_0103_a, SP_REQTRACK_FR_0501_a, SP_REQTRACK_FR_0213_a, SP_REQTRACK_FR_1201_a, SP_REQTRACK_FR_1203_a, SP_REQTRACK_FR_1012_a, SP_REQTRACK_FR_1016_a, SP_REQTRACK_NFR_0070_a
 
 [Exigence] AL_REQTRACK_FR_0280_a : Composant Bibliothèques
 
@@ -229,15 +230,23 @@ Les données circulent d'un composant à l'autre exclusivement par les objets du
 
 [Exigence] AL_REQTRACK_FR_0120_a : Modèle des rapports
 
-Le module `reports.model` définit la spécification de rapport (en-tête, format, sections ; chaque section avec type, documents, liens, colonnes, filtres et tri) sérialisable en YAML, et le modèle de données produit (sections composées de paragraphes, de tableaux typés et, pour la présentation d'un document, d'une suite de titres et d'éléments ; une cellule peut porter un contenu riche). Des constructeurs de section, enregistrés par type, transforment un `AnalysisResult` et une spécification de section en données de section. Le module `reports.presets` définit les rapports types sous forme de spécifications. La section de matrice de conformité s'appuie sur `core.conformity`.
+Le module `reports.model` définit la spécification de rapport (en-tête, format, sections ; chaque section avec type, documents, liens, colonnes, filtres et tri) sérialisable en YAML, et le modèle de données produit (sections composées de paragraphes, de tableaux typés et, pour la présentation d'un document, d'une suite de titres et d'éléments ; une cellule peut porter un contenu riche). Des constructeurs de section, enregistrés par type, transforment un `AnalysisResult` et une spécification de section en données de section. Le module `reports.presets` définit les rapports types sous forme de spécifications, dont des rapports conçus. La section de matrice de conformité s'appuie sur `core.conformity`. Une spécification de rapport porte aussi, facultativement, une mise en page et un arbre de blocs, interprétés par le composant Modèles de rapport ; une section produite peut alors être une suite de blocs typés (titre, paragraphe, fiche, tableau, contenu riche, image, colonnes, saut de page, sommaire).
 
-[Source] SP_REQTRACK_FR_1001_a, SP_REQTRACK_FR_1002_a, SP_REQTRACK_FR_1003_a, SP_REQTRACK_FR_1007_a, SP_REQTRACK_FR_1008_a, SP_REQTRACK_FR_1010_a, SP_REQTRACK_FR_1011_a
+[Source] SP_REQTRACK_FR_1001_a, SP_REQTRACK_FR_1002_a, SP_REQTRACK_FR_1003_a, SP_REQTRACK_FR_1007_a, SP_REQTRACK_FR_1008_a, SP_REQTRACK_FR_1010_a, SP_REQTRACK_FR_1011_a, SP_REQTRACK_FR_1012_a
 
 [Exigence] AL_REQTRACK_FR_0130_a : Rendus de rapport
 
-Les rendus HTML, DOCX et XLSX, enregistrés dans un registre par format, transforment les données de rapport en fichier ; ils ne contiennent aucune logique d'analyse. Les rendus HTML et DOCX restituent les tableaux et les images du contenu riche ; le rendu XLSX le restitue en texte.
+Les rendus HTML, DOCX et XLSX, enregistrés dans un registre par format, transforment les données de rapport en fichier ; ils ne contiennent aucune logique d'analyse. Les rendus HTML et DOCX restituent les tableaux et les images du contenu riche ; le rendu XLSX le restitue en texte. Ils restituent aussi les blocs des rapports conçus et leur mise en page : format, orientation, marges, en-tête et pied de page, page de garde, sommaire, numérotation des titres ; le rendu XLSX place chaque tableau dans sa feuille et le reste dans une feuille « Rapport ». Quand un modèle de document s'applique, les trois rendus partent de sa lecture par le composant Modèles de rapport : le rendu DOCX part du modèle lui-même, n'en garde que la page de garde et utilise ses styles ; les rendus HTML et XLSX reprennent la page de garde, les polices et les couleurs.
 
-[Source] SP_REQTRACK_FR_1004_a, SP_REQTRACK_FR_1005_a, SP_REQTRACK_FR_1006_a, SP_REQTRACK_FR_1010_a, SP_REQTRACK_FR_1011_a
+[Source] SP_REQTRACK_FR_1004_a, SP_REQTRACK_FR_1005_a, SP_REQTRACK_FR_1006_a, SP_REQTRACK_FR_1010_a, SP_REQTRACK_FR_1011_a, SP_REQTRACK_FR_1015_a, SP_REQTRACK_FR_1016_a
+
+[Exigence] AL_REQTRACK_FR_0310_a : Composant Modèles de rapport
+
+Le composant Modèles de rapport, sans dépendance à tkinter, comprend deux modules :
+- `reports.template` interprète l'arbre de blocs d'un rapport conçu. Il parcourt les boucles en s'appuyant sur le graphe, l'impact, la V&V, le plan des documents, les anomalies et la conformité du résultat d'analyse ; il gère les portées des variables, le catalogue des champs de chaque nature de variable, la résolution des champs par table, les conditions par opérateur, les limites de taille et d'imbrication et la limitation des itérations pour l'aperçu. Il relève les erreurs d'un arbre avec la position de chaque bloc. Une section prédéfinie y réutilise les constructeurs de sections existants ;
+- `reports.doc_template` lit un modèle de document Word en lecture seule : délimitation de la page de garde, champs, styles, polices et couleurs résolus par le thème, format de page, en-têtes et pieds de page. Il remplace les champs, fournit aux rendus la correspondance entre types de blocs et styles, et crée un modèle de départ. Le modèle effectif d'un rapport se résout dans l'ordre : option de la ligne de commande, modèle du rapport, modèle du projet. Pendant la génération, le modèle est ajouté aux chemins protégés par la garde.
+
+[Source] SP_REQTRACK_FR_1012_a, SP_REQTRACK_FR_1013_a, SP_REQTRACK_FR_1014_a, SP_REQTRACK_FR_1015_a, SP_REQTRACK_FR_1016_a, SP_REQTRACK_NFR_0040_a
 
 [Exigence] AL_REQTRACK_FR_0140_a : Conversion JUnit
 
@@ -249,9 +258,9 @@ Le module `core.junit` lit un rapport JUnit XML, identifie les cas de test par e
 
 [Exigence] AL_REQTRACK_FR_0150_a : Interface en ligne de commande
 
-Le module `cli` fournit, via argparse, la commande `reqtrack` et ses sous-commandes `analyse`, `report`, `presets`, `init`, `junit2md`, `snapshot`, `diff`, `library` (consultation des bibliothèques) et `gui` (lancement de l'IHM, également accessible par la commande `reqtrack-gui`) ; les codes de sortie sont 0 (succès), 1 (anomalies au-delà du seuil) et 2 (erreur d'utilisation ou de projet). La commande `analyse` affiche la synthèse de conformité de chaque document concerné et le nombre de vérifications actives et désactivées, avec le nom de ces dernières. L'option `--version` affiche le numéro de version de l'outil, défini une seule fois dans le paquet.
+Le module `cli` fournit, via argparse, la commande `reqtrack` et ses sous-commandes `analyse`, `report`, `presets`, `init`, `junit2md`, `snapshot`, `diff`, `library` (consultation des bibliothèques) et `gui` (lancement de l'IHM, également accessible par la commande `reqtrack-gui`) ; les codes de sortie sont 0 (succès), 1 (anomalies au-delà du seuil) et 2 (erreur d'utilisation ou de projet). La commande `analyse` affiche la synthèse de conformité de chaque document concerné et le nombre de vérifications actives et désactivées, avec le nom de ces dernières. L'option `--version` affiche le numéro de version de l'outil, défini une seule fois dans le paquet. La commande `report` produit aussi les rapports conçus, et ses options `--template` et `--no-template` remplacent ou désactivent le modèle de document.
 
-[Source] SP_REQTRACK_FR_1101_a, SP_REQTRACK_FR_1102_a, SP_REQTRACK_FR_1103_a, SP_REQTRACK_FR_1104_a, SP_REQTRACK_FR_1105_a, SP_REQTRACK_FR_0612_a, SP_REQTRACK_NFR_0150_a
+[Source] SP_REQTRACK_FR_1101_a, SP_REQTRACK_FR_1102_a, SP_REQTRACK_FR_1103_a, SP_REQTRACK_FR_1104_a, SP_REQTRACK_FR_1105_a, SP_REQTRACK_FR_0612_a, SP_REQTRACK_FR_1016_a, SP_REQTRACK_NFR_0150_a
 
 [Exigence] AL_REQTRACK_FR_0160_a : Architecture de l'IHM
 
@@ -261,9 +270,9 @@ Le paquet `gui` comprend une application principale (fenêtre, menus, barre d'ou
 
 [Exigence] AL_REQTRACK_FR_0170_a : Éditeurs de configuration
 
-L'IHM comprend un onglet Projet (documents et paramètres de leur type, liens, types avec leur origine, réglages), un dialogue des bibliothèques, un éditeur de type de document en fenêtre modale (paramètres et structure des titres compris, essai présentant les éléments et le plan obtenus) et un onglet Vérifications (vérifications du projet et vérifications de bibliothèque, chacune activable et désactivable) ; toute modification marque le projet comme modifié.
+L'IHM comprend un onglet Projet (documents et paramètres de leur type, liens, types avec leur origine, réglages dont le modèle de document des rapports), un dialogue des bibliothèques, un éditeur de type de document en fenêtre modale (paramètres et structure des titres compris, essai présentant les éléments et le plan obtenus) et un onglet Vérifications (vérifications du projet et vérifications de bibliothèque, chacune activable et désactivable) ; toute modification marque le projet comme modifié.
 
-[Source] SP_REQTRACK_FR_0902_a, SP_REQTRACK_FR_0903_a, SP_REQTRACK_FR_0904_a, SP_REQTRACK_FR_0917_a, SP_REQTRACK_FR_0314_a, SP_REQTRACK_FR_0612_a
+[Source] SP_REQTRACK_FR_0902_a, SP_REQTRACK_FR_0903_a, SP_REQTRACK_FR_0904_a, SP_REQTRACK_FR_0917_a, SP_REQTRACK_FR_0314_a, SP_REQTRACK_FR_0612_a, SP_REQTRACK_FR_0921_a
 
 [Exigence] AL_REQTRACK_FR_0180_a : Vues d'analyse
 
@@ -279,9 +288,9 @@ L'IHM comprend un onglet Testeur regex indépendant du projet, réutilisant le r
 
 [Exigence] AL_REQTRACK_FR_0200_a : Rapports dans l'IHM
 
-L'IHM comprend un onglet Rapports listant les rapports types et les rapports personnalisés du projet, et un assistant en plusieurs étapes produisant une spécification de rapport enregistrée dans le projet ; la génération s'effectue hors du fil d'exécution de l'interface.
+L'IHM comprend un onglet Rapports listant les rapports types et les rapports personnalisés du projet, un concepteur graphique et un assistant rapide en plusieurs étapes, qui produisent chacun une spécification de rapport enregistrée dans le projet ; la génération s'effectue hors du fil d'exécution de l'interface. Le concepteur, fenêtre indépendante, édite l'arbre de blocs (palette, structure, propriétés, annulation par instantanés de la spécification) et présente un aperçu calculé par `reports.template` avec des itérations limitées, rendu dans un composant texte qui réutilise le rendu du contenu riche ; il s'appuie sur `reports.doc_template` pour le groupe « Modèle » et la page de garde de l'aperçu.
 
-[Source] SP_REQTRACK_FR_1001_a, SP_REQTRACK_FR_1002_a
+[Source] SP_REQTRACK_FR_1001_a, SP_REQTRACK_FR_1002_a, SP_REQTRACK_FR_0921_a, SP_REQTRACK_NFR_0040_a
 [Exigence] AL_REQTRACK_FR_0270_a : Tableau de bord et graphe des documents
 
 L'IHM comporte deux vues supplémentaires : le tableau de bord et le graphe des documents. Leurs données sont calculées par des fonctions pures du résultat d'analyse dans `core/overview.py` (`dashboard_data`, `graph_layout`, `graph_svg`), sans dépendance à tkinter. Le tableau de bord reprend la synthèse de conformité. La section de rapport `documents_graph` réutilise ces fonctions : image SVG en HTML, tableaux en DOCX et XLSX.

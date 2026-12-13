@@ -48,7 +48,7 @@ def test_TA_REQTRACK_0019_a_conformity_matrix_for_customer(make_app, docs_copy, 
     assert [(i.element, i.code) for i in app.result.issues
             if i.code.startswith("conformity_") and i.code != "conformity_unverified"] == [(NEED[1], "conformity_gap")]
     assert NEED[1] not in campaign_warnings(app.result)      # les autres : besoins C non encore vérifiés
-    assert "C 29 · PC 1" in tab.summary_text() and "1 écart(s)" in tab.summary_text()
+    assert "C 30 · PC 1" in tab.summary_text() and "1 écart(s)" in tab.summary_text()
     screenshot(app, "TA_0019_ecart")
     # 3. enregistrement, réouverture : l'accord est conservé
     assert app._save_to(docs_copy) is True
@@ -62,7 +62,7 @@ def test_TA_REQTRACK_0019_a_conformity_matrix_for_customer(make_app, docs_copy, 
     assert app.tab("reports").generate("matrice_conformite", out, open_after=False) is not None
     pump_until(app, lambda: not app.tasks)
     book = read_xlsx(out)
-    assert book["rows"] == [5, 30]
+    assert book["rows"] == [5, 31]
     summary, matrix = book["wb"].worksheets[1], book["wb"].worksheets[2]
     assert [c.value for c in summary[1]] == ["Document", "Niveau", "Attendu", "Convenu"]
     lines = {r[0].value: [c.value for c in r] for r in matrix.iter_rows(min_row=2)}

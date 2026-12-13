@@ -3,8 +3,8 @@
 | Champ | Valeur |
 |---|---|
 | Document | NOTICE_REQTRACK |
-| Version du logiciel | 0.7.0 |
-| Date | 2026-12-11 |
+| Version du logiciel | 0.8.0 |
+| Date | 2026-12-13 |
 | Public | Utilisateurs de REQTRACK : rédacteurs d'exigences, responsables de la traçabilité et des essais |
 
 Cette notice décrit l'utilisation de REQTRACK pas à pas, sur l'exemple fourni avec l'outil
@@ -625,11 +625,14 @@ changé, puis les éléments impactés, c'est-à-dire en aval d'un élément mod
 
 ## 9. Rapports
 
-L'onglet Rapports présente les rapports types et les rapports définis dans le projet.
-« Générer… » demande le fichier de sortie, ainsi que l'élément ou l'instantané pour les
-rapports d'impact et de comparaison. La génération se fait en arrière-plan, et le rapport
-s'ouvre ensuite si la case « Ouvrir après génération » est cochée. Le format (HTML, DOCX ou
-XLSX) est celui du rapport, ou se déduit de l'extension du fichier.
+L'onglet Rapports présente les rapports types et les rapports définis dans le projet. La
+colonne « Nature » distingue les rapports conçus (arbre de blocs, § 9.1) des rapports à
+sections (§ 9.3). « Générer… » demande le fichier de sortie, ainsi que l'élément ou
+l'instantané pour les rapports d'impact et de comparaison. La génération se fait en
+arrière-plan, et le rapport s'ouvre ensuite si la case « Ouvrir après génération » est cochée.
+Le format (HTML, DOCX ou XLSX) se déduit de l'extension du fichier choisi ; à défaut, c'est
+celui du rapport. « Nouveau » et « Modifier » ouvrent le concepteur de rapport ; « Assistant
+rapide… » ouvre l'assistant des rapports à sections.
 
 ![Onglet Rapports](captures/16_rapports.png)
 
@@ -648,6 +651,8 @@ XLSX) est celui du rapport, ou se déduit de l'extension du fichier.
 | `comparaison` | Comparaison avec un instantané. |
 | `presentation_documents` | Chaque document comme l'original : titres, puis éléments avec leurs tableaux et leurs images, attributs et statut. |
 | `matrice_conformite` | Matrice de conformité : synthèse par niveau, puis niveau attendu, niveau convenu, écart, statut, commentaire et justification de chaque exigence. |
+| `fiches_exigences` | Rapport conçu : pour chaque document d'exigences, une fiche par exigence, groupée par section (sources, couverture, statut V&V, contenu, alerte en cas d'échec, tableau des éléments aval). |
+| `dossier_verification` | Rapport conçu : pour chaque exigence, ses cas de test, leur verdict et leurs résultats, avec une alerte pour chaque cas en échec ou non exécuté. |
 
 La section « Graphe des documents » (`documents_graph`) donne le tableau des liens et celui
 des documents modificateurs ; en HTML, elle montre aussi le graphe. Les listes d'éléments
@@ -662,12 +667,165 @@ DOCX ; en XLSX, une image devient « [image : texte de remplacement] ».
 
 ![Présentation HTML de la spécification de l'exemple](captures/08d_presentation_rapport.png)
 
-### 9.1 Assistant de rapport
+### 9.1 Concevoir un rapport
 
-« Nouveau » (ou menu Rapports, « Assistant de rapport… ») construit un rapport personnalisé en
-quatre étapes.
+Le concepteur organise graphiquement les éléments capturés : boucles, regroupements, tris,
+conditions et mise en page. Il s'ouvre par « Nouveau » ou « Modifier » dans l'onglet Rapports,
+ou par le menu Rapports › « Concevoir un rapport… ». Un rapport type modifié est enregistré
+comme rapport du projet ; le rapport type reste inchangé. Un rapport à sections s'ouvre
+converti en blocs « section prédéfinie », sans perte.
 
-1. En-tête : nom, titre, auteur, logo, format et fichier de sortie.
+![Concepteur : palette, structure, propriétés et aperçu](captures/29_concepteur.png)
+
+La fenêtre comprend quatre zones :
+
+- **Palette** (à gauche) : les blocs disponibles, par famille.
+  - Boucles : documents, éléments d'un document, éléments aval ou amont, cas de test, résultats,
+    titres du plan, anomalies, liens, lignes de conformité, valeurs d'un attribut, éléments d'un
+    groupe.
+  - Conditions : « Si … / Sinon ».
+  - Contenu : titre, paragraphe (normal, note, alerte, citation, puce, légende), fiche, tableau,
+    contenu de l'élément (texte, tableaux et images), image.
+  - Mise en page : section (orientation, saut de page), colonnes, saut de page, sommaire.
+  - Sections prédéfinies : les sections des rapports types (couverture, matrice…).
+- **Structure** : l'arbre du rapport. Un bloc se glisse depuis la palette, ou se double-clique.
+  Lâché en haut ou en bas d'une ligne, il se place avant ou après elle ; lâché au milieu d'une
+  boucle ou d'une condition, il va dedans. Une ligne orange montre l'emplacement pendant le
+  glissement. La structure se réorganise aussi par glisser-déposer. Les menus « + Ajouter » et
+  « Actions » (aussi au clic droit) coupent, copient, collent, dupliquent, suppriment, montent,
+  descendent et enveloppent un bloc dans une boucle ou une condition ; raccourcis Suppr,
+  Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D, Ctrl+Z et Ctrl+Y.
+- **Propriétés** du bloc choisi. Tout se choisit dans des listes : il n'y a pas de formule à
+  écrire. Le bouton « + Champ » insère un champ `{variable.champ}` parmi ceux des variables en
+  portée : identifiant, titre, texte, sources, couverture, statut V&V, dérivation, section,
+  attributs, nombre d'éléments aval…, ainsi que les champs du projet et du rapport
+  (`{project.name}`, `{report.title}`, `{date}`).
+- **Aperçu** : le rapport sur les données de la dernière analyse, mis à jour après chaque
+  modification. Il se limite aux trois premières itérations de chaque boucle, suivies de
+  « … et N autre(s) ». Un clic dans l'aperçu sélectionne le bloc qui a produit ce texte.
+
+![Glisser-déposer d'un bloc de la palette : ligne d'insertion](captures/30_concepteur_glisser.png)
+
+Une boucle parcourt une source et nomme sa variable (`d` pour un document, `e` pour un
+élément, `a` pour un élément aval…). Elle peut filtrer (identifiant, titre, texte, attributs,
+couverture, statut V&V, dérivation, section), trier sur plusieurs clés, grouper (par section,
+document, statut, dérivation ou attribut) et se limiter à N itérations ; un texte « Si vide »
+remplace une boucle sans itération. Une boucle groupée parcourt des groupes (`{g.key}`,
+`{g.count}`), dont la boucle « Éléments d'un groupe » parcourt les éléments.
+
+Une condition compare un champ à une valeur : est, n'est pas, contient, correspond à une
+expression, vide, non vide, supérieur, inférieur, parmi une liste. Plusieurs conditions se
+combinent par « toutes » (ET) ou « au moins une » (OU) ; la branche « Sinon » s'affiche sous
+la condition.
+
+![Propriétés d'un tableau : lignes aval et colonnes](captures/31_concepteur_tableau.png)
+
+Le tableau parcourt ses lignes comme une boucle ; ses colonnes ont un libellé, une valeur à
+champs et une largeur en pourcentage. La case « Couleur des lignes selon le statut » colore
+chaque ligne selon sa variable : statut V&V d'un élément, sévérité d'une anomalie, niveau
+convenu d'une ligne de conformité ou couverture d'un lien. Une ligne de total peut s'ajouter.
+La fiche présente une liste « libellé : valeur » ; une ligne qui nomme une variable dans sa
+colonne « Statut » prend la couleur du statut de cette variable.
+
+La racine « Rapport » (ou « Mise en page… ») règle le titre, l'auteur, le logo, le format et
+le fichier de sortie, puis la page : format A4, A3 ou Letter, orientation, marges, en-tête et
+pied de page (avec `{page}` et `{pages}`), page de garde, sommaire, numérotation des titres
+(1, 1.1, 1.1.1), police, taille, couleur d'accent et style des tableaux (grille, bandes ou
+sobre).
+
+Un bloc en erreur s'affiche en rouge, avec une infobulle et un message sous les propriétés :
+variable hors de portée, champ inconnu, source incompatible (les éléments aval d'un document,
+par exemple), expression invalide ou document inconnu. « Vérifier » liste les erreurs et
+sélectionne la première. « Enregistrer » (Ctrl+S) ajoute le rapport au projet, en YAML, et
+laisse la fenêtre ouverte ; « Fermer » la ferme, après confirmation si le rapport a changé ; « Aperçu HTML » ouvre le rapport complet dans le navigateur ; « Générer… »
+le produit dans le format choisi. En XLSX, chaque tableau a sa feuille (une colonne
+« Contexte » rappelle le titre qui le précède) et la feuille « Rapport » reprend le reste à plat.
+
+Un rapport conçu s'écrit aussi directement en YAML, dans la clé `reports` du projet :
+
+```yaml
+- name: fiches_srs
+  title: Fiches des exigences logicielles
+  page: {toc: true, numbering: true, template: modeles/modele_reqtrack.docx}
+  body:
+    - type: loop
+      over: elements
+      of: SRS
+      var: g
+      group_by: section
+      children:
+        - {type: heading, level: 1, text: '{g.key}'}
+        - type: loop
+          over: items
+          of: g
+          var: e
+          children:
+            - {type: heading, level: 2, text: '{e.id} : {e.title}'}
+            - type: fields
+              rows:
+                - {label: Sources, value: '{e.references}'}
+                - {label: Statut V&V, value: '{e.vstatus}', status: e}
+            - {type: element_text, of: e}
+            - type: if
+              conditions: [{field: e.vstatus, op: is, value: FAILED}]
+              children:
+                - {type: paragraph, style: alert, text: 'Vérification en échec.'}
+            - type: table
+              title: Couverture aval
+              rows: {over: downstream, of: e, var: a}
+              columns:
+                - {label: Identifiant, value: '{a.id}', width: 30}
+                - {label: Titre, value: '{a.title}', width: 50}
+                - {label: Statut V&V, value: '{a.vstatus}', width: 20}
+              empty: Aucun élément aval.
+```
+
+![Rapport conçu « fiches_srs » en HTML, avec la page de garde du modèle](captures/34_rapport_concu.png)
+
+### 9.2 Modèle de document de l'entreprise
+
+Un modèle de document Word (`.docx` ou `.dotx`) donne aux rapports la présentation de
+l'entreprise :
+
+- sa **première page**, jusqu'au premier saut de page ou de section, sert de page de garde ;
+  le reste du modèle ne sert qu'à ses styles ;
+- ses **champs** sont remplacés : `{report.title}`, `{report.author}`, `{report.name}`,
+  `{project.name}`, `{project.version}`, `{project.description}`, `{date}` et `{documents}`,
+  dans la page de garde, ses tableaux et ses zones de texte, et dans les en-têtes et pieds de
+  page. Un champ inconnu reste tel quel et est signalé ;
+- ses **styles**, polices, couleurs, en-têtes et pieds de page sont repris en DOCX ; la page de
+  garde, les couleurs et les polices sont reprises en HTML et en XLSX (feuille « Page de
+  garde »). Les fonds de statut des lignes (vérifiée, échec, non exécutée) sont conservés.
+
+Le modèle n'est jamais modifié par REQTRACK : il est lu, puis copié en mémoire. Un rapport dont
+le fichier de sortie serait le modèle est refusé.
+
+Dans l'onglet Projet, « Modèle de rapport par défaut » déclare le modèle de tous les rapports
+du projet, rapports types compris. « Créer un modèle… » écrit un modèle de départ (page de
+garde avec ses champs, styles nommés, en-tête et pied de page) et le déclare ; « Ouvrir »
+l'ouvre dans Word pour y mettre le logo, les couleurs et les polices de l'entreprise. Le
+résumé indique la page de garde, le nombre de champs, la présence d'un logo, les polices,
+la couleur d'accent et le nombre de styles.
+
+![Modèle de rapport par défaut dans l'onglet Projet](captures/32_modele_projet.png)
+
+Dans le concepteur, le groupe « Modèle de document » de la racine choisit le modèle du projet,
+un autre modèle ou aucun (présentation REQTRACK), et associe chaque type de bloc à un style du
+modèle (titres 1 à 4, paragraphe, note, alerte, citation, puce, légende, tableau, fiche) ; le
+choix « auto » reprend le style du même nom, « Heading 1 » ou « Titre 1 ». Tant qu'un modèle
+s'applique, le format, les marges, les polices et les couleurs viennent de lui : ces réglages
+sont grisés. L'aperçu montre la page de garde du modèle, avec ses champs remplacés et son logo.
+
+![Groupe « Modèle de document » et page de garde dans l'aperçu](captures/33_concepteur_modele.png)
+
+En ligne de commande, `--template FICHIER` remplace le modèle d'un rapport et `--no-template`
+produit la présentation REQTRACK.
+
+### 9.3 Assistant rapide
+
+« Assistant rapide… » construit un rapport à sections en quatre étapes.
+
+1. En-tête : nom, titre, auteur, logo, format, fichier de sortie et modèle de document.
 
    ![Assistant, étape 1 : en-tête](captures/17_assistant_1.png)
 
@@ -754,7 +912,7 @@ l'intégration continue :
 | Commande | Rôle |
 |---|---|
 | `reqtrack analyse PROJET [--no-cache] [--fail-on error\|warning\|info\|never]` | Vérifications actives et désactivées, couverture par lien, documents modificateurs et anomalies. |
-| `reqtrack report PROJET --preset NOM -o SORTIE [--param clé=valeur]` | Rapport type ; `--spec FICHIER` ou `--name NOM` pour un rapport personnalisé. |
+| `reqtrack report PROJET --preset NOM -o SORTIE [--param clé=valeur]` | Rapport type ; `--spec FICHIER` ou `--name NOM` pour un rapport personnalisé ou conçu ; `--format` impose le format ; `--template FICHIER` ou `--no-template` remplace le modèle de document. |
 | `reqtrack presets` | Liste des rapports types. |
 | `reqtrack library [PROJET]` | Bibliothèques du projet puis bibliothèque standard : types, paramètres, vérifications, noms masqués. |
 | `reqtrack init FICHIER` | Modèle de projet commenté. |

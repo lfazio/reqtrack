@@ -25,8 +25,8 @@ from ..core.richtext import document_outline, element_blocks, flat_text, strip_s
 from ..core.vv import Verdict, VStatus
 from ..errors import ReportError, ReqtrackError
 from ..i18n import MESSAGES, tr
-from .model import (COVERAGE_FILTERS, FORMATS, FlowElement, FlowHeading, ReportData, ReportSpec, RichText, Section,
-                    SectionSpec, Table)
+from .model import (COVERAGE_FILTERS, FORMATS, FlowElement, FlowHeading, PageLayout, ReportData, ReportSpec, RichText,
+                    Section, SectionSpec, Table)
 
 OK, KO, WARN = "ok", "ko", "warn"
 VSTATUS_ROW = {VStatus.VERIFIED: OK, VStatus.FAILED: KO, VStatus.NOT_TESTED: KO,
@@ -788,6 +788,10 @@ def spec_errors(spec: ReportSpec, project, formats: Iterable[str] = FORMATS) -> 
     errors: list[str] = []
     if spec.format and spec.format not in formats:
         errors.append(tr("report.error.format", format=spec.format, expected=", ".join(formats)))
+    if spec.designed:
+        from .template import template_errors   # import différé : le moteur s'appuie sur ce module
+        errors += [str(e) for e in template_errors(spec, project)]
+        return errors
     aliases = {d.alias for d in project.documents}
     labels = {l.label for l in project.links}
     for index, sec in enumerate(spec.sections, start=1):
@@ -852,14 +856,21 @@ def report_title(spec: ReportSpec) -> str:
 
 
 def build_report(result, spec: ReportSpec, context: dict | None = None, formats: Iterable[str] = FORMATS,
-                 now: datetime | None = None) -> ReportData:
-    """Construit les données d'un rapport ; ``context`` : paramètres des sections (ex. ``element``)."""
+                 now: datetime | None = None, template=None) -> ReportData:
+    """Construit les données d'un rapport ; ``context`` : paramètres des sections (ex. ``element``) ;
+    ``template`` : modèle de document (``DocTemplate``) appliqué par les rendus."""
     project = result.project
     errors = spec_errors(spec, project, formats)
     if errors:
         raise ReportError("; ".join(errors))
     ctx = BuildContext(result, now)
     params = dict(context or {})
+    if spec.designed:
+        from .template import Engine, global_values
+        engine = Engine(result, spec, params, now=ctx.now)
+        blocks = engine.run()
+        return ReportData(report_header(spec, project, ctx.now), [], spec.page or PageLayout(), blocks, template,
+                          fields=global_values(result, spec, ctx.now))
     sections = []
     for index, sec in enumerate(spec.sections, start=1):
         stype = SECTION_BUILDERS[sec.kind]
@@ -870,6 +881,15 @@ def build_report(result, spec: ReportSpec, context: dict | None = None, formats:
             raise
         except ReqtrackError as exc:
             raise ReportError(str(exc)) from exc
+    data = ReportData(report_header(spec, project, ctx.now), sections, spec.page, template=template)
+    if template is not None:
+        from .template import global_values
+        data.fields = global_values(result, spec, ctx.now)
+    return data
+
+
+def report_header(spec: ReportSpec, project, now: datetime) -> dict:
+    """En-tête d'un rapport : titre, auteur, date, projet, version et logo."""
     logo = ""
     if spec.logo:
         path = Path(spec.logo).expanduser()
@@ -877,6 +897,5 @@ def build_report(result, spec: ReportSpec, context: dict | None = None, formats:
         if not path.is_file():
             raise ReportError(tr("report.error.logo", path=path))
         logo = str(path)
-    header = {"title": report_title(spec), "author": spec.author, "date": ctx.now.strftime("%Y-%m-%d %H:%M"),
-              "project": project.name, "version": project.version, "logo": logo}
-    return ReportData(header, sections)
+    return {"title": report_title(spec), "author": spec.author, "date": now.strftime("%Y-%m-%d %H:%M"),
+            "project": project.name, "version": project.version, "logo": logo}

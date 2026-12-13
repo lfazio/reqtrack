@@ -71,13 +71,27 @@ def output_path(result, spec: ReportSpec, path: str | Path | None = None) -> tup
 
 
 def generate_report(result, spec: ReportSpec, path: str | Path | None = None,
-                    context: dict | None = None) -> Path:
-    """Construit puis rend un rapport ; retourne le chemin du fichier produit."""
+                    context: dict | None = None, template: str | Path | None = None,
+                    warnings: list | None = None) -> Path:
+    """Construit puis rend un rapport ; retourne le chemin du fichier produit.
+
+    ``template`` remplace le modèle de document du rapport et du projet (chemin, ou ``"none"`` pour
+    la présentation REQTRACK) ; le modèle n'est que lu, et une sortie qui le désigne est refusée.
+    Les avertissements (champs inconnus du modèle) sont journalisés et ajoutés à ``warnings``."""
+    from .doc_template import effective_template, load_template
     target, fmt = output_path(result, spec, path)
     guard.protect_project(result.project)
+    template_path = effective_template(result.project, spec, template)
+    if template_path is not None:
+        guard.protect([template_path])
     guard.check_writable(target)           # refus immédiat, avant toute construction
-    data = build_report(result, spec, context, formats=RENDERERS)
+    doc_template = load_template(template_path) if template_path is not None else None
+    data = build_report(result, spec, context, formats=RENDERERS, template=doc_template)
     produced = RENDERERS[fmt](data, target)
+    for message in data.warnings:
+        logger.warning("rapport « %s » : %s", spec.name, message)
+    if warnings is not None:
+        warnings.extend(data.warnings)
     logger.info("rapport « %s » produit : %s (%s)", spec.name, produced, fmt)
     return Path(produced)
 

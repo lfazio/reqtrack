@@ -344,3 +344,20 @@ Ce plan décrit les tests d'acceptation (recette) de REQTRACK, qui démontrent q
 3. Désactiver la vérification sans la supprimer ; analyser ; enregistrer et rouvrir le projet.
 
 [Résultat attendu] Exigence dérivée de la SRS présentée comme dérivée justifiée dans chaque vue ; exigences en anomalie colorées et anomalies listées pour la sélection ; anomalies disparues après désactivation, vérification conservée avec ses réglages après réouverture ; aucun document modifié.
+
+[Test] TA_REQTRACK_0021_a : Conception d'un dossier de fiches avec le modèle de l'entreprise
+
+[Source] BU_REQTRACK_0031, BU_REQTRACK_0009, BU_REQTRACK_0010
+
+[Méthode] D
+
+[Prérequis] Copie de la documentation REQTRACK ; affichage virtuel.
+
+[Procédure]
+
+1. Ouvrir la copie dans l'IHM ; dans l'onglet Projet, créer un modèle de document par « Créer un modèle… », le personnaliser (logo et couleurs, retouche simulée dans Word) et le déclarer comme modèle du projet.
+2. Analyser ; dans le concepteur, construire un dossier de fiches des exigences de la SRS avec, pour chacune, son contenu, le tableau de ses éléments aval et une alerte si sa vérification a échoué.
+3. Lire l'aperçu, enregistrer le rapport, enregistrer puis rouvrir le projet.
+4. Générer le dossier en DOCX et en XLSX, puis un rapport type en DOCX.
+
+[Résultat attendu] Aperçu conforme à la structure conçue, page de garde du modèle comprise ; rapport retrouvé après réouverture ; dossier et rapport type commençant par la page de garde du modèle, champs remplacés, couleurs du modèle reprises ; modèle et documents non modifiés.

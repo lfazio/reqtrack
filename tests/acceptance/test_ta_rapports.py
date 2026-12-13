@@ -9,7 +9,7 @@ import re
 import pytest
 
 from reqtrack import system
-from reqtrack.reports import PRESETS
+from reqtrack.reports import PRESETS, preset
 
 from vtools import cli, edit_element, open_and_analyse, pump_until, read_docx, read_html, read_xlsx, replace_source
 
@@ -55,6 +55,11 @@ def test_TA_REQTRACK_0005_a_presets_from_reports_tab(make_app, docs_copy, tmp_pa
         # en-tête et sections attendues, identiques dans les trois formats
         assert project.name in html["text"].replace("&#x27;", "'") and project.name in docx_["header"], name
         assert project.name in xlsx["header"], name
+        if preset(name).body:                                            # rapport conçu : titres 1 numérotés
+            headings = re.findall(r'<h1 id="h\d+"', html["text"])
+            assert headings and len(docx_["headings"]) == len(headings) and xlsx["summary"] == "Rapport", name
+            assert html["rows"] and docx_["rows"] and xlsx["rows"], name
+            continue
         assert len(docx_["headings"]) == len(html["sections"]), name
         if name == "presentation_documents":                            # titres et éléments, sans tableau de rapport
             assert html["rows"] == [] and 'class="flow-el' in html["text"] and len(xlsx["rows"]) == 1, name

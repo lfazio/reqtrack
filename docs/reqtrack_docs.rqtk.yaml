@@ -114,3 +114,43 @@ reports:
         columns: [id, title, 'attr:justification', covered_by, vstatus]
         filters: {id_regex: '_NFR_'}
         sort: [id]
+  # rapport conçu (SDD_REQTRACK_FR_0790_a) qui utilise le modèle de document d'exemple,
+  # produit par docs/build_template.py (SDD_REQTRACK_FR_0840_a)
+  - name: fiches_srs
+    title: Fiches des exigences logicielles
+    author: Équipe REQTRACK
+    format: docx
+    output: ../build/fiches_srs.docx      # hors du répertoire des documents
+    page: {toc: true, toc_depth: 2, numbering: true, template: modeles/modele_reqtrack.docx}
+    body:
+      - type: loop
+        over: elements
+        of: SRS
+        var: g
+        group_by: section
+        children:
+          - {type: heading, level: 1, text: '{g.key}'}
+          - type: loop
+            over: items
+            of: g
+            var: e
+            children:
+              - {type: heading, level: 2, text: '{e.id} : {e.title}'}
+              - type: fields
+                rows:
+                  - {label: Sources, value: '{e.references}'}
+                  - {label: Justification, value: '{e.attr.justification}'}
+                  - {label: Statut V&V, value: '{e.vstatus}', status: e}
+              - {type: element_text, of: e}
+              - type: if
+                conditions: [{field: e.vstatus, op: is, value: FAILED}]
+                children:
+                  - {type: paragraph, style: alert, text: 'Vérification en échec : voir les essais de {e.id}.'}
+              - type: table
+                title: Couverture aval
+                rows: {over: downstream, of: e, var: a}
+                columns:
+                  - {label: Identifiant, value: '{a.id}', width: 30}
+                  - {label: Titre, value: '{a.title}', width: 50}
+                  - {label: Statut V&V, value: '{a.vstatus}', width: 20}
+                empty: Aucun élément aval.

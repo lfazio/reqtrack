@@ -797,6 +797,41 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 
 [Résultat attendu] Empreintes, tailles et dates inchangées ; chaque écriture de l'étape 3 est refusée (`ProtectedPathError`, code de sortie 2 en ligne de commande) ; à l'étape 4 la conversion est refusée sans `--force` et réalisée avec.
 
+[Test] TV_REQTRACK_0580_a : Rapports conçus et modèle de document
+
+[Source] SP_REQTRACK_FR_1012_a, SP_REQTRACK_FR_1013_a, SP_REQTRACK_FR_1014_a, SP_REQTRACK_FR_1015_a, SP_REQTRACK_FR_1016_a
+
+[Méthode] T
+
+[Prérequis] Copie de la démonstration ; copie de la documentation REQTRACK et son modèle de document ; jeu volumineux.
+
+[Procédure]
+
+1. Définir en YAML un rapport conçu : boucle sur les documents d'exigences, éléments groupés par section, fiche, contenu, condition sur l'échec, tableau aval, saut de page ; mise en page A4 avec en-tête, pied de page, sommaire et numérotation ; enregistrer, recharger et réenregistrer le projet.
+2. Produire le rapport en HTML, DOCX et XLSX ; relire les fichiers.
+3. Introduire successivement un champ hors de portée, une source incompatible et une expression invalide ; valider le rapport.
+4. Produire le rapport avec le modèle de document en DOCX, HTML et XLSX ; produire un rapport type avec le modèle du projet, puis avec `--no-template`.
+5. Produire le rapport sur le jeu volumineux en mesurant sa durée.
+
+[Résultat attendu] YAML stable et rapports à sections inchangés ; structure, numérotation, sommaire, en-tête et pied de page conformes ; erreurs signalées avec la position du bloc ; page de garde du modèle avec ses champs remplacés, styles et couleurs du modèle, modèle inchangé ; rapport type avec puis sans page de garde ; génération en moins de 30 secondes.
+
+[Test] TV_REQTRACK_0590_a : Concepteur de rapport dans l'interface
+
+[Source] SP_REQTRACK_FR_0921_a, SP_REQTRACK_NFR_0040_a
+
+[Méthode] D
+
+[Prérequis] Copie de la documentation REQTRACK et son modèle de document ; affichage virtuel.
+
+[Procédure]
+
+1. Ouvrir la copie, analyser, puis ouvrir le concepteur par « Nouveau » dans l'onglet Rapports.
+2. Construire par glisser-déposer une boucle sur les documents, une boucle sur les éléments groupés par section, un titre avec des champs insérés par le menu, une fiche, une condition et un tableau aval ; annuler puis rétablir une modification.
+3. Choisir le modèle de document dans le groupe « Modèle » de la racine ; lire la page de garde dans l'aperçu ; cliquer dans l'aperçu.
+4. Enregistrer le rapport et le générer en DOCX.
+
+[Résultat attendu] Structure et aperçu suivant chaque modification, chaque passage de la boucle d'événements sous 200 ms ; bloc sélectionné depuis l'aperçu ; page de garde du modèle affichée avec ses champs remplacés ; rapport enregistré dans le projet et produit ; captures d'écran jointes.
+
 ### 3.8 Conformité
 
 [Test] TV_REQTRACK_0520_a : Matrice de conformité

@@ -842,6 +842,22 @@ Un panneau doit lister les anomalies des éléments sélectionnés, sélection m
 
 [Justification] D
 
+[Exigence] SP_REQTRACK_FR_0921_a : Concepteur graphique de rapports
+
+L'interface doit offrir un concepteur de rapport composé d'une palette de blocs, de la structure du rapport présentée en arbre, des propriétés du bloc sélectionné et d'un aperçu. Elle doit permettre :
+- d'ajouter un bloc depuis la palette, de déplacer les blocs par glisser-déposer, de les couper, copier, coller, dupliquer et supprimer, et d'envelopper un bloc dans une boucle ou une condition ;
+- de régler chaque bloc par des listes et des champs de saisie, les champs insérables dans un texte étant limités aux variables en portée ;
+- d'annuler et de rétablir les modifications ;
+- de signaler en rouge les blocs en erreur, avec le motif de l'erreur ;
+- de choisir le modèle de document du rapport (celui du projet, un autre ou aucun), d'en voir le résumé et d'associer chaque type de bloc à un style du modèle ;
+- d'ouvrir sans perte un rapport existant défini par sections.
+
+L'aperçu doit suivre chaque modification, sur les données de la dernière analyse, en limitant chaque boucle à ses premières itérations, et montrer la page de garde du modèle. Un clic dans l'aperçu doit sélectionner le bloc qui a produit le texte. L'onglet Projet doit permettre de choisir le modèle de document par défaut du projet, d'en créer un et de l'ouvrir.
+
+[Source] BU_REQTRACK_0031, BU_REQTRACK_0011
+
+[Justification] D
+
 ### 3.10 Rapports
 
 [Exigence] SP_REQTRACK_FR_1001_a : Rapports types
@@ -929,6 +945,79 @@ Dans les rapports HTML et DOCX, le texte d'un élément doit être accompagné d
 Une section de rapport doit restituer la matrice de conformité des documents concernés, avec une synthèse par document (décomptes par niveau attendu et convenu, taux de conformité, écarts) et, pour chaque exigence, les niveaux attendu et convenu, l'écart, le commentaire, la date de l'accord, le statut de vérification et la justification. Elle doit pouvoir être limitée à des documents, à des niveaux convenus ou aux seuls écarts. L'outil doit fournir le rapport type correspondant, dans les formats HTML, DOCX et XLSX.
 
 [Source] BU_REQTRACK_0030, BU_REQTRACK_0010
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_1012_a : Rapports conçus
+
+Un rapport personnalisé doit pouvoir être décrit par un arbre de blocs :
+- des conteneurs : boucle, condition, section, colonnes ;
+- des contenus : titre, paragraphe, fiche, tableau, contenu d'un élément, image, saut de page, sommaire ;
+- des sections prédéfinies, qui reprennent chacune des sections des rapports définis par sections.
+
+Cet arbre doit être enregistré en YAML avec le rapport, dans le projet ou dans un fichier séparé. Les rapports définis par sections doivent rester valides, et rester identiques à l'octet près une fois réenregistrés.
+
+[Source] BU_REQTRACK_0031, BU_REQTRACK_0009, BU_REQTRACK_0013
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_1013_a : Boucles des rapports conçus
+
+Une boucle doit parcourir, au choix :
+- les documents du projet : tous, une liste d'alias ou un rôle ;
+- les éléments d'un document ;
+- les éléments aval ou amont d'un élément, avec une profondeur et une nature de lien ;
+- les cas de test d'un élément, et les résultats d'un cas de test ;
+- les titres d'un document ;
+- les anomalies du projet, d'un document ou d'un élément, selon leur sévérité ;
+- les liens du projet ;
+- les lignes de la matrice de conformité d'un document ;
+- les valeurs d'un attribut d'un élément ;
+- les éléments d'un groupe.
+
+Elle doit nommer sa variable et accepter des filtres (expressions régulières sur l'identifiant, le titre, le texte ou un attribut ; statuts de couverture, de vérification et de dérivation), un tri sur plusieurs champs, un regroupement (section, document, statut de vérification, dérivation ou attribut), une limite et un texte affiché si elle ne produit rien. Les boucles doivent pouvoir s'imbriquer.
+
+[Source] BU_REQTRACK_0031
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_1014_a : Champs et conditions des rapports conçus
+
+Un texte de bloc doit pouvoir citer des champs `{variable.champ}` choisis dans des listes :
+- les champs du projet, du rapport et la date ;
+- les champs de chaque variable en portée, selon sa nature. Pour un élément : identifiant, titre, texte, sources, éléments couvrants, statut de vérification, dérivation, section, localisation, attributs du type de son document, nombres d'éléments amont et aval et d'anomalies.
+
+Une condition doit comparer un champ à une valeur par un opérateur choisi dans une liste : égal, différent, contient, correspond à une expression régulière, vide, non vide, comparaisons numériques, appartient à une liste. Elle doit pouvoir combiner plusieurs comparaisons par ET ou par OU et proposer une branche « sinon ». Aucune expression libre n'est évaluée.
+
+Un champ hors de portée ou inconnu, une expression régulière invalide, un document inconnu ou une source incompatible avec sa variable doivent être signalés avec la position du bloc dans l'arbre.
+
+[Source] BU_REQTRACK_0031
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_1015_a : Mise en page des rapports conçus
+
+Un rapport conçu doit pouvoir définir :
+- le format de page (A4, A3, Letter), l'orientation et les marges ; une section peut changer d'orientation ;
+- un en-tête et un pied de page, avec des champs : titre du rapport, nom du projet, date, numéro de page et nombre de pages ;
+- une page de garde, un sommaire et la numérotation des titres ;
+- la police, sa taille, la couleur d'accent et le style des tableaux.
+
+Les rapports conçus doivent être produits en HTML, avec une feuille de style d'impression, en DOCX et en XLSX. En XLSX, chaque tableau occupe sa propre feuille et le reste figure à plat dans une feuille « Rapport ». La génération doit s'interrompre par une erreur explicite au-delà de 200 000 blocs produits.
+
+[Source] BU_REQTRACK_0031, BU_REQTRACK_0010
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_1016_a : Modèle de document Word des rapports
+
+Un projet doit pouvoir déclarer un modèle de document Word (`.docx` ou `.dotx`) qui s'applique par défaut à tous ses rapports, rapports types compris. Un rapport conçu doit pouvoir utiliser un autre modèle ou n'en utiliser aucun, et la ligne de commande doit pouvoir remplacer ou désactiver le modèle. Le modèle fournit :
+- la page de garde : le contenu de sa première page, jusqu'au premier saut de page ou de section. Ses champs (titre, auteur et nom du rapport ; nom, version et description du projet ; date ; documents) sont remplacés, y compris dans les tableaux, les zones de texte, les en-têtes et les pieds de page ;
+- la présentation : en DOCX, le contenu est rendu avec les styles du modèle selon une correspondance réglable entre types de blocs et styles, et les en-têtes et pieds de page sont ceux du modèle ; en HTML et en XLSX, la page de garde, les polices et les couleurs du modèle sont reprises.
+
+Le modèle ne doit jamais être modifié, et un fichier de sortie égal au modèle doit être refusé. Un modèle absent ou illisible doit être signalé par la validation du projet et faire échouer la génération par une erreur explicite. L'outil doit pouvoir créer un modèle de départ (page de garde à champs, styles nommés, en-tête et pied de page), que l'utilisateur personnalise ensuite dans Word.
+
+[Source] BU_REQTRACK_0031, BU_REQTRACK_0010
 
 [Justification] T
 
@@ -1047,9 +1136,9 @@ L'analyse d'un projet de 5 000 éléments répartis dans des documents totalisan
 
 [Exigence] SP_REQTRACK_NFR_0040_a : Réactivité de l'interface
 
-Aucun traitement de plus de 200 ms ne doit être exécuté dans le fil d'exécution de l'interface graphique.
+Aucun traitement de plus de 200 ms ne doit être exécuté dans le fil d'exécution de l'interface graphique. Cela vaut aussi pour l'aperçu d'un rapport en cours de conception, dont chaque boucle est limitée à ses premières itérations.
 
-[Source] BU_REQTRACK_0011, BU_REQTRACK_0015
+[Source] BU_REQTRACK_0011, BU_REQTRACK_0015, BU_REQTRACK_0031
 
 [Justification] D, A
 

@@ -51,19 +51,28 @@ def test_TV_REQTRACK_0310_a_presets_in_every_format(docs_copy, tmp_path, logo_pn
         # HTML autonome : aucune ressource externe, sommaire vers chaque section, logo intégré
         text = html["text"]
         assert not re.search(r'(?:src|href)="(?:https?:)?//', text) and "<link" not in text and "<script" not in text
-        assert html["sections"], name                       # sommaire dès que le rapport a plusieurs sections
-        assert html["toc"] == (html["sections"] if len(html["sections"]) > 1 else []), name
         assert "data:image/png;base64," in text
         for value in (AUTHOR, project.name, project.version):
             assert html_lib.escape(value) in text, (name, value)
         assert DATE.search(text)
-        # DOCX : titre, en-tête (auteur, date, projet, version), un titre par section, tableaux, logo
-        assert docx_["title"] and docx_["headings"] and len(docx_["headings"]) == len(html["sections"]), name
+        # DOCX : titre, en-tête (auteur, date, projet, version), titres, tableaux, logo
+        assert docx_["title"] and docx_["headings"], name
         assert AUTHOR in docx_["header"] and project.name in docx_["header"] and project.version in docx_["header"]
         assert docx_["images"] == 1, name
-        # XLSX : feuille de synthèse avec en-tête et logo, une feuille par tableau
-        assert xlsx["summary"] == "Synthèse" and AUTHOR in xlsx["header"] and project.name in xlsx["header"]
+        # XLSX : première feuille avec en-tête et logo, une feuille par tableau
+        assert AUTHOR in xlsx["header"] and project.name in xlsx["header"], name
         assert xlsx["images"] == 1, name
+        if spec.body:
+            # rapport conçu (détaillé par TI_0210 et TV_0580) : un titre 1 numéroté par document,
+            # identique en HTML et en DOCX ; tableaux ; feuille « Rapport » puis feuilles des tableaux
+            headings = re.findall(r'<h1 id="h\d+"', text)
+            assert headings and len(docx_["headings"]) == len(headings), name
+            assert html["rows"] and docx_["rows"] and xlsx["rows"] and xlsx["summary"] == "Rapport", name
+            continue
+        assert html["sections"], name                       # sommaire dès que le rapport a plusieurs sections
+        assert html["toc"] == (html["sections"] if len(html["sections"]) > 1 else []), name
+        assert len(docx_["headings"]) == len(html["sections"]), name     # un titre par section
+        assert xlsx["summary"] == "Synthèse", name
         if any(s.kind == "document" for s in spec.sections):
             # présentation des documents : titres et éléments ; tableaux des exigences de la SDD en
             # DOCX, une ligne par titre ou élément en XLSX
@@ -73,7 +82,7 @@ def test_TV_REQTRACK_0310_a_presets_in_every_format(docs_copy, tmp_path, logo_pn
             assert docx_["rows"] == html["rows"] and xlsx["rows"] == html["rows"], name
         for ws in xlsx["wb"].worksheets[1:]:
             assert ws.freeze_panes == "A2" and ws.auto_filter.ref, (name, ws.title)
-    assert len(produced) == 3 * len(PRESETS) == 39 and all(p.stat().st_size for p in produced)
+    assert len(produced) == 3 * len(PRESETS) == 45 and all(p.stat().st_size for p in produced)
     # statuts : classes HTML et remplissages XLSX présents dans les rapports de couverture et de V&V
     text = read_html(work / "synthese_couverture.html")["text"]
     assert 'class="st-ok"' in text

@@ -37,7 +37,7 @@ def test_TI_REQTRACK_0190_a_conformity_end_to_end(docs_copy, tmp_path):
     for source in (path, path.with_suffix(".md")):
         captured = capture_document(extract(source, dt.extractor_options, dt.extractor), "BU", dt).elements
         levels[source.suffix] = {e.id: e.attr("conformite") for e in captured}
-    assert levels[".docx"] == levels[".md"] and len(levels[".md"]) == 30
+    assert levels[".docx"] == levels[".md"] and len(levels[".md"]) == 31
     assert set(levels[".md"].values()) == {"C"}
 
     # 2. matrice du besoin : attendue et convenue C, couverte et vérifiée
@@ -46,8 +46,8 @@ def test_TI_REQTRACK_0190_a_conformity_end_to_end(docs_copy, tmp_path):
     s = report.summary
     # un besoin convenu C mais pas encore vérifié par la dernière campagne est signalé (conformity_unverified)
     unverified = vtools.campaign_warnings(result)
-    assert (s.total, s.compliant, s.applicable, s.gaps, s.missing, s.rate) == (30, 30, 30, 0, 0, 100.0)
-    assert s.verified == 30 - len(unverified)
+    assert (s.total, s.compliant, s.applicable, s.gaps, s.missing, s.rate) == (31, 31, 31, 0, 0, 100.0)
+    assert s.verified == 31 - len(unverified)
     for row in report.rows:
         assert (row.expected, row.agreed, row.gap) == ("C", "C", False), row.element.id
         assert row.vstatus == result.vv.req_status[row.element.key] and not row.justification.empty
@@ -67,7 +67,7 @@ def test_TI_REQTRACK_0190_a_conformity_end_to_end(docs_copy, tmp_path):
     assert (agreement.level, agreement.date) == ("PC", "2026-12-11")
     result = analyse(reloaded, use_cache=True)
     s = result.conformity["BU"].summary
-    assert (s.compliant, s.gaps, s.rate, s.agreed["PC"]) == (29, 1, 96.7, 1)
+    assert (s.compliant, s.gaps, s.rate, s.agreed["PC"]) == (30, 1, 96.8, 1)
     assert [(i.element, i.code) for i in result.issues
             if i.code.startswith("conformity_") and i.code != "conformity_unverified"] == \
         [("BU_REQTRACK_0014", "conformity_gap")]
@@ -77,11 +77,11 @@ def test_TI_REQTRACK_0190_a_conformity_end_to_end(docs_copy, tmp_path):
     out = tmp_path / "rapports"
     html = generate_report(result, preset("matrice_conformite"), out / "matrice.html")
     text = vtools.read_html(html)["text"]
-    assert "BU_REQTRACK_0014" in text and "Exécutable Windows hors fourniture" in text and "96.7 %" in text
+    assert "BU_REQTRACK_0014" in text and "Exécutable Windows hors fourniture" in text and "96.8 %" in text
     docx = vtools.read_docx(generate_report(result, preset("matrice_conformite"), out / "matrice.docx"))
-    assert docx["rows"] == [5, 30]
+    assert docx["rows"] == [5, 31]
     xlsx = vtools.read_xlsx(generate_report(result, preset("matrice_conformite"), out / "matrice.xlsx"))
-    assert xlsx["rows"] == [5, 30]
+    assert xlsx["rows"] == [5, 31]
     sheet = xlsx["wb"].worksheets[2]
     values = {row[0].value: [c.value for c in row] for row in sheet.iter_rows(min_row=2)}
     assert values["BU_REQTRACK_0014"][2:5] == ["C", "PC", "oui"] and sheet.freeze_panes == "A2"

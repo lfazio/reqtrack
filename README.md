@@ -8,7 +8,8 @@ configurables. Il relie ensuite ces éléments sur autant de niveaux que nécess
 - les taux de couverture ;
 - les anomalies ;
 - les statuts de vérification (V&V) et les analyses d'impact ;
-- des rapports types ou personnalisés en **HTML, DOCX et XLSX**.
+- des rapports types ou personnalisés en **HTML, DOCX et XLSX**, conçus graphiquement (boucles,
+  conditions, mise en page) et présentés, si on le souhaite, avec le modèle Word de l'entreprise.
 
 Une interface graphique **tkinter** et une ligne de commande donnent accès aux mêmes fonctions.
 
@@ -404,7 +405,7 @@ reqtrack-gui [PROJET]
 
 | Onglet | Contenu |
 |---|---|
-| Projet | Informations, documents (état de la dernière analyse, ouverture par le système), liens, types de documents (éditeur avec validation des expressions à la frappe et essai sur un document), import et export de types. |
+| Projet | Informations, documents (état de la dernière analyse, ouverture par le système), liens, types de documents (éditeur avec validation des expressions à la frappe et essai sur un document), import et export de types ; modèle de rapport par défaut (Parcourir, « Créer un modèle… », Ouvrir) avec son résumé. |
 | Tableau de bord | Vue rapide : documents, éléments, couverture, exigences vérifiées, anomalies, dérivés ; barres de couverture par lien, statuts V&V par document, avancement des documents modificateurs, documents en cours de révision. Chaque indicateur ouvre la vue détaillée correspondante. |
 | Vérifications | Liste des vérifications (colonne Active : ✓ ou —, vérifications désactivées grisées) et formulaire construit d'après les paramètres du type choisi. « Activer / désactiver » agit sur une sélection multiple ; la case « Active » du formulaire donne l'état enregistré. |
 | Éléments | Arbre document → éléments avec colonnes Anomalies (décompte par sévérité, par exemple « 1 E · 2 A »), Section et Révisions ; fond rouge clair ou orange clair selon la plus grave anomalie de l'élément, ou du document et de ses éléments ; filtre regex (identifiant, titre, texte, section), filtre de dérivation et case « Avec anomalie » ; sélection multiple. Détail en lecture seule (section, révisions, texte avec ses tableaux et ses images, attributs, amont avec statut, aval) et, dessous, panneau des anomalies de la sélection : un double clic sur l'une d'elles sélectionne son élément. Les anomalies d'un rapport de test modificateur sont rangées sous le cas qu'il complète. Le menu « Voir dans le document » ouvre l'élément dans l'onglet Document. |
@@ -417,7 +418,7 @@ reqtrack-gui [PROJET]
 | Anomalies | Liste triable et filtrable ; un double-clic sélectionne l'élément. |
 | Impact | Amont et aval d'un élément, avec profondeur ; comparaison avec un instantané. |
 | Testeur regex | Mise au point des expressions (voir ci-dessus). |
-| Rapports | Rapports types et personnalisés ; génération en arrière-plan ; assistant en quatre étapes (en-tête, sections, configuration, récapitulatif YAML et aperçu HTML). |
+| Rapports | Rapports types et personnalisés, colonne Nature (conçu ou à sections) ; génération en arrière-plan, au format de l'extension du fichier choisi ; « Nouveau » et « Modifier » ouvrent le concepteur de rapport (palette, structure par glisser-déposer, propriétés, aperçu en direct, modèle de document) ; « Assistant rapide… » construit un rapport à sections en quatre étapes (en-tête, sections, configuration, récapitulatif YAML et aperçu HTML). |
 
 L'analyse et la génération de rapports s'exécutent dans des fils séparés, sur une copie du
 projet : l'interface reste réactive et le projet reste modifiable pendant ce temps. Les
@@ -437,7 +438,7 @@ l'analyse affichée, et le choix est retrouvé au démarrage suivant. Les couleu
 | Commande | Rôle |
 |---|---|
 | `reqtrack analyse PROJET [--no-cache] [--fail-on error\|warning\|info\|never] [--quiet]` | Vérifications actives et désactivées (« Vérifications : 8 active(s), 1 désactivée(s) : NOM »), couverture par lien, documents modificateurs, matrice de conformité (décomptes par niveau convenu, taux, écarts) et anomalies. |
-| `reqtrack report PROJET (--preset NOM \| --spec FICHIER [--name NOM] \| --name NOM) [--format html\|docx\|xlsx] [-o SORTIE] [--param clé=valeur]…` | Génère un rapport type, un rapport du projet ou un rapport défini dans un fichier séparé. Sans `-o`, la sortie est l'`output` de la spécification. |
+| `reqtrack report PROJET (--preset NOM \| --spec FICHIER [--name NOM] \| --name NOM) [--format html\|docx\|xlsx] [-o SORTIE] [--param clé=valeur]… [--template FICHIER \| --no-template]` | Génère un rapport type, un rapport du projet ou un rapport défini dans un fichier séparé. Sans `-o`, la sortie est l'`output` de la spécification. `--template` remplace le modèle de document Word du rapport, `--no-template` produit la présentation REQTRACK. Un rapport conçu en erreur (variable hors de portée, champ inconnu…) est refusé avec le chemin de chaque bloc fautif (code 2). |
 | `reqtrack presets` | Liste des rapports types. |
 | `reqtrack library [PROJET]` | Bibliothèques du projet puis bibliothèque standard : types et paramètres, vérifications, noms masqués. Code 2 si une bibliothèque est illisible. |
 | `reqtrack init FICHIER` | Modèle de projet commenté. |
@@ -477,9 +478,12 @@ Rapports types (`reqtrack presets`) :
 | `comparaison` | Comparaison avec un instantané | `--param snapshot=FICHIER` |
 | `presentation_documents` | Présentation des documents (plan, éléments, tableaux, images) | `--param documents=ALIAS` (facultatif) |
 | `matrice_conformite` | Matrice de conformité (synthèse, niveaux attendus et convenus, justification) | — |
+| `fiches_exigences` | Fiches des exigences (rapport conçu : par document et par section, fiche, contenu, alerte en cas d'échec, tableau aval) | — |
+| `dossier_verification` | Dossier de vérification (rapport conçu : cas de test de chaque exigence, verdicts, résultats, alertes) | — |
 
-Un rapport personnalisé est une liste de sections décrite dans la clé `reports` du projet, ou
-dans un fichier séparé. Les quinze types de section sont : `summary`, `coverage`, `matrix`,
+Un rapport personnalisé est soit une liste de sections (ci-dessous), soit un rapport conçu, arbre
+de blocs (voir [Rapports conçus](#rapports-conçus)). Il est décrit dans la clé `reports` du
+projet, ou dans un fichier séparé. Les quinze types de section sont : `summary`, `coverage`, `matrix`,
 `uncovered`, `elements`, `issues`, `verification_matrix`, `vv_summary`, `failed_tests`,
 `impact`, `diff`, `derived`, `documents_graph`, `document` et `conformity`. Chaque section peut
 préciser :
@@ -523,6 +527,158 @@ Caractéristiques des formats de sortie :
   images des exigences reproduits.
 - **XLSX** : une feuille par tableau, filtres automatiques, volets figés. Une cellule
   commençant par `=` reste du texte, jamais une formule.
+
+### Rapports conçus
+
+Un rapport conçu organise les éléments capturés en un arbre de blocs : boucles, conditions,
+contenus et mise en page. Le concepteur de l'interface (onglet Rapports, « Nouveau » ou
+« Modifier ») le construit par glisser-déposer, avec un aperçu en direct sur les données de la
+dernière analyse ; il produit exactement ce YAML, enregistré dans la clé `reports` du projet :
+
+```yaml
+reports:
+  - name: fiches_srs
+    title: Fiches des exigences logicielles
+    format: docx
+    output: ../build/fiches_srs.docx
+    page: {size: A4, margins_mm: 20, toc: true, numbering: true, header: '{report.title}',
+           footer: 'Page {page}/{pages}', template: modeles/modele_reqtrack.docx}
+    body:
+      - type: loop                       # pour chaque groupe g d'éléments de la SRS, par section
+        over: elements
+        of: SRS
+        var: g
+        group_by: section
+        children:
+          - {type: heading, level: 1, text: '{g.key}'}
+          - type: loop                   # pour chaque élément e du groupe
+            over: items
+            of: g
+            var: e
+            children:
+              - {type: heading, level: 2, text: '{e.id} : {e.title}'}
+              - type: fields
+                rows:
+                  - {label: Sources, value: '{e.references}'}
+                  - {label: Statut V&V, value: '{e.vstatus}', status: e}
+              - {type: element_text, of: e}
+              - type: if
+                conditions: [{field: e.vstatus, op: is, value: FAILED}]
+                children:
+                  - {type: paragraph, style: alert, text: 'Vérification en échec.'}
+              - type: table
+                title: Couverture aval
+                rows: {over: downstream, of: e, var: a, max_depth: 1}
+                columns:
+                  - {label: Identifiant, value: '{a.id}', width: 30}
+                  - {label: Titre, value: '{a.title}', width: 50}
+                  - {label: Statut V&V, value: '{a.vstatus}', width: 20}
+                empty: Aucun élément aval.
+```
+
+Blocs (`type`) :
+
+| Famille | Blocs |
+|---|---|
+| Boucle | `loop` : `over` (source), `of` (ce qu'on parcourt), `var` (nom de la variable), `filters`, `sort`, `group_by`, `limit`, `empty` (texte si aucune itération), et selon la source `kind`, `max_depth`, `role`, `severities`, `attribute`. |
+| Condition | `if` : `conditions` (`field`, `op`, `value`), `match: all` (ET) ou `any` (OU), branche `else` (liste de blocs). |
+| Contenu | `heading` (`level`, `text`), `paragraph` (`text`, `style` : `normal`, `note`, `alert`, `quote`, `bullet`, `caption`), `fields` (fiche : `rows` de `label`, `value`, `status`), `table` (`title`, `rows` : une boucle, `columns` de `label`, `value`, `width` en %, `row_status`, `total`, `empty`), `element_text` (contenu de l'élément `of`, tableaux et images compris), `image` (`path`, `width_mm`, `caption`). |
+| Mise en page | `section` (`orientation`, `break_before`), `columns` puis `column` (`width`), `page_break`, `toc` (sommaire). |
+| Prédéfini | `predefined` : une section des rapports à sections (`section`, `level`). |
+
+Sources de boucle :
+
+| `over` | `of` | Variable |
+|---|---|---|
+| `documents` | alias ou liste d'alias (tous par défaut), filtrés par `role` | document |
+| `elements` | document ou alias | élément |
+| `downstream`, `upstream` | élément (`kind`, `max_depth` : 0 pour toute la chaîne) | élément, avec `depth` et `link_kind` |
+| `tests` | exigence | cas de test |
+| `results` | cas de test | résultat |
+| `headings` | document ou alias | titre du plan |
+| `issues` | projet, document, alias ou élément (`severities`) | anomalie |
+| `links` | projet | lien et sa couverture |
+| `conformity` | document ou alias | ligne de la matrice de conformité |
+| `values` | élément (`attribute`) | valeur d'un attribut |
+| `items` | groupe | élément du groupe |
+
+Une boucle groupée (`group_by` : un champ de la variable, par exemple `section`, `doc`,
+`vstatus` ou `attr.<nom>`) parcourt des groupes (`{g.key}`, `{g.count}`) ; la boucle `items`
+parcourt les éléments d'un groupe.
+
+Champs `{variable.champ}` (`{{` donne une accolade) :
+
+- élément : `id`, `title`, `text`, `doc`, `location`, `section`, `references`, `covered_by`,
+  `vstatus`, `verdict`, `derivation`, `derived_justification`, `revisions`, `attr.<nom>`,
+  `count_down`, `count_up`, `issue_count`, `worst_issue`, `depth`, `link_kind`… ;
+- document : `alias`, `title`, `description`, `path`, `type`, `role`, `count`, `issue_count` ;
+- groupe : `key`, `count` ; titre : `label`, `number`, `title`, `level` ;
+- anomalie : `severity`, `code`, `message`, `doc`, `element`, `location`, `check` ;
+- lien : `label`, `downstream`, `upstream`, `kind`, `covered`, `total`, `percent` ;
+- ligne de conformité : `id`, `title`, `expected`, `agreed`, `gap`, `comment`, `date`, `vstatus`,
+  `justification` ;
+- partout : `{project.name}`, `{project.version}`, `{project.description}`, `{report.title}`,
+  `{report.author}`, `{report.name}`, `{date}` ; dans l'en-tête et le pied : `{page}`, `{pages}`.
+
+Opérateurs des conditions : `is`, `is_not`, `contains`, `matches` (expression régulière),
+`empty`, `not_empty`, `gt`, `lt`, `ge`, `le`, `in` (liste séparée par des virgules). Les statuts se comparent par leur code (`VERIFIED`, `FAILED`, `NOT_RUN`,
+`NOT_TESTED`…).
+
+Mise en page (`page`) : `size` (A4, A3, Letter), `orientation`, `margins_mm`, `cover` (page de
+garde), `toc` et `toc_depth`, `numbering` (titres 1, 1.1, 1.1.1), `font`, `font_size`, `accent`,
+`table_style` (`grid`, `bands`, `plain`), `header`, `footer`, `template` et `styles` (voir
+ci-dessous). Seuls les réglages différents des valeurs par défaut sont écrits.
+
+Les erreurs (variable hors de portée, champ inconnu, source incompatible, expression invalide,
+document inconnu) sont relevées avec le chemin du bloc, par exemple `body[0].children[2]` :
+le concepteur affiche le bloc en rouge, la génération refuse le rapport. Les blocs
+conteneurs s'imbriquent sur 8 niveaux au plus, et un rapport produit au plus 200 000 blocs. En XLSX, chaque
+tableau a sa feuille (colonne « Contexte » : le titre qui le précède) et la feuille « Rapport »
+reprend le reste à plat.
+
+### Modèle de document
+
+Un modèle de document Word (`.docx` ou `.dotx`) donne aux rapports la présentation de
+l'entreprise. Il est déclaré :
+
+- pour tout le projet, rapports types compris : `settings.report_template:
+  modeles/modele_societe.docx` (chemin relatif au projet ; onglet Projet, « Modèle de rapport
+  par défaut ») ;
+- pour un rapport conçu : `page.template`, qui vaut `project` (modèle du projet, par défaut),
+  un chemin propre au rapport, ou `none` (présentation REQTRACK) ;
+- en ligne de commande : `--template FICHIER` ou `--no-template`.
+
+Ce qui est repris :
+
+- la **première page** du modèle, jusqu'au premier saut de page ou de section, devient la page
+  de garde ; le reste du modèle ne sert qu'à ses styles ;
+- ses **champs** sont remplacés dans la page de garde (paragraphes, tableaux, zones de texte)
+  et dans les en-têtes et pieds de page : `{report.title}`, `{report.author}`, `{report.name}`,
+  `{project.name}`, `{project.version}`, `{project.description}`, `{date}` et `{documents}`,
+  même découpés en plusieurs morceaux par Word ; un champ inconnu reste tel quel et est signalé ;
+- en **DOCX** : la page, les marges, les styles, les polices, les couleurs, les en-têtes et les
+  pieds du modèle ; les titres de niveau N prennent « Heading N » (ou son nom localisé,
+  « Titre N ») ; `page.styles` associe un autre style à un type de bloc (`heading1` à
+  `heading4`, `paragraph`, `note`, `alert`, `quote`, `bullet`, `caption`, `table`, `fields`) ;
+- en **HTML** : la page de garde (texte, tableaux, logo), les polices et les couleurs des
+  titres et des en-têtes de tableau ;
+- en **XLSX** : une feuille « Page de garde » en tête, et les couleurs et la police du modèle
+  dans les en-têtes de tableau.
+
+Les fonds de statut des lignes (vérifiée, échec, non exécutée) sont conservés. Le modèle n'est
+jamais modifié : il est lu puis copié en mémoire, et un rapport dont la sortie serait le modèle
+est refusé. Un modèle par défaut absent ou illisible est signalé par un avertissement à
+l'analyse ; la génération d'un rapport dont le modèle est introuvable ou invalide échoue avec
+un message explicite.
+
+« Créer un modèle… » (onglet Projet ou concepteur) écrit un modèle de départ : page de garde
+(emplacement du logo, `{report.title}` en style Titre, `{project.name} — version
+{project.version}`, tableau Auteur / Date / Documents), styles nommés (titres en couleur,
+« Encadré note », « Encadré alerte », « Tableau REQTRACK », « Fiche »), en-tête
+`{report.title}` et pied « Page / Pages » absents de la première page, puis une page de mode
+d'emploi. On l'ouvre ensuite dans Word pour y mettre le logo, les couleurs et les polices de
+l'entreprise. L'exemple `docs/modeles/modele_reqtrack.docx` est utilisé par le rapport conçu
+`fiches_srs` de la documentation de REQTRACK.
 
 ## Boucle de tests JUnit
 
@@ -656,7 +812,7 @@ conformity:
 Le répertoire `docs/` contient la documentation d'ingénierie de l'outil, écrite au format
 qu'il analyse : besoin (BU), SRS, SDS, SDD, plans de test (PTA, PTV, PTI, PTU) et rapports de
 test (RTA, RTV, RTI, RTU). Les rapports sont des documents modificateurs de leur plan : on
-compte 12 documents, 437 éléments et 155 blocs de résultat. Le projet
+compte 12 documents, 459 éléments et 163 blocs de résultat. Le projet
 `docs/reqtrack_docs.rqtk.yaml` les décrit, uniquement avec les types et les vérifications de la
 bibliothèque standard. Le besoin, la SRS, la SDS et la SDD y sont lus dans leur version Word
 (`docs/*.docx`) ; les plans et les rapports de test, que la campagne réécrit, restent en

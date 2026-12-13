@@ -52,6 +52,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-o", "--output", metavar="SORTIE", help=tr("cli.help.output"))
     p.add_argument("--param", action="append", default=[], metavar="CLÉ=VALEUR", help=tr("cli.help.param"))
     p.add_argument("--no-cache", action="store_true", help=tr("cli.help.no_cache"))
+    group = p.add_mutually_exclusive_group()
+    group.add_argument("--template", metavar="MODÈLE", help=tr("cli.help.template"))
+    group.add_argument("--no-template", action="store_true", help=tr("cli.help.no_template"))
     p.set_defaults(func=cmd_report)
 
     p = sub.add_parser("presets", help=tr("cli.help.presets"))
@@ -197,7 +200,11 @@ def cmd_report(args) -> int:
     if args.format:
         spec.format = args.format.lower()
     result = analyse(project, use_cache=not args.no_cache)
-    path = generate_report(result, spec, args.output, context=params)
+    template = "none" if args.no_template else args.template
+    warnings: list[str] = []
+    path = generate_report(result, spec, args.output, context=params, template=template, warnings=warnings)
+    for message in warnings:
+        print(tr("cli.warning", message=message), file=sys.stderr)
     _out(tr("cli.report_done", path=path))
     return EXIT_OK
 
@@ -207,6 +214,9 @@ def cmd_presets(args) -> int:
     from .reports.builders import report_title
     for name, spec in PRESETS.items():
         _out(f"{name:<22} {report_title(spec)}")
+        if spec.designed:
+            _out("    " + tr("cli.presets_designed", blocks=len(list(spec.nodes()))))
+            continue
         _out("    " + tr("cli.presets_sections", sections=", ".join(s.kind for s in spec.sections)))
         required = [o.name for s in spec.sections for o in SECTION_BUILDERS[s.kind].options if o.required]
         if required:

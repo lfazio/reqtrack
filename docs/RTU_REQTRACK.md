@@ -3,10 +3,10 @@
 | Référence | RTU_REQTRACK |
 |---|---|
 | Version | 1.0 (indice a) |
-| Date | 2026-12-12 |
+| Date | 2026-12-13 |
 | Plan exécuté | PTU_REQTRACK |
 | Niveau vérifié | SDD_REQTRACK |
-| Version du logiciel | 0.7.0 |
+| Version du logiciel | 0.8.0 |
 | Statut | Campagne exécutée |
 
 ## 1. Objet
@@ -15,13 +15,13 @@ Ce rapport consigne les résultats de l'exécution du plan PTU_REQTRACK. Il est 
 
 ## 2. Synthèse
 
-Rapport généré par REQTRACK à partir de « junit_unit.xml » le 2026-12-12.
+Rapport généré par REQTRACK à partir de « junit_unit.xml » le 2026-12-13.
 
-Version testée : 0.7.0. Campagne du 2026-12-12 : 346 essais pytest du répertoire `tests/unit` (346 réussis, 0 en échec, 0 non exécutés), Python 3.12.3 sous Linux. Un cas est PASS si tous ses essais réussissent, FAIL sinon (échec ou essai non exécuté), avec la justification.
+Version testée : 0.8.0. Campagne du 2026-12-13 : 410 essais pytest du répertoire `tests/unit` (410 réussis, 0 en échec, 0 non exécutés), Python 3.12.3 sous Linux. Un cas est PASS si tous ses essais réussissent, FAIL sinon (échec ou essai non exécuté), avec la justification.
 
 | Cas | PASS | FAIL |
 |---|---|---|
-| 58 | 58 | 0 |
+| 62 | 62 | 0 |
 
 ## 3. Résultats
 
@@ -254,5 +254,21 @@ Version testée : 0.7.0. Campagne du 2026-12-12 : 346 essais pytest du répertoi
 [Resultat] PASS
 
 [Test] TU_REQTRACK_0580_a : Anomalies dans l'onglet Éléments
+
+[Resultat] PASS
+
+[Test] TU_REQTRACK_0590_a : Modèle et moteur des rapports conçus
+
+[Resultat] PASS
+
+[Test] TU_REQTRACK_0600_a : Rendus des rapports conçus
+
+[Resultat] PASS
+
+[Test] TU_REQTRACK_0610_a : Concepteur de rapport et aperçu
+
+[Resultat] PASS
+
+[Test] TU_REQTRACK_0620_a : Modèle de document Word
 
 [Resultat] PASS

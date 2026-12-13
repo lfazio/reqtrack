@@ -17,12 +17,16 @@ from .. import system
 from ..core import library as libs
 from ..core.checks import ParamSpec
 from ..core.model import LINK_KINDS, DocType, DocumentRef, Link
-from ..errors import ProjectError
+from ..errors import ProjectError, ReqtrackError
 from ..i18n import tr
+from ..reports.doc_template import create_template, effective_template, load_template
 from .base import Tab
 from .doctype_editor import DocTypeEditor
 from .library_dialog import LibrariesDialog
-from .widgets import PAD, FormDialog, ParamDialog, ScrolledTree, document_filetypes, portable_path
+from .widgets import KO_COLOR, PAD, Debouncer, FormDialog, ParamDialog, ScrolledTree, document_filetypes, \
+    portable_path
+
+TEMPLATE_TYPES = (("Word", "*.docx *.dotx"), ("*", "*"))
 
 __all__ = ["ProjectTab", "portable_path", "unique_name"]
 
@@ -89,6 +93,19 @@ class ProjectTab(Tab):
                         command=self._propagate_changed).grid(row=1, column=0, columnspan=2, sticky="w")
         self.base_label = ttk.Label(box, foreground="#555")
         self.base_label.grid(row=1, column=2, columnspan=4, sticky="w")
+        ttk.Label(box, text=tr("gui.project.template")).grid(row=2, column=0, sticky="w", padx=PAD, pady=(PAD, 0))
+        self.template_var = tk.StringVar(self)
+        line = ttk.Frame(box)
+        line.grid(row=2, column=1, columnspan=5, sticky="ew", pady=(PAD, 0))
+        # largeur demandée réduite : le champ s'étire, les boutons restent visibles en 1024×768
+        ttk.Entry(line, textvariable=self.template_var, width=20).pack(side="left", fill="x", expand=True)
+        for key, func in (("browse", self.on_browse_template), ("template_create", self.on_create_template),
+                          ("template_open", self.open_report_template)):
+            ttk.Button(line, text=tr(f"gui.project.{key}"), command=func).pack(side="left", padx=(PAD, 0))
+        self.template_summary = tk.Label(box, anchor="w", justify="left", fg="#555")
+        self.template_summary.grid(row=3, column=1, columnspan=5, sticky="w")
+        self._template_debouncer = Debouncer(self, 400, self.refresh_template_summary)
+        self.template_var.trace_add("write", lambda *_a: self._template_typed())
 
     def _buttons(self, parent, items) -> ttk.Frame:
         frame = ttk.Frame(parent)
@@ -156,8 +173,10 @@ class ProjectTab(Tab):
                 var.set(getattr(project, key) or "")
             self.propagate.set(bool(project.setting("propagate_status")))
             self.base_label.configure(text=tr("gui.project.base_dir", path=project.base_dir))
+            self.template_var.set(str(project.settings.get("report_template") or ""))
         finally:
             self._loading = False
+        self.refresh_template_summary()
         self.fill()
 
     def refresh(self, result) -> None:
@@ -222,6 +241,74 @@ class ProjectTab(Tab):
     def _propagate_changed(self) -> None:
         self.project.settings["propagate_status"] = bool(self.propagate.get())
         self.app.mark_modified()
+
+    # ================================================================== modèle de rapport (API)
+    def _template_typed(self) -> None:
+        if self._loading:
+            return
+        self._store_template(self.template_var.get().strip())
+        self._template_debouncer.trigger()
+
+    def _store_template(self, value: str) -> None:
+        if value:
+            self.project.settings["report_template"] = value
+        else:
+            self.project.settings.pop("report_template", None)
+        self.app.mark_modified()
+
+    def set_report_template(self, path: str | Path | None) -> str:
+        """Modèle de document par défaut des rapports du projet (``None`` ou vide : aucun) ; le chemin
+        est enregistré relatif au projet. Le modèle n'est jamais modifié."""
+        value = portable_path(path, self.project.base_dir) if path else ""
+        self._loading = True
+        try:
+            self.template_var.set(value)
+        finally:
+            self._loading = False
+        self._store_template(value)
+        self.refresh_template_summary()
+        return value
+
+    def refresh_template_summary(self) -> str:
+        """Résumé du modèle par défaut (page de garde, champs, polices, accent, styles) ou son erreur."""
+        self._template_debouncer.cancel()
+        path = effective_template(self.project) if self.project.settings.get("report_template") else None
+        if path is None:
+            text, color = tr("gui.project.template_none"), "#555"
+        else:
+            try:
+                text, color = load_template(path).summary(), "#333"
+            except ReqtrackError as exc:
+                text, color = str(exc), KO_COLOR
+        self.template_summary.configure(text=text, fg=color)
+        return text
+
+    def create_report_template(self, path: str | Path) -> Path:
+        """« Créer un modèle… » : modèle de départ écrit par la garde, puis déclaré modèle par défaut."""
+        produced = create_template(path, self.project)
+        self.set_report_template(produced)
+        return produced
+
+    def on_browse_template(self) -> None:
+        path = self.app.dialogs.ask_open_file(self, tr("gui.project.template"), TEMPLATE_TYPES,
+                                              str(self.project.base_dir))
+        if path:
+            self.set_report_template(path)
+
+    def on_create_template(self) -> None:
+        path = self.app.dialogs.ask_save_file(self, tr("gui.project.template_create"), TEMPLATE_TYPES,
+                                              str(self.project.base_dir), "modele_rapport.docx", ".docx")
+        if not path:
+            return
+        try:
+            self.create_report_template(path)
+        except (ReqtrackError, OSError) as exc:
+            self.app.error(str(exc))
+
+    def open_report_template(self) -> None:
+        path = effective_template(self.project) if self.project.settings.get("report_template") else None
+        if path is not None and path.exists():
+            system.open_file(path)
 
     # ================================================================== documents (API)
     def _check_document(self, alias: str, doc_type: str, path: str, current: str | None = None,

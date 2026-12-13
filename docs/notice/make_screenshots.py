@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tkinter as tk
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -30,7 +31,8 @@ from reqtrack.core.model import CheckSpec, RegexSpec              # noqa: E402
 from reqtrack.gui import theme                                  # noqa: E402
 from reqtrack.gui.app import App                                # noqa: E402
 from reqtrack.gui.report_wizard import ReportWizard             # noqa: E402
-from reqtrack.reports import generate_report, preset            # noqa: E402
+from reqtrack.i18n import tr                                    # noqa: E402
+from reqtrack.reports import generate_report                    # noqa: E402
 from vtools import ESSAIS_LIBRARY, RECETTE_DOC                  # noqa: E402
 
 WANTED = set(sys.argv[1:])
@@ -52,6 +54,7 @@ def copy_docs() -> Path:
         shutil.copy2(path, target / path.name)
     for name in ("reqtrack_docs.rqtk.yaml", "reqtrack_docs.conformite.yaml"):   # projet et accords
         shutil.copy2(ROOT / "docs" / name, target)
+    shutil.copytree(ROOT / "docs" / "modeles", target / "modeles")              # modèle de document Word
     return target / "reqtrack_docs.rqtk.yaml"
 
 
@@ -289,6 +292,7 @@ def docs_tour(app, project: Path) -> None:
     shot(app, "22_projet_docs")
     app.select_tab("graph")
     shot(app, "26_graphe_docs")
+    designer_tour(app, project)
     # matrice de conformité du besoin ; l'accord PC n'est saisi que dans la copie, jamais enregistré
     app.show_conformity("BU")
     tab = app.tab("conformity")
@@ -300,21 +304,123 @@ def docs_tour(app, project: Path) -> None:
     app.modified = False
 
 
+def designer_tour(app, project: Path) -> None:
+    """Concepteur sur le rapport conçu « fiches_srs » de la copie de la documentation (modèle
+    ``modeles/modele_reqtrack.docx``), glisser-déposer en cours, puis modèle par défaut du projet.
+    Rien n'est enregistré : la copie temporaire est supprimée à la fin."""
+    reports = app.tab("reports")
+    app.select_tab("reports")
+    d = reports.edit_report("fiches_srs", modal=False)
+    d.geometry("1280x800+0+0")
+    items = "body[0].children[1]"                        # boucle « Pour chaque élément e » du groupe
+    d.select(items)
+    d.flush()
+    text = d.preview.text
+    toc = text.search("SP_REQTRACK_FR_0101_a", "1.0", "end")      # entrée du sommaire, puis la fiche
+    first = text.search("SP_REQTRACK_FR_0101_a", f"{toc} lineend", "end") if toc else ""
+    if first:
+        text.yview(f"{first} - 2 lines")                          # aperçu : titre du groupe et première fiche
+    shot(d, "29_concepteur")
+
+    table = f"{items}.children[4]"                       # tableau « Couverture aval »
+    d.select(table)
+    d.flush()
+    scroll_props(d, tr("report.prop.columns"))          # colonnes, couleur des lignes, ligne de total
+    index = text.search("Couverture aval", "1.0", "end")
+    if index:
+        text.yview(index)
+    shot(d, "31_concepteur_tableau")
+
+    # glisser-déposer d'un paragraphe de la palette : capture pendant le glissement, puis annulation
+    d.select(items)
+    d.update()
+    drag_shot(d, "paragraph", d.iids[f"{items}.children[2]"], 0.9, "30_concepteur_glisser")
+    d.undo()
+    d.flush()
+
+    d.select("")                                         # racine : groupe « Modèle de document »
+    d.flush()
+    d.update()
+    scroll_props(d, widget=d.template_summary.master)
+    text.yview("1.0")                                    # aperçu : page de garde du modèle
+    shot(d, "33_concepteur_modele")
+    d.tip.hide()
+    d.destroy()
+
+    # modèle par défaut déclaré dans l'onglet Projet de la copie
+    tab = app.tab("project")
+    tab.set_report_template(project.parent / "modeles" / "modele_reqtrack.docx")
+    app.select_tab("project")
+    shot(app, "32_modele_projet")
+    app.modified = False
+
+
+def scroll_props(d, text: str = "", widget=None) -> None:
+    """Fait défiler les propriétés du concepteur ``d`` jusqu'au groupe ``widget``, ou jusqu'au
+    premier groupe (ou libellé) dont le texte est ``text``."""
+    d.update()
+    if widget is None:
+        stack = [d.props]
+        while stack and widget is None:
+            current = stack.pop(0)
+            try:
+                if current.cget("text") == text:
+                    widget = current
+            except tk.TclError:
+                pass
+            stack += current.winfo_children()
+    if widget is not None:
+        offset = widget.winfo_rooty() - d.props.winfo_rooty()
+        d.props_canvas.yview_moveto(max(offset - 4, 0) / max(d.props.winfo_height(), 1))
+    d.update()
+
+
+def drag_shot(d, source_iid: str, target_iid: str, frac: float, name: str) -> None:
+    """Glisse le bloc ``source_iid`` de la palette vers la ligne ``target_iid`` de la structure (à la
+    hauteur ``frac``) et capture la fenêtre avant de relâcher : fantôme et ligne d'insertion visibles."""
+    def point(widget, iid, f=0.5):
+        x, y, _w, h = widget.bbox(iid)
+        return widget.winfo_rootx() + x + 60, widget.winfo_rooty() + y + int(h * f)
+    source = d.palette
+    source.see(source_iid)
+    d.tree.see(target_iid)
+    d.update()
+    sx, sy = point(source, source_iid)
+    tx, ty = point(d.tree, target_iid, frac)
+    source.selection_set(source_iid)
+    source.event_generate("<ButtonPress-1>", x=sx - source.winfo_rootx(), y=sy - source.winfo_rooty(),
+                          rootx=sx, rooty=sy)
+    for k in range(1, 9):
+        x, y = sx + (tx - sx) * k // 8, sy + (ty - sy) * k // 8
+        source.event_generate("<B1-Motion>", x=x - source.winfo_rootx(), y=y - source.winfo_rooty(),
+                              rootx=x, rooty=y)
+        d.update()
+    shot(d, name)
+    source.event_generate("<ButtonRelease-1>", x=tx - source.winfo_rootx(), y=ty - source.winfo_rooty(),
+                          rootx=tx, rooty=ty)
+    d.update()
+
+
 def html_report(project: Path, name: str = "23_rapport_html", report: str = "synthese_vv",
-                selector: str = "") -> None:
+                selector: str = "", height: int = 900) -> None:
     """Rapport HTML produit sur la copie de la documentation, rendu par Playwright : la page, ou
-    l'élément ``selector`` seul (par exemple la figure du graphe des documents)."""
+    l'élément ``selector`` seul (par exemple la figure du graphe des documents). ``report`` est un
+    rapport du projet ou un rapport type ; il est produit en HTML quel que soit son format."""
     if WANTED and name not in WANTED:
         return
     from reqtrack.core.analysis import analyse as run
     from reqtrack.core.project_io import load_project
-    result = run(load_project(project), use_cache=False)
-    html = generate_report(result, preset(report), WORK / f"{report}.html")
+    from reqtrack.reports import find_spec
+    loaded = load_project(project)
+    result = run(loaded, use_cache=False)
+    spec = find_spec(loaded, report)
+    spec.format = "html"
+    html = generate_report(result, spec, WORK / f"{report}.html")
     target = f"(await p.$('{selector}'))" if selector else "p"
     script = (
         "const { chromium } = require('playwright');"
         "(async () => { const b = await chromium.launch();"
-        "const p = await b.newPage({ viewport: { width: 1100, height: 900 }, deviceScaleFactor: 1 });"
+        f"const p = await b.newPage({{ viewport: {{ width: 1100, height: {height} }}, deviceScaleFactor: 1 }});"
         f"await p.goto('file://{html.as_posix()}');"
         f"await {target}.screenshot({{ path: '{(OUT / (name + '.png')).as_posix()}' }});"
         "await b.close(); })();")
@@ -323,6 +429,50 @@ def html_report(project: Path, name: str = "23_rapport_html", report: str = "syn
         print(f"{name}.png")
     except (OSError, subprocess.SubprocessError) as exc:
         print(f"{name}.png non produite (Playwright indisponible : {exc})")
+
+
+def designed_report_shot(project: Path, name: str = "34_rapport_concu", report: str = "fiches_srs") -> None:
+    """Rapport conçu du projet en HTML : page de garde du modèle, puis le premier titre 1 et ses
+    premières fiches, rendus par Playwright et réunis l'un sous l'autre."""
+    if WANTED and name not in WANTED:
+        return
+    from PIL import Image, ImageDraw
+    from reqtrack.core.analysis import analyse as run
+    from reqtrack.core.project_io import load_project
+    from reqtrack.reports import find_spec
+    loaded = load_project(project)
+    spec = find_spec(loaded, report)
+    spec.format = "html"
+    html = generate_report(run(loaded, use_cache=False), spec, WORK / f"{report}.html")
+    cover, body = WORK / "cover.png", WORK / "body.png"
+    script = (
+        "const { chromium } = require('playwright');"
+        "(async () => { const b = await chromium.launch();"
+        "const p = await b.newPage({ viewport: { width: 1100, height: 900 }, deviceScaleFactor: 1 });"
+        f"await p.goto('file://{html.as_posix()}');"
+        "const bottom = await p.evaluate(() => { let y = 0;"
+        "  for (const e of document.querySelector('div.cover').children)"
+        "    y = Math.max(y, e.getBoundingClientRect().bottom + window.scrollY); return y; });"
+        f"await p.screenshot({{ path: '{cover.as_posix()}', clip: {{ x: 0, y: 0, width: 1100, height: bottom + 24 }} }});"
+        "const top = await p.evaluate(() => document.querySelector('h1[id]').getBoundingClientRect().top"
+        "  + window.scrollY);"
+        f"await p.screenshot({{ path: '{body.as_posix()}', fullPage: true,"
+        "  clip: { x: 0, y: top - 16, width: 1100, height: 760 } });"
+        "await b.close(); })();")
+    try:
+        subprocess.run(["node", "-e", script], check=True, timeout=120)
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"{name}.png non produite (Playwright indisponible : {exc})")
+        return
+    top, bottom = Image.open(cover), Image.open(body)
+    gap = 28
+    image = Image.new("RGB", (max(top.width, bottom.width), top.height + gap + bottom.height), "white")
+    image.paste(top, (0, 0))
+    line = top.height + gap // 2
+    ImageDraw.Draw(image).line([(24, line), (image.width - 24, line)], fill=(150, 150, 150), width=2)
+    image.paste(bottom, (0, top.height + gap))
+    image.save(OUT / f"{name}.png", optimize=True)
+    print(f"{name}.png  {image.width}x{image.height}")
 
 
 def main() -> int:
@@ -346,6 +496,7 @@ def main() -> int:
     html_report(docs)
     html_report(docs, "27_graphe_rapport", "synthese_couverture", "figure.graph svg")
     html_report(demo, "08d_presentation_rapport", "presentation_documents")
+    designed_report_shot(docs)
     shutil.rmtree(WORK, ignore_errors=True)
     return 0
 

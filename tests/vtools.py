@@ -201,6 +201,49 @@ def open_and_analyse(app, project_path: Path, use_cache: bool = True, timeout: f
     return worst
 
 
+def open_designer(app, spec=None, **kw):
+    """Ouvre le concepteur de rapport (non modal) sur le projet et le résultat de l'IHM ``app``."""
+    from reqtrack.gui.report_designer import ReportDesigner
+    kw.setdefault("dialogs", app.dialogs)
+    d = ReportDesigner(app, app.project, app.result, spec, modal=False, app=app, **kw)
+    d.geometry("1024x740+0+0")
+    app.update()
+    d.flush()
+    app.update()
+    return d
+
+
+def timed_update(widget) -> float:
+    """Durée en millisecondes d'un passage de la boucle d'événements."""
+    start = time.perf_counter()
+    widget.update()
+    return (time.perf_counter() - start) * 1000
+
+
+def designer_drag(d, source, source_iid, target_iid, frac) -> float:
+    """Glisser-déposer à la souris dans le concepteur ``d`` : pression sur ``source_iid`` (palette ou
+    structure), mouvements puis relâchement à la hauteur ``frac`` de la ligne ``target_iid`` de la
+    structure ; retourne la pire durée d'un passage de la boucle d'événements (ms)."""
+    def point(widget, iid, f=0.5):
+        x, y, _w, h = widget.bbox(iid)
+        return widget.winfo_rootx() + x + 140, widget.winfo_rooty() + y + int(h * f)
+    source.see(source_iid)
+    d.tree.see(target_iid)
+    d.update()
+    sx, sy = point(source, source_iid)
+    tx, ty = point(d.tree, target_iid, frac)
+    source.event_generate("<ButtonPress-1>", x=sx - source.winfo_rootx(), y=sy - source.winfo_rooty(),
+                          rootx=sx, rooty=sy)
+    worst = 0.0
+    for k in range(1, 6):
+        x, y = sx + (tx - sx) * k // 5, sy + (ty - sy) * k // 5
+        source.event_generate("<B1-Motion>", x=x - source.winfo_rootx(), y=y - source.winfo_rooty(), rootx=x, rooty=y)
+        worst = max(worst, timed_update(d))
+    source.event_generate("<ButtonRelease-1>", x=tx - source.winfo_rootx(), y=ty - source.winfo_rooty(),
+                          rootx=tx, rooty=ty)
+    return max(worst, timed_update(d))
+
+
 def yaml_project(directory: Path, data: dict, name: str = "projet.rqtk.yaml", **documents: str) -> Path:
     """Écrit les documents ``nom=contenu`` (``__`` → ``.``) puis le projet ``data`` sérialisé en YAML."""
     import yaml

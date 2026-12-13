@@ -134,7 +134,7 @@ def test_TV_REQTRACK_0520_a_cli_on_documentation(docs_copy):
     code, text, _err = cli("analyse", str(docs_copy), "--fail-on", "never")
     assert code == 0
     line = next(lv for lv in text.splitlines() if lv.strip().startswith("BU "))
-    assert "30 exigences  C 30  PC 0  NC 0  N/A 0  sans accord 0  taux 100.0 %  écarts 0" in line
+    assert "31 exigences  C 31  PC 0  NC 0  N/A 0  sans accord 0  taux 100.0 %  écarts 0" in line
     assert fingerprints(documents) == before and accords.read_bytes() == raw
 
 
@@ -161,8 +161,8 @@ def test_TV_REQTRACK_0530_a_conformity_tab(make_app, docs_copy, screenshot, tmp_
     # 1. besoin de la documentation : synthèse, justification d'une exigence, ouverture d'un cas de test
     assert app.show_conformity("BU")
     tab = app.tab("conformity")
-    assert len(tab.rows()) == 30 and all(r[2] == "C" and r[3] == "C" for r in tab.rows())
-    assert "30 exigence(s) · convenus : C 30" in tab.summary_text() and "taux 100.0 %" in tab.summary_text()
+    assert len(tab.rows()) == 31 and all(r[2] == "C" and r[3] == "C" for r in tab.rows())
+    assert "31 exigence(s) · convenus : C 31" in tab.summary_text() and "taux 100.0 %" in tab.summary_text()
     tab.select(("BU", "BU_REQTRACK_0030"))
     items = tab.justification_items()
     assert items[0][0] == "SRS" and any(doc == "PTA" for doc, _e, _s in items)
@@ -178,7 +178,7 @@ def test_TV_REQTRACK_0530_a_conformity_tab(make_app, docs_copy, screenshot, tmp_
     count, duration = timed(lambda: tab.set_level(("BU", "BU_REQTRACK_0014"), "PC",
                                                   "Exécutable Windows livré séparément", today="2026-12-11"))
     assert count == 1 and duration < 0.2 and app.modified
-    assert "C 29 · PC 1" in tab.summary_text() and "1 écart(s)" in tab.summary_text()
+    assert "C 30 · PC 1" in tab.summary_text() and "1 écart(s)" in tab.summary_text()
     tab.set_level([("BU", "BU_REQTRACK_0002"), ("BU", "BU_REQTRACK_0003")], "")
     tab.select([("BU", "BU_REQTRACK_0002"), ("BU", "BU_REQTRACK_0003"), ("BU", "BU_REQTRACK_0014")])
     count, duration = timed(tab.on_adopt)
@@ -191,7 +191,7 @@ def test_TV_REQTRACK_0530_a_conformity_tab(make_app, docs_copy, screenshot, tmp_
     app.update()
     canvas = app.tab("dashboard").canvas
     texts = [canvas.itemcget(i, "text") for i in canvas.find_all() if canvas.type(i) == "text"]
-    assert "BU — 1 écart(s), 0 sans accord" in texts and "29/30 C · 97 %" in texts
+    assert "BU — 1 écart(s), 0 sans accord" in texts and "30/31 C · 97 %" in texts
     canvas.yview_moveto(1.0)                    # zone Conformité, en bas du tableau de bord
     app.update()
     screenshot(app, "TV_0530_tableau_de_bord")

@@ -1,21 +1,21 @@
 # Invariants attendus de l'analyse de la documentation REQTRACK (TI_REQTRACK_0050_a).
 # À mettre à jour lorsque la documentation évolue (ajout ou suppression d'éléments).
 elements:
-  BU: 30
-  SRS: 125
-  SDS: 39
-  SDD: 88
-  PTA: 20
-  PTV: 57
-  PTI: 20
-  PTU: 58
+  BU: 31
+  SRS: 131
+  SDS: 40
+  SDD: 94
+  PTA: 21
+  PTV: 59
+  PTI: 21
+  PTU: 62
 
 # Documents modificateurs : document modifié et nombre de blocs (un par cas de test).
 modifiers:
-  RTA: {target: PTA, blocks: 20}
-  RTV: {target: PTV, blocks: 57}
-  RTI: {target: PTI, blocks: 20}
-  RTU: {target: PTU, blocks: 58}
+  RTA: {target: PTA, blocks: 21}
+  RTV: {target: PTV, blocks: 59}
+  RTI: {target: PTI, blocks: 21}
+  RTU: {target: PTU, blocks: 62}
 
 # Couverture de chaque lien déclaré dans le projet, en pourcentage.
 coverage_percent: 100.0
@@ -39,7 +39,7 @@ derived:
 # Matrice de conformité (fichier des accords reqtrack_docs.conformite.yaml) : niveaux convenus non nuls.
 # Le nombre de besoins convenus et vérifiés dépend de la campagne : il est comparé aux statuts V&V.
 conformity:
-  BU: {total: 30, expected: {C: 30}, agreed: {C: 30}, missing: 0, gaps: 0, rate: 100.0}
+  BU: {total: 31, expected: {C: 31}, agreed: {C: 31}, missing: 0, gaps: 0, rate: 100.0}
 
 # Statuts de vérification interdits pour les exigences (BU, SRS, SDS, SDD).
 forbidden_requirement_status: [NOT_TESTED]

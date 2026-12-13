@@ -214,6 +214,7 @@ def validate_project(project: Project, check_kinds: Iterable[str] | None = None)
             issues.append(ValidationIssue(f"{kp}.kind", tr("val.link_kind", kind=link.kind,
                                                             expected=", ".join(LINK_KINDS))))
     issues += _conformity_issues(project, aliases, modifiers)
+    issues += _template_issues(project)
     known = set(check_kinds) if check_kinds is not None else None
     for i, check in enumerate(project.checks):
         found = _check_issues(project, check, f"checks[{i}]", known, aliases)
@@ -240,6 +241,26 @@ def _check_issues(project: Project, check, kp: str, known, aliases: set[str]) ->
         if alias not in aliases:
             issues.append(ValidationIssue(f"{kp}.documents[{j}]", tr("val.link_doc_unknown", alias=alias)))
     return issues
+
+
+def _template_issues(project: Project) -> list[ValidationIssue]:
+    """Modèle de document des rapports (SDD_REQTRACK_FR_0840_a) : absent, ou qui n'est pas un document
+    Word, signalé en avertissement sans bloquer l'analyse ; la génération d'un rapport échouera."""
+    import zipfile
+    value = str(project.setting("report_template") or "").strip()
+    if not value or value.lower() in ("none", "project"):
+        return []
+    path = Path(value).expanduser()
+    path = path if path.is_absolute() else Path(project.base_dir) / path
+    key = "settings.report_template"
+    if not path.is_file():
+        return [ValidationIssue(key, tr("val.template_missing", path=value), "warning")]
+    try:
+        with zipfile.ZipFile(path) as package:
+            package.getinfo("word/document.xml")
+    except (OSError, KeyError, zipfile.BadZipFile) as exc:
+        return [ValidationIssue(key, tr("val.template_invalid", path=value, error=exc), "warning")]
+    return []
 
 
 def _conformity_issues(project: Project, aliases: set[str], modifiers: set[str]) -> list[ValidationIssue]:

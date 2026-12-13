@@ -20,8 +20,10 @@ from ..errors import ReqtrackError
 from ..i18n import tr
 from ..reports import RENDERERS, SECTION_BUILDERS, build_report, spec_errors
 from ..reports.html_render import html_string
-from ..reports.model import COVERAGE_FILTERS, Filters, ReportSpec, SectionSpec
-from .widgets import KO_COLOR, PAD, Dialogs, ParamForm, RegexField, link_scroll, set_text, split_list
+from ..reports.model import (COVERAGE_FILTERS, TEMPLATE_NONE, TEMPLATE_PROJECT, Filters, PageLayout, ReportSpec,
+                             SectionSpec)
+from .widgets import KO_COLOR, PAD, Dialogs, ParamForm, RegexField, link_scroll, portable_path, set_text, \
+    split_list
 
 STEPS = 4
 LOGO_TYPES = (("Images", "*.png *.jpg *.jpeg *.gif"), ("*", "*"))
@@ -112,7 +114,36 @@ class ReportWizard(tk.Toplevel):
                 ttk.Button(frame, text="…", width=3,
                            command=lambda k=key, t=text: self.browse(k, t)).grid(row=row, column=2, padx=PAD)
         ttk.Label(frame, text=tr("gui.wizard.output_help"), foreground="#555").grid(row=6, column=1, sticky="w")
+        self.page = copy.deepcopy(spec.page)
+        self.template_labels = {TEMPLATE_PROJECT: tr("gui.wizard.template_project"),
+                                TEMPLATE_NONE: tr("gui.wizard.template_none")}
+        value = spec.page.template if spec.page is not None else TEMPLATE_PROJECT
+        self.template = tk.StringVar(self, self.template_labels.get(value, value))
+        ttk.Label(frame, text=tr("gui.wizard.template")).grid(row=7, column=0, sticky="w", padx=PAD, pady=3)
+        ttk.Combobox(frame, textvariable=self.template, values=list(self.template_labels.values()),
+                     width=58).grid(row=7, column=1, sticky="ew")
+        ttk.Button(frame, text="…", width=3, command=self.browse_template).grid(row=7, column=2, padx=PAD)
         return frame
+
+    def browse_template(self) -> None:
+        base = self.project.base_dir if self.project is not None else Path.cwd()
+        path = self.dialogs.ask_open_file(self, tr("gui.wizard.template"), (("Word", "*.docx *.dotx"), ("*", "*")),
+                                          str(base))
+        if path:
+            self.template.set(portable_path(path, base))
+
+    def template_value(self) -> str:
+        """Modèle choisi : ``project``, ``none`` ou chemin (relatif au projet)."""
+        raw = self.template.get().strip()
+        return {label: key for key, label in self.template_labels.items()}.get(raw, raw) or TEMPLATE_PROJECT
+
+    def _page(self) -> PageLayout | None:
+        value = self.template_value()
+        if self.page is None and value == TEMPLATE_PROJECT:
+            return None                          # aucun réglage : YAML inchangé
+        page = copy.deepcopy(self.page) or PageLayout()
+        page.template = value
+        return page
 
     def set_header(self, **values) -> None:
         for key, value in values.items():
@@ -382,7 +413,7 @@ class ReportWizard(tk.Toplevel):
             self._store_section()
         h = {k: v.get().strip() for k, v in self.header.items()}
         return ReportSpec(h["name"], h["title"], h["author"], h["logo"], h["format"].lower(), h["output"],
-                          copy.deepcopy(self.sections))
+                          copy.deepcopy(self.sections), self._page())
 
     def errors(self) -> list[str]:
         errors = self.form_errors() if self.step == 2 else []

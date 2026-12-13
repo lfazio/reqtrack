@@ -324,3 +324,19 @@ Python 3.12, dépendances de `requirements.txt`, pytest, reportlab, Xvfb pour TI
 3. Ouvrir le dialogue d'un document et l'éditeur de type de la SRS à leur taille par défaut.
 
 [Résultat attendu] Chaque onglet affiché en moins de 200 ms ; chaque changement de thème en moins de 1 s, sans nouvelle analyse : même résultat, même projet non modifié, mêmes couleurs de marques, synthèse et liste des éléments conservées ; boutons des dialogues visibles dans leur fenêtre ; empreintes des documents inchangées.
+
+[Test] TI_REQTRACK_0210_a : Rapports conçus et modèle de document de bout en bout
+
+[Source] AL_REQTRACK_FR_0310_a, AL_REQTRACK_FR_0120_a, AL_REQTRACK_FR_0130_a, AL_REQTRACK_FR_0150_a, AL_REQTRACK_FR_0200_a, AL_REQTRACK_FR_0210_a
+
+[Méthode] T
+
+[Prérequis] Copie de la documentation REQTRACK, avec son modèle de document `modeles/modele_reqtrack.docx` ; répertoire temporaire.
+
+[Procédure]
+
+1. Analyser la copie ; produire les rapports types conçus `fiches_exigences` et `dossier_verification` dans les trois formats et relire chaque fichier.
+2. Produire en ligne de commande le rapport `fiches_srs` du projet, qui utilise le modèle, dans les trois formats ; relire la page de garde, les styles, l'en-tête et le pied de page.
+3. Déclarer le modèle comme modèle par défaut de la copie ; produire un rapport type en DOCX ; le produire de nouveau avec `--no-template`.
+
+[Résultat attendu] Fiches, tests et tableaux aval conformes au graphe et à la V&V de l'analyse ; rapport `fiches_srs` portant la page de garde du modèle, ses champs remplacés, ses styles et son en-tête ; rapport type commençant par la page de garde du modèle, puis sans elle avec `--no-template` ; empreintes des documents et du modèle inchangées.

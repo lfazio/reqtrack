@@ -65,6 +65,8 @@ def test_TI_REQTRACK_0070_a_every_preset_every_format(docs_result, tmp_path, log
     params = {"impact": {"element": "SRS:SP_REQTRACK_FR_0301_a"}, "comparaison": {"snapshot": str(snap)}}
     produced = []
     for name in PRESETS:
+        if PRESETS[name].designed:          # rapports conçus : TI_REQTRACK_0210_a
+            continue
         spec = preset(name, **params.get(name, {}))
         spec.author, spec.logo = "Équipe REQTRACK", str(logo_png)
         data = build_report(docs_result, spec, now=NOW)
