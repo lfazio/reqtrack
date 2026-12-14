@@ -23,10 +23,11 @@ from reqtrack.core.model import CheckSpec                            # noqa: E40
 from reqtrack.core.project_io import load_project                                 # noqa: E402
 from reqtrack.i18n import tr                                                      # noqa: E402
 
+from reqtrack.gui.issues_tab import COLUMNS as ISSUE_COLUMNS                     # noqa: E402
 from reqtrack.gui.matrix_tab import CELL, COL_HEADER, ROW_HEADER                  # noqa: E402
 from reqtrack.gui.widgets import DERIVED_COLOR, Dialogs                         # noqa: E402
 
-from vtools import At, tree_ctrl_click, tree_open_state, tree_point  # noqa: E402
+from vtools import At, tree_click, tree_ctrl_click, tree_open_state, tree_point  # noqa: E402
 from vtools import (DERIVED_CLASSES, answer_file_dialog, confirm_form, derived_project,  # noqa: E402
                     fingerprints, open_and_analyse, pump_until, rebuild_docx, write)
 
@@ -412,6 +413,28 @@ def test_TV_REQTRACK_0290_a_analysis_views(make_app, docs_copy, tmp_path, monkey
     matrix._context_menu(At(*cell))
     matrix.menu.invoke(1)                                    # identifiant aval
     assert app.clipboard_get() == matrix.model.cols[col].id
+    # 6. Anomalies : plage par Maj-clic, copie des lignes complètes, puis avec les en-têtes
+    app.project.checks.append(CheckSpec("attribute_required", "warning", ["SDS"], {"attribute": "priorite"},
+                                        "priorité"))           # un avertissement par exigence de la SDS
+    assert app.run_analysis() is True
+    pump_until(app, lambda: not app.analysing)
+    app.select_tab("issues")
+    issues.set_filters(severities=["error", "warning", "info"])
+    itree = issues.view.tree
+    rows = itree.get_children("")
+    assert len(rows) > 3
+    tree_click(itree, rows[0])
+    tree_click(itree, rows[2], "Shift")
+    assert itree.selection() == rows[:3]
+    assert issues.copier._on_key() == "break"
+    lines = ["\t".join(row) for row in issues.rows()[:3]]
+    assert app.clipboard_get() == "\n".join(lines) and app.status_var.get() == tr("gui.copy.rows_done", n=3)
+    issues.copier.popup(At(*tree_point(itree, rows[1])))
+    assert popups[-1] is issues.copier.menu and itree.selection() == rows[:3]
+    screenshot(app, "TV_0290_anomalies_plage")
+    issues.copier.menu.invoke(1)                             # avec les en-têtes
+    headers = "\t".join(tr(f"report.col.{c}") for c in ISSUE_COLUMNS)
+    assert app.clipboard_get() == "\n".join([headers] + lines)
 
 
 # --------------------------------------------------------------------------- TV_0300

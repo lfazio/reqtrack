@@ -1,7 +1,9 @@
 """Onglet Anomalies (SDD_REQTRACK_FR_0510_a).
 
 Liste triable (clic sur l'en-tête) et filtrable (sévérités, document) des anomalies ; un
-double-clic sélectionne l'élément (ou le document) dans l'onglet Éléments.
+double-clic sélectionne l'élément (ou le document) dans l'onglet Éléments. Sélection multiple (Maj-clic
+pour une plage, Ctrl-clic ligne à ligne, Ctrl+A) ; Ctrl+C copie les lignes complètes, le menu contextuel
+les copie aussi avec les en-têtes, ou copie les identifiants des éléments.
 """
 from __future__ import annotations
 
@@ -44,7 +46,8 @@ class IssuesTab(Tab):
             self.view.tree.tag_configure(sev, foreground=color)
         self.view.tree.bind("<Double-1>", self._on_double)
         self.issue_of: dict[str, object] = {}
-        self.copier = IdCopy(self.view.tree, lambda iid: getattr(self.issue_of.get(iid), "element", None) or None)
+        self.copier = IdCopy(self.view.tree, lambda iid: getattr(self.issue_of.get(iid), "element", None) or None,
+                             rows=True)
 
     def refresh(self, result) -> None:
         super().refresh(result)

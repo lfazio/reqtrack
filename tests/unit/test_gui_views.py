@@ -12,6 +12,7 @@ from reqtrack.core.model import Derivation, DocumentRef, Link                   
 from reqtrack.gui.coverage_tab import coverage_rows, link_label                 # noqa: E402
 from reqtrack.gui.elements_tab import element_detail                            # noqa: E402
 from reqtrack.gui.impact_tab import resolve_key                                 # noqa: E402
+from reqtrack.gui.issues_tab import COLUMNS                                     # noqa: E402
 from reqtrack.gui.matrix_tab import CELL, COL_HEADER, ROW_HEADER, matrix_model, visible_range  # noqa: E402
 from reqtrack.gui.vcycle_tab import (BOX_H, BOX_W, DX, DY, GAP, MARGIN, border_point, box_stats,  # noqa: E402
                                      compute_levels, layout)
@@ -19,6 +20,7 @@ from reqtrack.gui.widgets import IdCopy, ScrolledTree, install_tree_expand, set_
 from reqtrack.i18n import tr                                                    # noqa: E402
 from vtools import At, tree_nodes as nodes, tree_open_state as open_state     # noqa: E402
 from vtools import tree_ctrl_click as ctrl_click, tree_point as row_point     # noqa: E402
+from vtools import tree_click as click                                         # noqa: E402
 
 
 def ids(elements):
@@ -331,6 +333,105 @@ def test_TU_REQTRACK_0370_a_issue_without_element(make_app, make_project, mini_d
     project_tab = app.tab("project")
     project_tab.refresh(app.result)
     assert project_tab.documents.tree.item("ABSENT", "tags") == ("error",)
+
+
+def test_TU_REQTRACK_0370_a_issues_range_and_row_copy(mini_app, monkeypatch):
+    app = mini_app
+    popups = []
+    monkeypatch.setattr("tkinter.Menu.tk_popup", lambda menu, x, y, entry="": popups.append(menu))
+    app.select_tab("issues")
+    tab = app.tab("issues")
+    tree, copier = tab.view.tree, tab.copier
+    first, second, third = tree.get_children("")
+
+    # Maj-clic : plage depuis la dernière ligne cliquée ; Ctrl-clic : ligne retirée ou ajoutée
+    click(tree, first)
+    assert tree.selection() == (first,)
+    click(tree, third, "Shift")
+    assert tree.selection() == (first, second, third)
+    click(tree, second, "Control")
+    assert tree.selection() == (first, third)
+    click(tree, third)
+    click(tree, second, "Shift")                                # plage vers le haut
+    assert tree.selection() == (second, third)
+    click(tree, first, "Shift")                                 # la plage part toujours de la ligne cliquée
+    assert tree.selection() == (first, second, third)
+    click(tree, second)
+    click(tree, first, "Shift")
+    assert tree.selection() == (first, second)
+
+    # Ctrl+C : lignes complètes, colonnes affichées séparées par des tabulations, ordre d'affichage
+    lines = ["\t".join(row) for row in tab.rows()]
+    assert copier._on_key() == "break"
+    assert app.clipboard_get() == "\n".join(lines[:2])
+    assert app.status_var.get() == tr("gui.copy.rows_done", n=2)
+    headers = "\t".join(tr(f"report.col.{c}") for c in COLUMNS)
+    tab.view.sort_by("element", descending=True)                # flèche de tri absente des en-têtes copiés
+    assert tree.heading("element", "text").endswith("▼")
+    assert copier._on_select_all() == "break" and tree.selection() == tree.get_children("")
+    copier.copy_rows_with_headers()
+    shown = ["\t".join(row) for row in tab.rows()]
+    assert app.clipboard_get() == "\n".join([headers] + shown) and shown[0].split("\t")[3] == "B_3_a"
+    assert app.status_var.get() == tr("gui.copy.rows_done", n=3)
+    assert copier.copy() == ["B_3_a", "A_3_a"]                  # identifiants des éléments, sans doublon
+    assert all(tree.bind(seq) for seq in ("<Control-c>", "<Control-C>", "<Control-a>", "<Control-A>"))
+
+    # menu contextuel : lignes, avec en-têtes, identifiants, tout sélectionner
+    x, y = row_point(tree, tree.get_children("")[2])
+    copier.popup(At(x, y))                                      # ligne déjà sélectionnée : sélection gardée
+    menu = copier.menu
+    assert popups[-1] is menu and len(tree.selection()) == 3
+    assert [menu.entrycget(i, "label") for i in (0, 1, 2, 4)] == [
+        tr("gui.copy.rows", n=3), tr("gui.copy.rows_headers"), tr("gui.copy.ids", n=2), tr("gui.select_all")]
+    assert menu.type(3) == "separator" and menu.entrycget(0, "accelerator") == "Ctrl+C"
+    assert menu.entrycget(4, "accelerator") == "Ctrl+A"
+    tree.selection_set(())
+    x, y = row_point(tree, tree.get_children("")[0])
+    copier.popup(At(x, y))                                      # ligne visée seule
+    assert tree.selection() == (tree.get_children("")[0],)
+    assert menu.entrycget(0, "label") == tr("gui.copy.row")
+    menu.invoke(1)
+    assert app.clipboard_get() == "\n".join([headers, shown[0]])
+    assert app.status_var.get() == tr("gui.copy.row_done")
+    menu.invoke(4)
+    assert len(tree.selection()) == 3
+    tree.selection_set(())
+    assert copier.copy_rows() == [] and app.status_var.get() == tr("gui.copy.no_row")
+    tab.set_filters(severities=[])                              # liste vide : rien à sélectionner
+    copier.update_menu()
+    assert {str(menu.entrycget(i, "state")) for i in (0, 1, 2, 4)} == {"disabled"}
+
+    # panneau des anomalies de l'onglet Éléments : même copie, sélection multiple
+    tab.set_filters(severities=["error", "warning", "info"])
+    app.select_tab("elements")
+    elements = app.tab("elements")
+    elements.select(("DOWN", "B_3_a"))
+    panel = elements.panel.tree
+    assert str(panel.cget("selectmode")) == "extended" and len(panel.get_children("")) == 2
+    elements.panel_copier.select_all()
+    elements.panel_copier._on_key()
+    assert app.clipboard_get() == "\n".join("\t".join(row) for row in elements.issue_rows())
+    assert elements.panel_copier.ids() == ["B_3_a"]
+
+
+def test_TU_REQTRACK_0370_a_row_copy_helpers(tk_root):
+    view = ScrolledTree(tk_root, [("id", "Identifiant", 80), ("note", "Note", 80)], show="tree headings",
+                        selectmode="extended")
+    view.pack()
+    tree = view.tree
+    a = tree.insert("", "end", text="Doc\tA", values=("A_1", "ligne 1\nligne 2\r\n\tfin"))
+    b = tree.insert(a, "end", text="B", values=("B_1", ""))
+    copier = IdCopy(tree, rows=True)
+    assert copier.columns() == ["#0", "id", "note"]
+    assert copier.lines((a, b), headers=True) == ["\tIdentifiant\tNote", "Doc A\tA_1\tligne 1 ligne 2 fin",
+                                                  "B\tB_1\t"]
+    tree.configure(displaycolumns=("note",), show="headings")
+    assert copier.columns() == ["note"] and copier.lines((a,)) == ["ligne 1 ligne 2 fin"]
+    assert copier.lines(("absente", b)) == [""]                 # ligne disparue ignorée
+    assert copier.select_all() == (a,)                          # premier niveau seulement
+    copier.copy_rows()                                          # fenêtre racine sans barre d'état
+    assert tk_root.clipboard_get() == "ligne 1 ligne 2 fin"
+    assert copier.ids() == ["A_1"]
 
 
 # --------------------------------------------------------------------------- onglet Impact

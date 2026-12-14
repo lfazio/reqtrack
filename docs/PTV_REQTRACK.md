@@ -610,8 +610,9 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 3. Ouvrir le document source d'un élément.
 4. Dans l'onglet Couverture, Ctrl-cliquer sur le « + » d'un lien, puis sur le « − » d'une exigence amont, puis sur le « − » du lien.
 5. Sélectionner plusieurs exigences dans l'onglet Éléments et les copier par Ctrl+C ; copier par le menu contextuel une exigence de l'onglet Couverture, puis l'identifiant aval d'une cellule de la matrice.
+6. Ajouter au projet une vérification « attribut obligatoire » d'un attribut que n'a aucune exigence de la SDS, puis relancer l'analyse. Dans l'onglet Anomalies, cliquer la première anomalie, puis Maj-cliquer la troisième ; copier par Ctrl+C. Ouvrir le menu contextuel sur la sélection et choisir « Copier avec les en-têtes ».
 
-[Résultat attendu] Chaque vue présente les informations décrites par l'exigence correspondante ; la navigation entre vues et l'ouverture du document fonctionnent. Le Ctrl-clic déplie tous les liens et toutes leurs exigences, puis replie les exigences du lien, puis tout l'arbre. Le presse-papiers contient chaque fois les identifiants copiés, un par ligne.
+[Résultat attendu] Chaque vue présente les informations décrites par l'exigence correspondante ; la navigation entre vues et l'ouverture du document fonctionnent. Le Ctrl-clic déplie tous les liens et toutes leurs exigences, puis replie les exigences du lien, puis tout l'arbre. Le presse-papiers contient chaque fois les identifiants copiés, un par ligne. Le Maj-clic sélectionne les trois premières anomalies ; le presse-papiers contient alors leurs lignes complètes, colonnes séparées par des tabulations, puis les mêmes lignes précédées de la ligne des en-têtes de colonnes.
 
 [Test] TV_REQTRACK_0300_a : Testeur d'expressions régulières
 

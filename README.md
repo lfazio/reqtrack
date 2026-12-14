@@ -433,7 +433,7 @@ reqtrack-gui [PROJET]
 | Conformité | Matrice de conformité d'un document de besoins : niveau attendu (lu dans le document), niveau convenu avec le client, écart, statut V&V, commentaire et justification ; lignes colorées selon le niveau convenu ; filtres (niveau, écarts, anomalies) et synthèse. Le volet de l'accord saisit le niveau et le commentaire d'une ou plusieurs exigences, ou reprend le niveau attendu ; la justification détaillée ouvre l'élément par un double clic. « Configurer… » déclare la matrice d'un projet qui n'en a pas. |
 | Cycle en V | Exigences à gauche par niveau, plans de test à droite, rapports de résultats à côté ; taux de couverture et de vérification ; dérivées en violet. Un clic ouvre les éléments du document. |
 | Graphe des documents | Documents en couches, de l'amont vers l'aval, colorés selon leur couverture ; une flèche par lien avec sa nature et son taux, en pointillés pour un document modificateur. Clic sur un document : ses éléments ; clic sur une flèche : la matrice du lien. Les documents se déplacent à la souris ; leur position est mémorisée par projet jusqu'à « Disposition automatique ». |
-| Anomalies | Liste triable et filtrable ; un double-clic sélectionne l'élément. |
+| Anomalies | Liste triable et filtrable ; un double-clic sélectionne l'élément. Sélection multiple (Maj-clic pour une plage, Ctrl-clic, Ctrl+A) ; Ctrl+C copie les lignes complètes (colonnes séparées par des tabulations), le clic droit les copie aussi avec les en-têtes, ou copie les identifiants des éléments. |
 | Impact | Amont et aval d'un élément, avec profondeur ; comparaison avec un instantané. |
 | Testeur regex | Mise au point des expressions (voir ci-dessus). |
 | Rapports | Rapports types et personnalisés, colonne Nature (conçu ou à sections) ; génération en arrière-plan, au format de l'extension du fichier choisi ; « Nouveau » et « Modifier » ouvrent le concepteur de rapport (palette, structure par glisser-déposer, propriétés, aperçu en direct, modèle de document) ; « Assistant rapide… » construit un rapport à sections en quatre étapes (en-tête, sections, configuration, récapitulatif YAML et aperçu HTML). |
@@ -445,7 +445,9 @@ fait défiler l'onglet, sauf au-dessus d'une liste ou d'un texte, qui défilent 
 Dans les vues qui présentent des éléments (Éléments, Document, Couverture, Matrice, Conformité,
 Anomalies, Impact, essai d'un type), Ctrl+C ou le clic droit « Copier l'identifiant » copie les
 identifiants des lignes sélectionnées, un par ligne ; dans la matrice, le clic droit sur une case
-propose l'identifiant amont, l'identifiant aval ou les deux. Dans tout arbre, un Ctrl-clic sur le
+propose l'identifiant amont, l'identifiant aval ou les deux. Dans les listes d'anomalies (onglet
+Anomalies et panneau de l'onglet Éléments), Ctrl+C copie les lignes complètes, colonnes séparées
+par des tabulations ; le clic droit les copie avec les en-têtes ou copie les identifiants. Dans tout arbre, un Ctrl-clic sur le
 « + » (ou le « − ») d'un nœud déplie (ou replie) ce nœud, ses voisins et tous leurs descendants :
 sur un nœud de premier niveau, tout l'arbre.
 

@@ -147,7 +147,8 @@ class ElementsTab(Tab):
         box = ttk.LabelFrame(right, text=tr("gui.elements.issues_panel"))
         right.add(box, weight=1)
         widths = {"severity": 70, "code": 120, "element": 140, "message": 420, "location": 80}
-        self.panel = ScrolledTree(box, [(c, tr(f"report.col.{c}"), widths[c]) for c in PANEL_COLUMNS], height=6)
+        self.panel = ScrolledTree(box, [(c, tr(f"report.col.{c}"), widths[c]) for c in PANEL_COLUMNS], height=6,
+                                  selectmode="extended")
         self.panel.pack(fill="both", expand=True)
         for sev, color in SEVERITY_COLORS.items():
             self.panel.tree.tag_configure(sev, foreground=color)
@@ -165,7 +166,7 @@ class ElementsTab(Tab):
         self.menu.add_command(label=tr("gui.btn.impact"), command=self.impact_selected)
         self.menu.add_command(label=tr("gui.btn.show_in_document"), command=self.show_selected_in_document)
         self.copier = IdCopy(self.view.tree, self._element_id, menu=self.menu)
-        self.panel_copier = IdCopy(self.panel.tree, self._issue_element_id)
+        self.panel_copier = IdCopy(self.panel.tree, self._issue_element_id, rows=True)
         self._clear_maps()
         self.pattern: re.Pattern | None = None
         self.index: dict[tuple, list[Issue]] = {}           # anomalies par élément (clé (alias, "") : document)

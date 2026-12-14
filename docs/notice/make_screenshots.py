@@ -34,7 +34,7 @@ from reqtrack.gui.report_wizard import ReportWizard             # noqa: E402
 from reqtrack.gui.widgets import set_open_all                   # noqa: E402
 from reqtrack.i18n import tr                                    # noqa: E402
 from reqtrack.reports import generate_report                    # noqa: E402
-from vtools import ESSAIS_LIBRARY, RECETTE_DOC                  # noqa: E402
+from vtools import ESSAIS_LIBRARY, RECETTE_DOC, tree_click      # noqa: E402
 
 WANTED = set(sys.argv[1:])
 WORK = Path(tempfile.gettempdir()) / "reqtrack_notice"      # chemin fixe : captures reproductibles
@@ -193,6 +193,24 @@ def demo_tour(app, project: Path) -> None:
 
     app.select_tab("issues")
     shot(app, "13_anomalies")
+    # 13b : plage choisie par Maj-clic et menu de copie, avec une vérification ajoutée le temps de la capture
+    extra = CheckSpec("attribute_values", "warning", ["SPEC"], {"attribute": "priorite", "values": ["haute"]},
+                      "Priorité haute exigée")
+    app.project.checks.append(extra)
+    analyse(app)
+    issues = app.tab("issues")
+    tree = issues.view.tree
+    rows = tree.get_children("")
+    tree_click(tree, rows[0])
+    tree_click(tree, rows[2], "Shift")
+    issues.copier.update_menu()
+    x0, y0, _w, h = tree.bbox(rows[1])
+    issues.copier.menu.post(tree.winfo_rootx() + x0 + 420, tree.winfo_rooty() + y0 + h)
+    shot(app, "13b_anomalies_copie")
+    issues.copier.menu.unpost()
+    tree.selection_set(())
+    app.project.checks.remove(extra)
+    analyse(app)
 
     app.select_tab("impact")
     app.tab("impact").show(("SPEC", "EXF-002"))

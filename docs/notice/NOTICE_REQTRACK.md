@@ -478,7 +478,9 @@ Deux gestes valent dans toutes les vues :
   un identifiant par ligne, dans l'ordre affiché et sans doublon ; les lignes sans identifiant
   (document, lien, titre) sont ignorées, et la barre d'état confirme la copie. Dans la matrice,
   un clic droit sur une case propose l'identifiant amont, l'identifiant aval ou les deux ; sur
-  un en-tête, l'identifiant de sa ligne ou de sa colonne.
+  un en-tête, l'identifiant de sa ligne ou de sa colonne. Dans les listes d'anomalies (onglet
+  Anomalies et panneau de l'onglet Éléments), Ctrl+C copie les lignes complètes et les
+  identifiants passent par le clic droit (section 7.9).
 - **Tout déplier, tout replier** : un Ctrl-clic sur le « + » d'un nœud déplie ce nœud, les nœuds
   de même niveau et tous leurs descendants ; un Ctrl-clic sur un « − » les replie. Sur un nœud de
   premier niveau (un document, un lien), c'est tout l'arbre ; sur une exigence de la
@@ -532,6 +534,8 @@ l'identifiant », « Ouvrir le document » et « Impact ».
 La sélection est multiple (Ctrl et Maj). Sous le détail, le panneau « Anomalies de la
 sélection » liste les anomalies des éléments sélectionnés ; pour un document, il liste les
 siennes et celles de ses éléments. Un double clic sur une anomalie sélectionne son élément.
+Les anomalies du panneau se sélectionnent et se copient comme dans l'onglet Anomalies
+(section 7.9).
 
 ![Onglet Éléments : trois éléments sélectionnés et leurs anomalies, une erreur et deux avertissements](captures/08g_anomalies_elements.png)
 
@@ -671,6 +675,23 @@ sévérité et la liste des documents filtrent la liste. Un clic sur un en-tête
 double-clic sélectionne l'élément.
 
 ![Onglet Anomalies : un cas de test sans résultat](captures/13_anomalies.png)
+
+Plusieurs anomalies se sélectionnent à la fois : cliquez la première, puis Maj-cliquez la
+dernière pour prendre toute la plage ; Ctrl-clic ajoute ou retire une anomalie ; Ctrl+A prend
+toute la liste. Ctrl+C copie les lignes sélectionnées en entier : les six colonnes, séparées par
+des tabulations, une ligne par anomalie dans l'ordre affiché. Collées dans un tableur, elles
+retrouvent leurs colonnes ; les tabulations et sauts de ligne d'un message y deviennent des
+espaces. Le clic droit propose :
+
+- « Copier les lignes (N) », comme Ctrl+C ;
+- « Copier avec les en-têtes », qui ajoute en tête la ligne des titres de colonnes ;
+- « Copier les identifiants (N) », les éléments concernés, un par ligne et sans doublon ;
+- « Tout sélectionner », comme Ctrl+A.
+
+Un clic droit sur une anomalie déjà sélectionnée garde la sélection ; sur une autre, il la
+sélectionne seule. La barre d'état confirme le nombre de lignes copiées.
+
+![Onglet Anomalies : trois anomalies sélectionnées par Maj-clic et le menu de copie](captures/13b_anomalies_copie.png)
 
 ## 8. Impact et évolutions
 

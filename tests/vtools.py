@@ -532,6 +532,19 @@ def tree_ctrl_click(tree, item, part: str = "indicator") -> None:
     tree.update()
 
 
+def tree_click(tree, item, modifier: str = "") -> None:
+    """Clic sur une ligne, au début de sa première colonne, comme à la souris ; ``modifier`` : "Shift"
+    (plage depuis la dernière ligne cliquée) ou "Control" (ligne ajoutée ou retirée de la sélection)."""
+    tree.see(item)
+    tree.update()
+    x0, y0, _width, height = tree.bbox(item)
+    x, y = x0 + 10, y0 + height // 2
+    assert tree.identify_row(y) == item, f"ligne {item} hors de vue"
+    tree.event_generate(f"<{modifier}-Button-1>" if modifier else "<Button-1>", x=x, y=y)
+    tree.event_generate("<ButtonRelease-1>", x=x, y=y)
+    tree.update()
+
+
 def tree_nodes(tree, parent: str = "") -> list[str]:
     """Toutes les lignes, ordre d'affichage (préfixe)."""
     out = []

@@ -4,7 +4,7 @@
 * ``Debouncer`` — exécution différée (filtres à 300 ms) ;
 * ``RegexField`` — saisie d'expression régulière avec options et voyant de validité ;
 * ``ScrolledTree`` — ``ttk.Treeview`` avec barres de défilement et tri par colonne ;
-* ``IdCopy`` — copie des identifiants des lignes sélectionnées (Ctrl+C, menu contextuel) ;
+* ``IdCopy`` — copie des identifiants ou des lignes complètes sélectionnés (Ctrl+C, menu contextuel) ;
 * ``install_tree_expand`` — Ctrl-clic sur le signe d'un nœud : branche entière dépliée ou repliée ;
 * ``ParamForm`` / ``ParamDialog`` — formulaire construit d'après une liste de ``ParamSpec`` ;
 * ``ModalDialog`` / ``FormDialog`` — fenêtres modales OK / Annuler.
@@ -506,32 +506,62 @@ def notify_status(widget: tk.Misc, text: str) -> None:
         set_status(text)
 
 
+SORT_ARROWS = (" ▲", " ▼")           # ajoutés au libellé de la colonne triée (``ScrolledTree.sort_by``)
+
+
+def clean_cell(value) -> str:
+    """Cellule copiée : tabulations et sauts de ligne remplacés par des espaces (une ligne par ligne)."""
+    return re.sub(r"[\t\r\n]+", " ", str(value))
+
+
 class IdCopy:
-    """Copie des identifiants des éléments des lignes sélectionnées d'un ``ttk.Treeview``.
+    """Copie des lignes sélectionnées d'un ``ttk.Treeview`` : identifiants des éléments, ou lignes complètes.
 
     ``id_of(iid)`` rend l'identifiant de l'élément d'une ligne, ou ``None`` (titre, document, lien) ;
     par défaut, la valeur de la colonne ``id``. Ctrl+C copie la sélection ; le clic droit ouvre le menu
-    contextuel, celui de la vue (``menu``, dont l'article de copie est placé en tête) ou le sien.
+    contextuel, celui de la vue (``menu``, dont les articles de copie sont placés en tête) ou le sien.
+
+    Avec ``rows``, Ctrl+C copie les lignes complètes (colonnes affichées séparées par des tabulations,
+    une ligne par ligne sélectionnée, dans l'ordre d'affichage) ; le menu propose aussi la copie avec la
+    ligne des en-têtes, la copie des identifiants et « Tout sélectionner » (Ctrl+A).
     """
 
     def __init__(self, tree: ttk.Treeview, id_of: Callable[[str], str | None] | None = None,
-                 menu: tk.Menu | None = None) -> None:
+                 menu: tk.Menu | None = None, rows: bool = False) -> None:
         self.tree = tree
         self.id_of = id_of or column_id(tree)
+        self.rows = rows
         self.own_menu = menu is None
+        self.menu = tk.Menu(tree, tearoff=False) if menu is None else menu
+        entries: list[tuple[str, str, Callable, str]] = []
+        if rows:
+            entries += [("rows", tr("gui.copy.row"), self.copy_rows, "Ctrl+C"),
+                        ("headers", tr("gui.copy.rows_headers"), self.copy_rows_with_headers, ""),
+                        ("ids", tr("gui.copy.id"), self.copy, "")]
+        else:
+            entries.append(("ids", tr("gui.copy.id"), self.copy, "Ctrl+C"))
+        self.index: dict[str, int] = {}
+        for pos, (name, label, command, accel) in enumerate(entries):
+            self.menu.insert_command(pos, label=label, command=command, accelerator=accel)
+            self.index[name] = pos
+        pos = len(entries)
+        if rows:
+            self.menu.insert_separator(pos)
+            self.menu.insert_command(pos + 1, label=tr("gui.select_all"), command=self.select_all,
+                                     accelerator="Ctrl+A")
+            self.index["all"] = pos + 1
+            pos += 2
+            for seq in ("<Control-a>", "<Control-A>"):
+                tree.bind(seq, self._on_select_all, add="+")
         if menu is None:
-            self.menu = tk.Menu(tree, tearoff=False)
-            self.menu.add_command(label=tr("gui.copy.id"), command=self.copy)
-            self.entry = 0
             tree.bind("<Button-3>", self.popup, add="+")
         else:
-            self.menu = menu
-            menu.insert_command(0, label=tr("gui.copy.id"), command=self.copy)
-            menu.insert_separator(1)
-            self.entry = 0
+            self.menu.insert_separator(pos)
+        self.entry = self.index["ids"]
         for seq in ("<Control-c>", "<Control-C>"):
             tree.bind(seq, self._on_key, add="+")
 
+    # ------------------------------------------------------------------ identifiants
     def ids(self, items: Iterable[str] | None = None) -> list[str]:
         """Identifiants des lignes données, sinon de la sélection (ordre d'affichage), sans doublon."""
         out: list[str] = []
@@ -557,18 +587,94 @@ class IdCopy:
             notify_status(self.tree, tr("gui.copy.nothing"))
         return ids
 
-    def _on_key(self, _event=None) -> str:
-        self.copy()
+    # ------------------------------------------------------------------ lignes complètes
+    def columns(self) -> list[str]:
+        """Colonnes affichées, dans leur ordre ; ``#0`` en tête si l'arbre montre sa colonne d'arbre."""
+        def option(name: str) -> list[str]:                     # valeurs Tcl (« index object ») en chaînes
+            return [str(v) for v in self.tree.tk.splitlist(self.tree.cget(name))]
+        shown = option("displaycolumns")
+        if not shown or shown == ["#all"]:
+            shown = option("columns")
+        if "tree" in option("show"):
+            shown.insert(0, "#0")
+        return shown
+
+    def headers(self) -> list[str]:
+        """Libellés des colonnes affichées, sans la flèche de tri."""
+        out = []
+        for col in self.columns():
+            text = str(self.tree.heading(col, "text"))
+            for arrow in SORT_ARROWS:
+                if text.endswith(arrow):
+                    text = text[:-len(arrow)]
+            out.append(clean_cell(text))
+        return out
+
+    def row_cells(self, iid: str) -> list[str]:
+        """Valeurs affichées d'une ligne, dans l'ordre des colonnes affichées."""
+        return [clean_cell(self.tree.item(iid, "text") if col == "#0" else self.tree.set(iid, col))
+                for col in self.columns()]
+
+    def lines(self, items: Iterable[str] | None = None, headers: bool = False) -> list[str]:
+        """Lignes complètes des lignes données, sinon de la sélection, cellules séparées par des tabulations."""
+        out = ["\t".join(self.headers())] if headers else []
+        for iid in (self.tree.selection() if items is None else items):
+            if self.tree.exists(iid):
+                out.append("\t".join(self.row_cells(iid)))
+        return out
+
+    def copy_rows(self, items: Iterable[str] | None = None, headers: bool = False) -> list[str]:
+        """Copie les lignes complètes (avec la ligne des en-têtes si ``headers``) ; la barre d'état le confirme."""
+        items = list(self.tree.selection() if items is None else items)
+        lines = self.lines(items, headers=headers) if items else []
+        if lines:
+            copy_text(self.tree, "\n".join(lines))
+            n = len(lines) - (1 if headers else 0)
+            notify_status(self.tree, tr("gui.copy.row_done") if n == 1 else tr("gui.copy.rows_done", n=n))
+        else:
+            notify_status(self.tree, tr("gui.copy.no_row"))
+        return lines
+
+    def copy_rows_with_headers(self) -> list[str]:
+        return self.copy_rows(headers=True)
+
+    def select_all(self) -> tuple[str, ...]:
+        """Sélectionne toutes les lignes de premier niveau."""
+        items = self.tree.get_children("")
+        self.tree.selection_set(items)
+        return items
+
+    def _on_select_all(self, _event=None) -> str:
+        self.select_all()
         return "break"
 
+    def _on_key(self, _event=None) -> str:
+        if self.rows:
+            self.copy_rows()
+        else:
+            self.copy()
+        return "break"
+
+    # ------------------------------------------------------------------ menu contextuel
     def menu_label(self) -> str:
         n = len(self.ids())
         return tr("gui.copy.ids", n=n) if n > 1 else tr("gui.copy.id")
 
+    def rows_label(self) -> str:
+        n = len(self.tree.selection())
+        return tr("gui.copy.rows", n=n) if n > 1 else tr("gui.copy.row")
+
     def update_menu(self) -> None:
-        """Article de copie à jour pour la sélection : nombre d'identifiants, grisé s'il n'y en a aucun."""
+        """Articles de copie à jour pour la sélection : nombres, grisés s'il n'y a rien à copier."""
+        has_ids = bool(self.ids())
         self.menu.entryconfigure(self.entry, label=self.menu_label(),
-                                 state="normal" if self.ids() else "disabled")
+                                 state="normal" if has_ids else "disabled")
+        if self.rows:
+            state = "normal" if self.tree.selection() else "disabled"
+            self.menu.entryconfigure(self.index["rows"], label=self.rows_label(), state=state)
+            self.menu.entryconfigure(self.index["headers"], state=state)
+            self.menu.entryconfigure(self.index["all"],
+                                     state="normal" if self.tree.get_children("") else "disabled")
 
     def select_row(self, event) -> str:
         """Ligne visée par un clic droit, sélectionnée si elle ne l'est pas ("" hors des lignes)."""
@@ -693,7 +799,7 @@ class ScrolledTree(ttk.Frame):
             self.tree.move(item, "", pos)
         self.sort_state = (column, descending)
         for cid, label, _w in self.columns:
-            arrow = (" ▼" if descending else " ▲") if cid == column else ""
+            arrow = SORT_ARROWS[1 if descending else 0] if cid == column else ""
             self.tree.heading(cid, text=label + arrow)
 
 

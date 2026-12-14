@@ -659,7 +659,7 @@ L'outil doit comparer l'analyse courante à un instantané et lister les éléme
 
 L'interface graphique doit être réalisée avec tkinter et comporter une barre de menus, une barre d'outils, des onglets de travail et une barre d'état indiquant le projet ouvert, la date de la dernière analyse et le nombre d'anomalies. Quand la fenêtre est plus basse que ne le demande le contenu de l'onglet affiché, un ascenseur vertical placé à droite de la fenêtre doit permettre de faire défiler ce contenu, aussi à la molette de la souris.
 
-Dans chaque vue qui présente des éléments (Éléments et son panneau des anomalies, Document, Couverture, Matrice, Conformité, Anomalies, Impact, essai d'un type), les identifiants des éléments sélectionnés doivent pouvoir être copiés dans le presse-papiers, par Ctrl+C et par le menu contextuel, à raison d'un identifiant par ligne. Dans chaque arborescence, un Ctrl-clic sur le signe d'ouverture d'un nœud (« + » ou « − ») doit déplier, ou replier, ce nœud, les nœuds de même niveau sous le même parent et tous leurs descendants ; sur un nœud de premier niveau, c'est donc tout l'arbre.
+Dans chaque vue qui présente des éléments (Éléments et son panneau des anomalies, Document, Couverture, Matrice, Conformité, Anomalies, Impact, essai d'un type), les identifiants des éléments sélectionnés doivent pouvoir être copiés dans le presse-papiers, par Ctrl+C et par le menu contextuel, à raison d'un identifiant par ligne ; dans les listes d'anomalies, Ctrl+C copie les lignes complètes (SP_REQTRACK_FR_0909_a). Dans chaque arborescence, un Ctrl-clic sur le signe d'ouverture d'un nœud (« + » ou « − ») doit déplier, ou replier, ce nœud, les nœuds de même niveau sous le même parent et tous leurs descendants ; sur un nœud de premier niveau, c'est donc tout l'arbre.
 
 [Source] BU_REQTRACK_0011
 
@@ -724,6 +724,8 @@ L'interface doit représenter graphiquement les documents du projet disposés en
 [Exigence] SP_REQTRACK_FR_0909_a : Vue des anomalies
 
 L'interface doit présenter les anomalies dans une liste triable et filtrable par sévérité et par document, avec navigation vers l'élément concerné.
+
+La liste doit admettre la sélection de plusieurs anomalies : une plage par un clic suivi d'un Maj-clic, des anomalies isolées par Ctrl-clic, toute la liste par Ctrl+A. Les anomalies sélectionnées doivent pouvoir être copiées dans le presse-papiers, par Ctrl+C et par le menu contextuel, en lignes complètes : toutes les colonnes affichées, séparées par des tabulations, une ligne par anomalie dans l'ordre d'affichage, de sorte qu'elles se collent dans un tableur ou un texte. Le menu contextuel doit aussi proposer la même copie précédée de la ligne des en-têtes de colonnes, et la copie des identifiants des éléments concernés.
 
 [Source] BU_REQTRACK_0011, BU_REQTRACK_0005
 
@@ -847,7 +849,7 @@ La liste des éléments doit signaler les anomalies de chaque élément :
 - sa ligne est colorée selon la plus grave : rouge pour une erreur, orange pour un avertissement ;
 - chaque document de la liste est coloré selon la plus grave des anomalies de ses éléments et de ses anomalies propres.
 
-Un panneau doit lister les anomalies des éléments sélectionnés, sélection multiple comprise, ou celles du document sélectionné ; un double clic sur une anomalie doit sélectionner l'élément concerné. Un filtre doit limiter la liste aux éléments qui ont au moins une anomalie. Une anomalie portée par un résultat de test d'un document modificateur doit être rattachée au cas de test que ce résultat complète.
+Un panneau doit lister les anomalies des éléments sélectionnés, sélection multiple comprise, ou celles du document sélectionné ; un double clic sur une anomalie doit sélectionner l'élément concerné. Ses anomalies se sélectionnent et se copient comme dans la vue des anomalies (SP_REQTRACK_FR_0909_a). Un filtre doit limiter la liste aux éléments qui ont au moins une anomalie. Une anomalie portée par un résultat de test d'un document modificateur doit être rattachée au cas de test que ce résultat complète.
 
 [Source] BU_REQTRACK_0005, BU_REQTRACK_0011
 
