@@ -17,7 +17,7 @@ Ce rapport consigne les résultats de l'exécution du plan PTU_REQTRACK. Il est 
 
 Rapport généré par REQTRACK à partir de « junit_unit.xml » le 2026-12-14.
 
-Version testée : 0.8.0. Campagne du 2026-12-14 : 416 essais pytest du répertoire `tests/unit` (416 réussis, 0 en échec, 0 non exécutés), Python 3.12.3 sous Linux. Un cas est PASS si tous ses essais réussissent, FAIL sinon (échec ou essai non exécuté), avec la justification.
+Version testée : 0.8.0. Campagne du 2026-12-14 : 421 essais pytest du répertoire `tests/unit` (421 réussis, 0 en échec, 0 non exécutés), Python 3.12.3 sous Linux. Un cas est PASS si tous ses essais réussissent, FAIL sinon (échec ou essai non exécuté), avec la justification.
 
 | Cas | PASS | FAIL |
 |---|---|---|
