@@ -638,7 +638,8 @@ MESSAGES: dict[str, str] = {
     "gui.type.title": "Type de document — {name}",
     "gui.type.new": "nouveau",
     "gui.type.page.general": "Général",
-    "gui.type.page.rules": "Références et attributs",
+    "gui.type.page.references": "Références",
+    "gui.type.page.attributes": "Attributs",
     "gui.type.page.trial": "Essai",
     "gui.type.page.structure": "Structure",
     "gui.type.heading": "Expression de titre",
@@ -681,6 +682,7 @@ MESSAGES: dict[str, str] = {
     "gui.type.yaml": "{what} : YAML invalide ({error})",
     "gui.type.mapping": "{what} : écrire un dictionnaire sur une ligne, par ex. {{clé: valeur}}",
     "gui.type.try": "Essayer sur un document…",
+    "gui.type.try_on": "Essayer sur {alias}",
     "gui.type.trying": "Analyse d'essai de {path}…",
     "gui.type.trial_done": "{count} élément(s) capturé(s), {headings} titre(s)",
     "gui.type.trial_error": "Essai en échec : {error}",
@@ -711,6 +713,14 @@ MESSAGES: dict[str, str] = {
     "gui.col.origin": "Origine",
     "gui.col.params": "Paramètres",
     "gui.btn.params": "Paramètres…",
+    "gui.btn.adapt": "Adapter le type…",
+    "gui.project.adapt_title": "Adapter le type {type}",
+    "gui.project.adapt_question": "Le type « {type} » est utilisé par {documents}.\n\n"
+                                  "Oui : l'adapter pour {alias} seulement, dans une copie nommée {copy}.\n"
+                                  "Non : l'adapter pour tous ces documents{note}.\n"
+                                  "Annuler : ne rien changer.",
+    "gui.project.adapt_library_note": " (copie dans le projet sous le même nom ; la bibliothèque n'est pas "
+                                      "modifiée)",
     "gui.btn.libraries": "Bibliothèques…",
     "gui.library.origin_project": "Projet",
     "gui.library.standard": "Standard",

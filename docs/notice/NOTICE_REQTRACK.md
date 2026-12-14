@@ -82,6 +82,11 @@ Les préférences (projets récents, taille de la fenêtre, dernier répertoire,
 `reqtrack.log` sont rangés dans le répertoire de configuration de l'utilisateur :
 `%APPDATA%\reqtrack` sous Windows, `~/.config/reqtrack` sous Linux.
 
+Quand la fenêtre est plus basse que l'onglet affiché, un ascenseur apparaît à droite : la
+molette fait défiler l'onglet, sauf au-dessus d'une liste, d'un texte ou d'un graphique, qui
+défilent eux-mêmes. Les listes gardent ainsi leur nombre de lignes. Les pages « Général »,
+« Références » et « Attributs » de l'éditeur de type ont le même ascenseur.
+
 ### 2.4 Thème de l'interface
 
 L'interface est dessinée par un thème moderne, `bootstrap-light` par défaut, fourni par la
@@ -142,6 +147,8 @@ analyse. Les boutons ont les effets suivants :
 
 - « Ajouter » et « Modifier… » ouvrent le dialogue ci-dessous ;
 - « Paramètres… » saisit les valeurs des paramètres d'un type générique (section 4.4) ;
+- « Adapter le type… » modifie le type du document, par exemple l'expression d'un attribut,
+  pour ce document seul ou pour tous ceux de ce type (section 4.3) ;
 - « Ouvrir » ouvre le document dans l'application associée du système, en lecture ;
 - « Voir les éléments » affiche ses éléments dans l'onglet Éléments.
 
@@ -160,7 +167,9 @@ de test déclarés comme modificateurs (section 10.2).
 Un lien s'ajoute en choisissant le document aval, la nature du lien (`couvre`, `vérifie`,
 `résultat` ou une nature libre) et le document amont, puis en cliquant sur « Ajouter ». Le
 document aval est celui qui **cite** : la conception (aval) couvre la spécification (amont), le
-plan d'essais (aval) vérifie la conception (amont).
+plan d'essais (aval) vérifie la conception (amont). Les trois listes du formulaire s'ouvrent
+vers le haut, pour rester visibles au bas de la fenêtre ; faute de place au-dessus, elles
+s'ouvrent dessous.
 
 ### 4.3 Types de documents
 
@@ -187,15 +196,28 @@ Le voyant placé devant chaque expression est vert si elle est valide, gris si e
 rouge en cas d'erreur, avec le message et la position de l'erreur. Les cases I, M, D, V et A
 activent les options `IGNORECASE`, `MULTILINE`, `DOTALL`, `VERBOSE` et `ASCII`.
 
-La page **Références et attributs** décrit :
+La page **Références** décrit les références vers l'amont : expression avec le groupe `refs`,
+et « Élément de liste » pour découper une liste d'identifiants.
 
-- les références vers l'amont : expression avec le groupe `refs`, et « Élément de liste » pour
-  découper une liste d'identifiants ;
-- les attributs : expression avec le groupe `value`, valeurs multiples et séparateur.
+![Éditeur de type, page Références](captures/04_type_references.png)
 
-Le bouton « Appliquer » enregistre la règle sélectionnée.
+La page **Attributs** décrit les attributs : expression avec le groupe `value`, valeurs
+multiples et séparateur.
 
-![Éditeur de type, page Références et attributs](captures/04_type_regles.png)
+Sur ces deux pages, comme pour les lignes ignorées et les paramètres, la liste des règles est
+suivie du formulaire de la règle choisie :
+
+- choisir une ligne charge sa règle dans le formulaire ; un double clic place en plus le curseur
+  dans le champ « Expression » ;
+- une modification est gardée sans « Appliquer » : elle est appliquée dès que l'on choisit une
+  autre ligne ou que l'on clique OK. Si elle est invalide, le message s'affiche sous le
+  formulaire et la ligne reste choisie ;
+- « Dupliquer » copie la règle choisie juste après elle, sous le nom `<nom>_copie`, prêt à être
+  changé : c'est le moyen le plus simple d'écrire une variante d'une règle ;
+- « Ajouter » crée une nouvelle règle à partir du formulaire, sans modifier la règle choisie ;
+- « Supprimer », « Monter » et « Descendre » agissent sur la règle choisie.
+
+![Éditeur de type, page Attributs : attribut dupliqué, copie prête à être modifiée](captures/04_type_attributs.png)
 
 La page **Paramètres** déclare les paramètres d'un type générique (section 4.4).
 
@@ -205,7 +227,26 @@ le plus rapide de mettre au point un type.
 
 ![Éditeur de type, page Essai : six composants capturés dans le PDF et le plan obtenu](captures/05_type_essai.png)
 
-Le bouton OK reste refusé tant qu'une expression est invalide ou qu'un nom manque.
+Le bouton OK reste refusé tant qu'une expression est invalide ou qu'un nom manque ; la page en
+cause est alors affichée.
+
+**Adapter le type d'un document.** Pour changer une règle du type d'un document précis, par
+exemple l'expression d'un attribut que son auteur écrit autrement, sélectionner le document
+dans l'onglet Projet, puis « Adapter le type… ». Si d'autres documents utilisent ce type,
+REQTRACK demande la portée du changement :
+
+- « Oui » : pour ce document seul. Le type est copié sous un nouveau nom, par exemple
+  `RAPPORT_TEST_BALISE_RTA`, et seul ce document utilise la copie ;
+- « Non » : pour tous les documents de ce type. Un type de bibliothèque est copié dans le
+  projet sous le même nom (section 4.4) ; la bibliothèque n'est pas modifiée ;
+- « Annuler » : rien ne change.
+
+L'éditeur s'ouvre sur la page « Attributs », avec l'attribut du verdict choisi s'il existe,
+sinon le premier attribut. La page « Essai » propose « Essayer sur » suivi de l'alias du document,
+pour vérifier la capture sur le document lui-même, avec ses paramètres. À la validation, le
+projet est marqué modifié ; le document, lui, n'est jamais modifié.
+
+![Adapter le type du rapport RTA : copie propre au document, ouverte sur l'attribut du verdict](captures/05e_adapter_type.png)
 
 ### 4.4 Types et vérifications partagés : bibliothèques
 
@@ -944,6 +985,10 @@ La vérification `VERDICT_RECONNU` signale un verdict absent ou une réponse non
 exemple « Peut-être »), en rappelant les réponses admises. Une réponse non admise compte comme
 « non exécuté ». `JUSTIFICATION_ECHEC` exige une justification pour toute réponse qui vaut
 échec (« NC », « Non conforme », « NOK »…).
+
+Si la ligne du verdict a une autre forme que `[balise] réponse`, par exemple « Verdict global :
+Conforme », l'expression de l'attribut `verdict` se change par « Adapter le type… » du rapport
+(section 4.3), pour ce rapport seul.
 
 Le statut de vérification des exigences se calcule ensuite à partir de ces résultats, puis se
 propage vers l'amont : SDD → SDS → SRS → besoin. Ce statut vaut :

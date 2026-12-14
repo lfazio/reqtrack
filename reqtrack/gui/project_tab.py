@@ -24,7 +24,7 @@ from .base import Tab
 from .doctype_editor import DocTypeEditor
 from .library_dialog import LibrariesDialog
 from .widgets import KO_COLOR, PAD, Debouncer, FormDialog, ParamDialog, ScrolledTree, document_filetypes, \
-    portable_path
+    open_upward, portable_path, unique_name
 
 TEMPLATE_TYPES = (("Word", "*.docx *.dotx"), ("*", "*"))
 
@@ -46,16 +46,6 @@ def type_param_specs(dt: DocType) -> list[ParamSpec]:
     """Paramètres d'un type présentés au formulaire (``TypeParam`` → ``ParamSpec``)."""
     return [ParamSpec(p.name, "str", p.required, p.default, label=p.description or p.name)
             for p in dt.params.values()]
-
-
-def unique_name(base: str, existing) -> str:
-    existing = set(existing)
-    if base not in existing:
-        return base
-    n = 2
-    while f"{base}_{n}" in existing:
-        n += 1
-    return f"{base}_{n}"
 
 
 class ProjectTab(Tab):
@@ -110,7 +100,7 @@ class ProjectTab(Tab):
     def _buttons(self, parent, items) -> ttk.Frame:
         frame = ttk.Frame(parent)
         for key, func in items:
-            ttk.Button(frame, text=tr(f"gui.btn.{key}"), command=func).pack(side="top", fill="x", pady=1)
+            ttk.Button(frame, text=tr(f"gui.btn.{key}"), command=func).pack(side="top", fill="x", pady=(0, 1))
         return frame
 
     def _build_documents(self, parent) -> ttk.LabelFrame:
@@ -120,10 +110,11 @@ class ProjectTab(Tab):
                 ("state", tr("gui.col.state"), 160), ("modifies", tr("gui.col.modifies"), 80),
                 ("params", tr("gui.col.params"), 200)]
         self._buttons(box, (("add", self.on_add_document), ("edit", self.on_edit_document),     # placés d'abord :
-                            ("params", self.on_document_params), ("remove", self.on_remove_document),  # toujours visibles
-                            ("open", self.on_open_document), ("show", self.on_show_document))
+                            ("params", self.on_document_params), ("adapt", self.on_adapt_type),    # toujours visibles
+                            ("remove", self.on_remove_document), ("open", self.on_open_document),
+                            ("show", self.on_show_document))
                       ).pack(side="right", fill="y", padx=(PAD, 0))
-        self.documents = ScrolledTree(box, cols, height=8)
+        self.documents = ScrolledTree(box, cols, height=7)
         self.documents.pack(side="left", fill="both", expand=True)
         self.documents.tree.bind("<Double-1>", lambda _e: self.on_edit_document())
         return box
@@ -143,6 +134,7 @@ class ProjectTab(Tab):
             combo = ttk.Combobox(form, textvariable=self.link_vars[key], state="readonly", width=7,
                                  values=LINK_KINDS if key == "kind" else ())
             combo.grid(row=0, column=i, padx=1, sticky="ew")
+            open_upward(combo)                       # formulaire en bas de la fenêtre : liste vers le haut
             form.columnconfigure(i, weight=1)
             self.link_combos[key] = combo
         ttk.Button(form, text=tr("gui.btn.add"), command=self.on_add_link).grid(row=0, column=3, padx=PAD)
@@ -474,6 +466,61 @@ class ProjectTab(Tab):
         self._changed()
         return dt.name
 
+    def type_users(self, name: str) -> list[str]:
+        """Alias des documents qui utilisent le type ``name``."""
+        return [d.alias for d in self.project.documents if d.type == name]
+
+    def adapted_type(self, alias: str, only_this: bool = True) -> DocType:
+        """Copie de travail du type du document ``alias``, à adapter puis à enregistrer par
+        ``adapt_document_type``. Pour ce document seul, si d'autres documents utilisent le type, la copie
+        reçoit un nouveau nom ``<type>_<alias>`` ; sinon elle garde le nom du type."""
+        doc = self.project.document(alias)
+        dt = libs.find_type(self.project, doc.type)
+        if dt is None:
+            raise ValueError(tr("val.type_unknown", type=doc.type))
+        dt = copy.deepcopy(dt)
+        if only_this and len(self.type_users(doc.type)) > 1:
+            dt.name = unique_name(f"{doc.type}_{alias}", libs.available_types(self.project))
+        return dt
+
+    def adapt_document_type(self, alias: str, dt: DocType, only_this: bool = True) -> str:
+        """Enregistre ``dt``, type adapté du document ``alias`` : pour ce document seul (nouveau type du
+        projet) ou pour tous les documents de son type (type du projet remplacé, ou type de bibliothèque
+        copié dans le projet, qu'il masque). Rend le nom du type."""
+        doc = self.project.document(alias)
+        old = doc.type
+        users = self.type_users(old)
+        targets = [alias] if only_this and len(users) > 1 else users
+        if targets == users and self.is_project_type(old):
+            self.replace_type(old, dt)
+            return dt.name
+        if dt.name in self.project.doc_types or (len(targets) < len(users) and dt.name == old):
+            raise ValueError(tr("gui.type.exists", name=dt.name))
+        self.project.doc_types[dt.name] = dt
+        for d in self.project.documents:
+            if d.alias in targets:
+                d.type = dt.name
+        self._changed()
+        return dt.name
+
+    def adapt_type_editor(self, alias: str, only_this: bool = True, modal: bool = True) -> DocTypeEditor:
+        """Éditeur ouvert sur la copie de travail du type du document, page « Attributs », avec
+        l'attribut du verdict choisi s'il existe, sinon le premier attribut."""
+        doc = self.project.document(alias)
+        dt = self.adapted_type(alias, only_this)
+        if dt.name == doc.type:                  # même nom : seul l'ancien type peut porter ce nom
+            others = [n for n in self.project.doc_types if n != doc.type]
+        else:                                    # copie propre au document : aucun nom déjà pris
+            others = [*self.project.doc_types, doc.type]
+        editor = DocTypeEditor(self, dt, others, self.project, self.app.dialogs, modal=modal, document=doc)
+        names = [a.name for a in dt.attributes]
+        if names:
+            editor.show_rule(editor.attributes, names.index(dt.verdict_attribute)
+                             if dt.verdict_attribute in names else 0)
+        else:
+            editor.pages.select(editor.rule_lists[editor.attributes])
+        return editor
+
     def remove_type(self, name: str) -> None:
         """Retire un type du projet ; s'il masquait un type de bibliothèque, ce dernier reprend sa place."""
         if not self.is_project_type(name):
@@ -593,6 +640,30 @@ class ProjectTab(Tab):
         params = self.ask_params(doc.type, doc.params)
         if params is not None:
             self._guarded(lambda: self.update_document(alias, params=params))
+
+    def on_adapt_type(self) -> None:
+        alias = self._selected(self.documents)
+        if alias is None:
+            return
+        doc = self.project.document(alias)
+        users = self.type_users(doc.type)
+        only_this = True
+        if len(users) > 1:
+            copy_name = unique_name(f"{doc.type}_{alias}", libs.available_types(self.project))
+            note = "" if self.is_project_type(doc.type) else tr("gui.project.adapt_library_note")
+            answer = self.app.dialogs.ask_yes_no_cancel(
+                self, tr("gui.project.adapt_title", type=doc.type),
+                tr("gui.project.adapt_question", type=doc.type, documents=", ".join(users), alias=alias,
+                   copy=copy_name, note=note))
+            if answer is None:
+                return
+            only_this = bool(answer)
+        editor = self._guarded(self.adapt_type_editor, alias, only_this)
+        if editor is None:
+            return
+        dt = editor.show()
+        if dt is not None:
+            self._guarded(self.adapt_document_type, alias, dt, only_this)
 
     def on_remove_document(self) -> None:
         alias = self._selected(self.documents)

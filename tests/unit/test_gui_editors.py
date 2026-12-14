@@ -1,6 +1,7 @@
 """TU_REQTRACK_0360_a — éditeurs : projet, types de documents, vérifications, ``RegexField``
 (SDD_REQTRACK_FR_0440_a, SDD_REQTRACK_FR_0450_a, SDD_REQTRACK_FR_0460_a)."""
 import re
+from types import SimpleNamespace
 
 import pytest
 
@@ -17,6 +18,7 @@ from reqtrack.gui.doctype_editor import flow_mapping, inline_mapping  # noqa: E4
 from reqtrack.gui.project_tab import portable_path, unique_name              # noqa: E402
 from reqtrack.extractors import supported_extensions                         # noqa: E402
 from reqtrack.gui.app import JUNIT_TYPES, MARKDOWN_TYPES                     # noqa: E402
+from reqtrack.gui import widgets                                             # noqa: E402
 from reqtrack.gui.report_wizard import LOGO_TYPES, OUTPUT_TYPES              # noqa: E402
 from reqtrack.gui.widgets import (GREY, KO_COLOR, OK_COLOR, Dialogs, FormDialog, ParamDialog,  # noqa: E402
                                   ParamForm, RegexField, document_filetypes, regex_error, split_list)
@@ -27,6 +29,7 @@ from reqtrack.i18n import tr                                                 # n
 def test_TU_REQTRACK_0360_a_helpers(tmp_path):
     assert unique_name("SRS", ["UP"]) == "SRS"
     assert unique_name("SRS", ["SRS", "SRS_2"]) == "SRS_3"
+    assert unique_name is widgets.unique_name                             # ré-exporté par l'onglet Projet
     (tmp_path / "sous").mkdir()
     assert portable_path(tmp_path / "sous" / "a.md", tmp_path) == "sous/a.md"
     assert portable_path("sous/a.md", tmp_path) == "sous/a.md"            # relatif : au projet, pas au répertoire courant
@@ -273,16 +276,62 @@ def test_TU_REQTRACK_0360_a_doctype_editor_validation(mini_app):
 
 def test_TU_REQTRACK_0360_a_doctype_editor_layout(mini_app):
     editor = mini_app.tab("project").type_editor("REQ", modal=False)
-    general, rules, params, structure, _trial = editor.pages.tabs()
-    assert str(editor.ignore_lines.master) == general            # lignes ignorées : page Général
-    assert str(editor.references.master) == rules and str(editor.attributes.master) == rules
+    general, references, attributes, params, structure, _trial = editor.pages.tabs()
+    assert [editor.pages.tab(i, "text") for i in range(6)] == [
+        tr(f"gui.type.page.{k}") for k in ("general", "references", "attributes", "params", "structure", "trial")]
+    views = editor.page_views                                     # pages à ascenseur
+    assert [str(views[k]) for k in ("general", "references", "attributes")] == [general, references, attributes]
+    assert editor.ignore_lines.master is views["general"].content  # lignes ignorées : page Général
+    assert editor.references.master is views["references"].content
+    assert editor.attributes.master is views["attributes"].content
     assert str(editor.params.master) == params
     assert str(editor.numbering_field.master) == structure and str(editor.heading_field.master) == structure
-    for page in range(5):                                         # à la taille par défaut, boutons visibles
+    for page in range(6):                                         # à la taille par défaut, boutons visibles
         editor.pages.select(page)
         editor.update()
         assert editor.buttons.winfo_ismapped()
         assert editor.buttons.winfo_y() + editor.buttons.winfo_height() <= editor.winfo_height()
+    for key, lst in (("references", editor.references), ("attributes", editor.attributes)):
+        editor.pages.select(views[key])                           # 980 × 720 : liste et formulaire sans ascenseur
+        editor.update()
+        assert not views[key].scrolling and lst.form.winfo_ismapped()
+        assert int(lst.view.tree.cget("height")) == 8
+    # fenêtre basse : les pages défilent ; choisir un attribut amène son formulaire en vue
+    editor.geometry("980x380")
+    editor.pages.select(0)
+    editor.update()
+    assert views["general"].scrolling and views["general"].vbar.winfo_ismapped()
+    editor.pages.select(views["attributes"])
+    editor.update()
+    view, attrs = views["attributes"], editor.attributes
+    assert view.scrolling and view.canvas.yview()[0] == 0
+
+    def shown(widget) -> bool:
+        top = view.canvas.winfo_rooty()
+        return top <= widget.winfo_rooty() and widget.winfo_rooty() + widget.winfo_height() <= top + view.canvas.winfo_height()
+
+    assert not shown(attrs.form)
+    attrs.view.tree.selection_set("1")
+    editor.update()
+    assert attrs.name.get() == attrs.items[1].name and shown(attrs.form) and view.canvas.yview()[0] > 0
+    first = view.canvas.yview()[0]
+    view.see(attrs.form)                                          # déjà visible : rien ne bouge
+    assert view.canvas.yview()[0] == first
+    view.see(attrs.view)                                          # au-dessus : remonte jusqu'à lui
+    editor.update()
+    assert shown(attrs.view) and view.canvas.yview()[0] < first
+    view.canvas.yview_moveto(0)                                   # double clic : formulaire en vue, curseur
+    editor.update()                                               # dans le champ Expression
+    assert not shown(attrs.form)
+    assert attrs.edit(1) is True
+    editor.update()
+    assert shown(attrs.form) and str(editor.focus_lastfor()) == str(attrs.pattern.entry)
+    # un message d'erreur agrandit la page : la zone de défilement suit
+    height = view.wanted_height()
+    attrs.pattern.set("(")
+    attrs.pattern.validate()
+    editor.update()
+    assert view.wanted_height() > height and view.canvas.cget("scrollregion").split()[-1] == str(view.wanted_height())
     editor.cancel()
 
 
@@ -324,6 +373,86 @@ def test_TU_REQTRACK_0360_a_doctype_editor_rule_lists(mini_app):
     attrs.items.append(AttributeRule("cassé", RegexSpec(r"(?P<valeur>x)")))
     assert any(e.endswith(tr("rule.group_missing", group="value")) for e in editor.errors())
     assert editor.ok() is False
+
+
+def test_TU_REQTRACK_0360_a_rule_list_duplicate_and_pending(mini_app):
+    editor = mini_app.tab("project").type_editor("REQ", modal=False)
+    refs, attrs, ignore, params = editor.references, editor.attributes, editor.ignore_lines, editor.params
+    # formulaire vierge : voyant gris, aucun message ; ajouter une règle vide reste refusé
+    assert refs.current is None and not refs.pending()
+    assert not refs.pattern.message.winfo_ismapped() and refs.pattern.indicator.cget("fg") == GREY
+    assert not refs.pattern.valid and refs.pattern.message.cget("text") == ""
+    refs.name.set("vide")
+    assert refs.add() is False and refs.message.cget("text") == tr("gui.regex.empty")
+
+    # Dupliquer : copie placée juste après l'original, choisie, nom prêt à être changé
+    original = attrs.items[0]
+    editor.pages.select(2)                                                # page « Attributs » affichée
+    editor.update()
+    assert attrs.duplicate(0) == 1
+    assert [a.name for a in attrs.items] == ["justification", "justification_copie", "derivee"]
+    assert attrs.items[1].pattern == original.pattern and attrs.items[1] is not original
+    assert attrs.current == 1 and attrs.selected() == 1 and attrs.name.get() == "justification_copie"
+    assert str(editor.focus_lastfor()) == str(attrs.name_entry) and attrs.name_entry.selection_present()
+    assert attrs.duplicate(0) == 1 and attrs.items[1].name == "justification_copie_2"
+    attrs.remove(1)
+    assert [a.name for a in attrs.items] == ["justification", "justification_copie", "derivee"]
+    assert ignore.add(RegexSpec(r"^Page \d+$")) is True                   # ligne ignorée : copie à l'identique
+    assert ignore.duplicate(0) == 1 and ignore.items[1] == ignore.items[0]
+    params.name.set("balise")
+    params.required.set(False)
+    params.default.set("R")
+    assert params.add() is True and params.duplicate(0) == 1
+    assert [p.name for p in params.items] == ["balise", "balise_copie"]
+    params.description.set("Variante")                                   # pas de doublon refusé à tort
+    assert params.commit() is True and params.items[1].description == "Variante"
+
+    # modification gardée au changement de ligne, sans « Appliquer »
+    attrs.select(1)
+    attrs.pattern.set(r"^\[J2\]\s*(?P<value>.+?)\s*$")
+    assert attrs.pending()
+    attrs.view.tree.selection_set("2")
+    editor.update()                                                       # ligne choisie à la souris
+    assert attrs.current == 2 and attrs.name.get() == "derivee"
+    assert attrs.items[1].pattern.pattern == r"^\[J2\]\s*(?P<value>.+?)\s*$" and not attrs.pending()
+    assert attrs.items[0] == original                                     # l'original est intact
+    # modification invalide : message, ancienne ligne resélectionnée, saisie conservée
+    attrs.name.set("")
+    assert attrs.select(0) is False
+    editor.update()
+    assert attrs.current == 2 and attrs.selected() == 2 and attrs.name.get() == ""
+    assert attrs.message.cget("text") == tr("gui.type.name_missing") and attrs.items[2].name == "derivee"
+    # OK refusé : page « Attributs » affichée, message « Attributs : … »
+    editor.pages.select(0)
+    assert editor.ok() is False
+    assert editor.pages.index("current") == 2
+    assert editor.error_label.cget("text") == f"{tr('gui.type.attributes')} : {tr('gui.type.name_missing')}"
+    attrs.name.set("derivee_v2")
+    # « Ajouter » depuis une ligne modifiée : nouvelle règle, original inchangé
+    assert attrs.add() is True and attrs.current == 3
+    assert [a.name for a in attrs.items] == ["justification", "justification_copie", "derivee", "derivee_v2"]
+    # double clic : la ligne est chargée et le curseur va dans le champ Expression
+    attrs.view.tree.see("0")
+    editor.pages.select(2)
+    editor.update()
+    x, y, _w, h = attrs.view.tree.bbox("0", "#1")
+    assert attrs.view.tree.bind("<Double-1>")                             # liaison du double clic
+    assert attrs._on_double(SimpleNamespace(y=y + h // 2)) == "break"
+    assert attrs._on_double(SimpleNamespace(y=10_000)) is None            # hors des lignes : rien
+    editor.update()
+    assert attrs.current == 0 and str(editor.focus_lastfor()) == str(attrs.pattern.entry)
+    editor.pages.select(3)
+    editor.update()
+    assert params.edit(0) and str(editor.focus_lastfor()) == str(params.name_entry)
+    # OK enregistre la modification non appliquée
+    attrs.select(1)
+    attrs.split.set(r"[,;]")
+    assert editor.ok() is True
+    dt = editor.result
+    assert [a.name for a in dt.attributes] == ["justification", "justification_copie", "derivee", "derivee_v2"]
+    assert dt.attributes[1].split == r"[,;]" and dt.attributes[1].pattern.pattern == r"^\[J2\]\s*(?P<value>.+?)\s*$"
+    assert dt.attributes[0] == original and list(dt.params) == ["balise", "balise_copie"]
+    assert dt.ignore_lines == [RegexSpec(r"^Page \d+$")] * 2
 
 
 def test_TU_REQTRACK_0360_a_doctype_editor_trial(mini_app, pump):
@@ -560,3 +689,53 @@ def test_TU_REQTRACK_0360_a_file_choosers(mini_app, tk_root):
     assert wizard.browse("output", "Sortie") == ""
     assert calls[-1]["kind"] == "save" and calls[-1]["filetypes"] == list(OUTPUT_TYPES)
     wizard.destroy()
+
+
+# --------------------------------------------------------------------------- listes ouvertes vers le haut
+def posted(combo):
+    """Ouvre la liste de ``combo`` puis rend (haut, bas) de la liste à l'écran ; la liste est refermée."""
+    combo.tk.call("ttk::combobox::Post", combo)
+    combo.update()
+    popdown = combo.tk.call("ttk::combobox::PopdownWindow", combo)
+    top = int(combo.tk.call("winfo", "rooty", popdown))
+    bottom = top + int(combo.tk.call("winfo", "height", popdown))
+    combo.tk.call("ttk::combobox::Unpost", combo)
+    combo.update()
+    return top, bottom
+
+
+def test_TU_REQTRACK_0360_a_link_lists_open_upward(mini_app):
+    import tkinter as tk
+    from reqtrack.gui.widgets import open_upward, opens_upward
+    app = mini_app
+    app.geometry("960x700+0+40")
+    app.select_tab("project")
+    app.update()
+    app.main_view.scroll(100)                             # formulaire des liens visible
+    app.update()
+    combos = app.tab("project").link_combos
+    for combo in combos.values():
+        assert opens_upward(combo) and combo.cget("values")
+        top, bottom = posted(combo)
+        assert bottom <= combo.winfo_rooty() and top >= 0, (top, bottom, combo.winfo_rooty())
+    # pas de place au-dessus dans l'écran : la liste s'ouvre dessous
+    near_top = tk.Toplevel(app)
+    near_top.geometry("+0+0")
+    combo = open_upward(ttk.Combobox(near_top, values=[f"V{i}" for i in range(12)]))
+    combo.pack()
+    near_top.update()
+    top, _ = posted(combo)
+    assert top >= combo.winfo_rooty() + combo.winfo_height()
+    # liste non marquée (autre dialogue) : placement de Tk, dessous
+    plain = ttk.Combobox(near_top, values=["A", "B"])
+    plain.pack()
+    near_top.update()
+    assert not opens_upward(plain)
+    top, _ = posted(plain)
+    assert top >= plain.winfo_rooty() + plain.winfo_height()
+    open_upward(plain)                                    # redéfinition faite une seule fois par interpréteur
+    assert opens_upward(plain)
+    name = str(plain)
+    plain.destroy()                                       # marque retirée avec le widget
+    assert not int(app.tk.eval(f"info exists {{::reqtrack::upward({name})}}"))
+    near_top.destroy()

@@ -573,8 +573,9 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 
 1. Ouvrir le projet, lancer l'analyse sans cache, faire défiler un onglet et redimensionner la fenêtre pendant l'analyse.
 2. Relancer puis annuler l'analyse.
+3. Réduire la fenêtre à sa taille minimale, puis faire défiler l'onglet Projet par l'ascenseur de droite et par la molette.
 
-[Résultat attendu] Menus, barre d'outils, onglets et barre d'état présents ; progression affichée ; interface réactive ; l'annulation rend la main sans modifier les résultats précédents.
+[Résultat attendu] Menus, barre d'outils, onglets et barre d'état présents ; progression affichée ; interface réactive ; l'annulation rend la main sans modifier les résultats précédents ; l'ascenseur fait apparaître le bas de l'onglet, listes comprises.
 
 [Test] TV_REQTRACK_0280_a : Éditeurs de projet, de types et de vérifications
 
@@ -589,8 +590,10 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 1. Ajouter deux documents par le bouton « Ajouter » et son sélecteur de fichier, puis changer le fichier d'un document par « … » ; ajouter un type par document, un lien et une vérification par l'IHM.
 2. Saisir une expression invalide dans l'éditeur de type puis la corriger ; essayer le type sur un document.
 3. Enregistrer et relire le YAML.
+4. Ouvrir une liste déroulante du formulaire des liens.
+5. Dans l'éditeur d'un type, page « Attributs », dupliquer un attribut, modifier l'expression de la copie sans « Appliquer », valider ; enregistrer et relire le YAML.
 
-[Résultat attendu] Toutes les opérations sont réalisables sans éditer le YAML ; le sélecteur de fichier s'ouvre sur le dossier du projet (ou celui du fichier courant pour « … »), filtré sur les documents pris en charge, et le chemin choisi est enregistré relatif au projet ; l'expression invalide est signalée immédiatement et bloque la validation ; l'essai affiche les éléments capturés.
+[Résultat attendu] Toutes les opérations sont réalisables sans éditer le YAML ; la liste des liens s'ouvre au-dessus de son champ ; la copie de l'attribut, nommée `<nom>_copie`, est placée juste après l'original et enregistrée avec l'expression modifiée, l'original restant inchangé ; le sélecteur de fichier s'ouvre sur le dossier du projet (ou celui du fichier courant pour « … »), filtré sur les documents pris en charge, et le chemin choisi est enregistré relatif au projet ; l'expression invalide est signalée immédiatement et bloque la validation ; l'essai affiche les éléments capturés.
 
 [Test] TV_REQTRACK_0290_a : Vues d'analyse
 
@@ -687,8 +690,9 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 2. Ajouter un document d'un type générique et saisir ses paramètres ; essayer le type depuis l'éditeur avec des valeurs.
 3. Ajouter une vérification depuis la bibliothèque et redéfinir sa sévérité ; analyser.
 4. Copier dans le projet un type de bibliothèque puis le modifier ; exporter les types et vérifications du projet vers une nouvelle bibliothèque.
+5. Adapter, par « Adapter le type… », le type d'un document qui le partage avec un autre, pour ce document seul : l'éditeur s'ouvre sur la page « Attributs » ; modifier l'expression d'un attribut, essayer le type sur le document, valider ; analyser.
 
-[Résultat attendu] Toutes les opérations sont réalisables sans éditer le YAML ; les origines, paramètres et redéfinitions sont affichés ; l'analyse utilise les valeurs saisies ; la bibliothèque exportée est relisible ; captures d'écran jointes.
+[Résultat attendu] Toutes les opérations sont réalisables sans éditer le YAML ; les origines, paramètres et redéfinitions sont affichés ; l'analyse utilise les valeurs saisies ; la bibliothèque exportée est relisible ; le type adapté ne vaut que pour son document ; captures d'écran jointes.
 
 [Test] TV_REQTRACK_0500_a : Vue Document
 

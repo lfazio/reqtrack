@@ -37,7 +37,7 @@ from .regex_tab import RegexTab
 from .reports_tab import ReportsTab
 from . import theme
 from .vcycle_tab import VCycleTab
-from .widgets import PAD, Dialogs, FormDialog
+from .widgets import PAD, Dialogs, FormDialog, VScrollFrame
 from .worker import AnalysisWorker, TaskWorker
 
 TAB_CLASSES = (ProjectTab, DashboardTab, ChecksTab, ElementsTab, DocumentTab, CoverageTab, MatrixTab,
@@ -175,18 +175,21 @@ class App(tk.Tk):
         ttk.Label(bar, text=tr("gui.readonly_notice"), foreground="#555").pack(side="right")
 
     def _build_notebook(self) -> None:
-        self.notebook = ttk.Notebook(self)
-        self.notebook.pack(fill="both", expand=True, padx=PAD, pady=PAD)
+        # onglets dans un contenu à ascenseur : une fenêtre plus basse que l'onglet affiché le fait défiler
+        self.main_view = VScrollFrame(self, min_height=self.content_height)
+        self.main_view.pack(fill="both", expand=True, padx=(PAD, 0), pady=PAD)
+        self.notebook = ttk.Notebook(self.main_view.canvas)
         self.tabs: dict[str, object] = {}
         for cls in TAB_CLASSES:
             tab = cls(self.notebook, self)
             self.notebook.add(tab, text=tr(cls.title_key))
             self.tabs[cls.key] = tab
         self.notebook.bind("<<NotebookTabChanged>>", self._on_tab_changed)
+        self.main_view.set_content(self.notebook)
 
     def _build_statusbar(self) -> None:
         bar = ttk.Frame(self, padding=(PAD, 0, PAD, PAD))
-        bar.pack(side="bottom", fill="x", before=self.notebook)
+        bar.pack(side="bottom", fill="x", before=self.main_view)
         ttk.Label(bar, textvariable=self.status_var, anchor="w").pack(side="left", fill="x", expand=True)
         ttk.Label(bar, textvariable=self.summary_var, anchor="e").pack(side="left", padx=PAD)
         self.progress = ttk.Progressbar(bar, variable=self.progress_var, maximum=100, length=200)
@@ -201,11 +204,25 @@ class App(tk.Tk):
         return next(k for k, t in self.tabs.items() if t is widget)
 
     def select_tab(self, key: str) -> None:
+        # contenu ajusté à l'onglet avant de l'afficher : il est placé d'emblée à sa largeur définitive
+        self.main_view.relayout(self.content_height(self.tabs[key]))
         self.notebook.select(self.tabs[key])
         self._refresh_if_stale(key)
 
     def _on_tab_changed(self, _event=None) -> None:
+        self.main_view.relayout()                # avant l'affichage de l'onglet : largeur définitive
         self._refresh_if_stale(self.current_tab())
+        self.main_view.schedule()                # hauteur demandée après rafraîchissement
+
+    def content_height(self, shown=None) -> int:
+        """Hauteur demandée par l'onglet ``shown`` (par défaut l'onglet affiché), barre des onglets comprise :
+        l'ascenseur apparaît au-delà."""
+        tabs = [self.nametowidget(t) for t in self.notebook.tabs()]
+        if not tabs:
+            return self.notebook.winfo_reqheight()
+        shown = shown or self.nametowidget(self.notebook.select())
+        bar = self.notebook.winfo_reqheight() - max(t.winfo_reqheight() for t in tabs)
+        return shown.winfo_reqheight() + max(bar, 0)
 
     def _refresh_if_stale(self, key: str) -> None:
         if key in self._stale:
@@ -271,6 +288,7 @@ class App(tk.Tk):
             tab.set_project(project)
         self.refresh_views()
         self._update_title()
+        self.main_view.schedule()
 
     def mark_modified(self, modified: bool = True) -> None:
         self.modified = modified
@@ -375,6 +393,7 @@ class App(tk.Tk):
         """Applique un thème de l'interface sans redémarrage et l'enregistre dans les préférences."""
         applied = theme.apply_theme(self, name)
         self.theme_var.set(applied)
+        self.main_view.schedule()
         self.prefs.theme = applied
         self._save_prefs()
         self.set_status(tr("gui.theme.applied", theme=tr("gui.theme.standard") if applied == theme.STANDARD

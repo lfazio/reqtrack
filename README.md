@@ -405,7 +405,10 @@ casse et les espaces répétés sont ignorés. `VERDICT_RECONNU` signale une ré
 Dans l'interface, le bouton « Bibliothèques… » de l'onglet Projet déclare et ordonne les
 bibliothèques. La liste des types indique l'origine de chacun. « Modifier… » sur un type de
 bibliothèque propose de le copier dans le projet pour l'adapter. « Paramètres… » saisit les
-valeurs d'un document. L'éditeur de type a une page Paramètres, et son essai accepte des
+valeurs d'un document. « Adapter le type… » modifie le type d'un document, par exemple
+l'expression d'un attribut : pour ce document seul (copie nommée `<type>_<alias>`) ou pour
+tous les documents de ce type ; un type de bibliothèque est alors copié dans le projet, et la
+bibliothèque n'est pas modifiée. L'éditeur de type a une page Paramètres, et son essai accepte des
 valeurs. L'onglet Vérifications ajoute une vérification « Depuis une bibliothèque… », la
 redéfinit ou la copie dans le projet. « Exporter vers une bibliothèque… » (menu Outils) écrit
 les types du projet et, sur demande, ses vérifications devenues génériques.
@@ -420,7 +423,7 @@ reqtrack-gui [PROJET]
 
 | Onglet | Contenu |
 |---|---|
-| Projet | Informations, documents (état de la dernière analyse, ouverture par le système), liens, types de documents (éditeur avec validation des expressions à la frappe et essai sur un document), import et export de types ; modèle de rapport par défaut (Parcourir, « Créer un modèle… », Ouvrir) avec son résumé. |
+| Projet | Informations, documents (état de la dernière analyse, ouverture par le système, « Adapter le type… »), liens (listes ouvertes vers le haut), types de documents (éditeur avec validation des expressions à la frappe et essai sur un document ; pages Général, Références, Attributs, Paramètres, Structure et Essai ; chaque règle se modifie dans le formulaire placé sous sa liste, sans perte si l'on oublie « Appliquer », et « Dupliquer » en crée une variante), import et export de types ; modèle de rapport par défaut (Parcourir, « Créer un modèle… », Ouvrir) avec son résumé. |
 | Tableau de bord | Vue rapide : documents, éléments, couverture, exigences vérifiées, anomalies, dérivés ; barres de couverture par lien, statuts V&V par document, avancement des documents modificateurs, documents en cours de révision. Chaque indicateur ouvre la vue détaillée correspondante. |
 | Vérifications | Liste des vérifications (colonne Active : ✓ ou —, vérifications désactivées grisées) et formulaire construit d'après les paramètres du type choisi. « Activer / désactiver » agit sur une sélection multiple ; la case « Active » du formulaire donne l'état enregistré. |
 | Éléments | Arbre document → éléments avec colonnes Anomalies (décompte par sévérité, par exemple « 1 E · 2 A »), Section et Révisions ; fond rouge clair ou orange clair selon la plus grave anomalie de l'élément, ou du document et de ses éléments ; filtre regex (identifiant, titre, texte, section), filtre de dérivation et case « Avec anomalie » ; sélection multiple. Détail en lecture seule (section, révisions, texte avec ses tableaux et ses images, attributs, amont avec statut, aval) et, dessous, panneau des anomalies de la sélection : un double clic sur l'une d'elles sélectionne son élément. Les anomalies d'un rapport de test modificateur sont rangées sous le cas qu'il complète. Le menu « Voir dans le document » ouvre l'élément dans l'onglet Document. |
@@ -434,6 +437,10 @@ reqtrack-gui [PROJET]
 | Impact | Amont et aval d'un élément, avec profondeur ; comparaison avec un instantané. |
 | Testeur regex | Mise au point des expressions (voir ci-dessus). |
 | Rapports | Rapports types et personnalisés, colonne Nature (conçu ou à sections) ; génération en arrière-plan, au format de l'extension du fichier choisi ; « Nouveau » et « Modifier » ouvrent le concepteur de rapport (palette, structure par glisser-déposer, propriétés, aperçu en direct, modèle de document) ; « Assistant rapide… » construit un rapport à sections en quatre étapes (en-tête, sections, configuration, récapitulatif YAML et aperçu HTML). |
+
+Quand la fenêtre est plus basse que l'onglet affiché, un ascenseur apparaît à droite ; la molette
+fait défiler l'onglet, sauf au-dessus d'une liste ou d'un texte, qui défilent eux-mêmes. Les pages
+« Général », « Références » et « Attributs » de l'éditeur de type défilent de la même façon.
 
 L'analyse et la génération de rapports s'exécutent dans des fils séparés, sur une copie du
 projet : l'interface reste réactive et le projet reste modifiable pendant ce temps. Les

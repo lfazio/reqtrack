@@ -341,3 +341,108 @@ def test_TU_REQTRACK_0490_a_export_library(mini_app, tmp_path):
     assert names == {"REQ": "REQ_2", "TEST": "TEST_2", "RES": "RES_2"}
     app.project.checks.append(CheckSpec("", "", [], {}, "", "INCONNUE"))
     assert app.export_types(tmp_path / "erreur.yaml", checks=True) is None and app.dialogs.errors
+
+
+# --------------------------------------------------------------------------- 7. adapter le type d'un document
+def priorities(app) -> dict[str, str]:
+    """Attribut ``priorite`` capturé pour chaque élément des documents A et B."""
+    result = analyse(app.project, use_cache=False)
+    return {e.id: e.attr("priorite") for alias in ("A", "B") for e in result.graph.elements(alias)}
+
+
+def add_priority(editor) -> None:
+    attributes = editor.attributes
+    attributes.name.set("priorite")
+    attributes.pattern.set(r"^\[Priorit[eé]\]\s*(?P<value>.+?)\s*$", ["MULTILINE"])
+    assert attributes.add() is True
+
+
+def test_TU_REQTRACK_0490_a_adapt_document_type(mini_app, monkeypatch, pump):
+    from reqtrack.gui.doctype_editor import inline_mapping
+    app, tab = mini_app, mini_app.tab("project")
+    base = app.project.base_dir
+    labels = [w.cget("text") for frame in tab.documents.master.winfo_children() for w in frame.winfo_children()
+              if w.winfo_class() == "TButton"]
+    assert labels[:4] == [tr("gui.btn.add"), tr("gui.btn.edit"), tr("gui.btn.params"), tr("gui.btn.adapt")]
+    for alias, prio in (("A", "haute"), ("B", "basse")):
+        (base / f"{alias}.md").write_text(f"[Exigence] {alias}_01 : Exigence {alias}\n[Priorité] {prio}\n",
+                                          encoding="utf-8")
+        tab.add_document(base / f"{alias}.md", alias, "EXIGENCE_BALISEE", params={"identifiant": alias + r"_\d+"})
+    assert tab.type_users("EXIGENCE_BALISEE") == ["A", "B"]
+    assert priorities(app) == {"A_01": "", "B_01": ""}
+    tab.documents.tree.selection_set(())
+    tab.on_adapt_type()                                   # aucun document choisi : rien
+    question = tr("gui.project.adapt_question", type="EXIGENCE_BALISEE", documents="A, B", alias="A",
+                  copy="EXIGENCE_BALISEE_A", note=tr("gui.project.adapt_library_note"))
+
+    # Annuler la question : rien ne change, aucun éditeur
+    opened = []
+
+    def show(self):
+        opened.append(self)
+        return None
+    monkeypatch.setattr(widgets.ModalDialog, "show", show)
+    tab.documents.tree.selection_set("A")
+    app.dialogs.answers = [None]
+    tab.on_adapt_type()
+    assert app.dialogs.asked[-1] == f"yesnocancel:{question}" and opened == []
+    assert "EXIGENCE_BALISEE" not in app.project.doc_types
+
+    # Non : pour tous les documents du type ; le type standard est copié dans le projet sous son nom
+    auto_ok(monkeypatch, add_priority)
+    app.mark_modified(False)
+    app.dialogs.answers = [False]
+    tab.on_adapt_type()
+    assert "priorite" in [a.name for a in app.project.doc_types["EXIGENCE_BALISEE"].attributes]
+    assert [d.type for d in app.project.documents[-2:]] == ["EXIGENCE_BALISEE", "EXIGENCE_BALISEE"]
+    assert app.modified and priorities(app) == {"A_01": "haute", "B_01": "basse"}
+
+    # Oui : pour ce document seul ; éditeur ouvert sur la page « Attributs », premier attribut choisi
+    # (le type n'a pas d'attribut du verdict)
+    editor = tab.adapt_type_editor("A", only_this=True, modal=False)
+    assert editor.pages.index("current") == 2 and editor.name.get() == "EXIGENCE_BALISEE_A"
+    assert editor.attributes.current == 0 and editor.attributes.name.get() == editor.attributes.items[0].name
+    assert inline_mapping(editor.trial_params.get(), "") == {"identifiant": r"A_\d+"}   # valeurs du document
+    assert editor.try_own_document() is True                                            # essai sur A
+    pump(editor, lambda: editor.trial_worker.finished)
+    assert [(e.id, e.attr("priorite")) for e in editor.trial_elements] == [("A_01", "haute")]
+    editor.name.set("EXIGENCE_BALISEE")                   # le nom d'origine reste aux autres documents
+    assert editor.ok() is False
+    editor.name.set("EXIGENCE_BALISEE_A")
+    editor.attributes.remove(len(editor.attributes.items) - 1)                          # attribut retiré pour A
+    assert editor.ok() is True
+    assert tab.adapt_document_type("A", editor.result, only_this=True) == "EXIGENCE_BALISEE_A"
+    assert app.project.document("A").type == "EXIGENCE_BALISEE_A"
+    assert app.project.document("B").type == "EXIGENCE_BALISEE"
+    assert priorities(app) == {"A_01": "", "B_01": "basse"}
+    with pytest.raises(ValueError):                       # nom déjà pris par un type du projet
+        tab.adapt_document_type("A", app.project.doc_types["REQ"], only_this=True)
+
+    # type du projet utilisé par ce seul document : pas de question ; Annuler l'éditeur ne change rien
+    asked = len(app.dialogs.asked)
+    types = {n: t.to_dict() for n, t in app.project.doc_types.items()}
+    monkeypatch.setattr(widgets.ModalDialog, "show", show)
+    tab.documents.tree.selection_set("B")
+    tab.on_adapt_type()
+    assert len(app.dialogs.asked) == asked and opened[-1].name.get() == "EXIGENCE_BALISEE"
+    assert {n: t.to_dict() for n, t in app.project.doc_types.items()} == types
+    # renommé dans l'éditeur : le type du projet est remplacé, le type standard reprend son nom
+    auto_ok(monkeypatch, lambda ed: ed.name.set("EXIGENCE_B"))
+    tab.on_adapt_type()
+    assert app.project.document("B").type == "EXIGENCE_B" and "EXIGENCE_BALISEE" not in app.project.doc_types
+    assert libs.type_origin(app.project, "EXIGENCE_BALISEE").label == tr("gui.library.standard")
+    assert priorities(app) == {"A_01": "", "B_01": "basse"}
+
+    # attribut du verdict choisi d'emblée, quelle que soit sa place dans la liste
+    verdict = app.project.doc_types["EXIGENCE_B"].attributes[1].name
+    app.project.doc_types["EXIGENCE_B"].verdict_attribute = verdict
+    editor = tab.adapt_type_editor("B", only_this=True, modal=False)
+    assert editor.pages.index("current") == 2 and editor.attributes.current == 1
+    assert editor.attributes.name.get() == verdict
+    editor.cancel()
+
+    # type inconnu : erreur affichée
+    app.project.document("B").type = "INCONNU"
+    tab.documents.tree.selection_set("B")
+    tab.on_adapt_type()
+    assert app.dialogs.errors[-1] == tr("val.type_unknown", type="INCONNU")

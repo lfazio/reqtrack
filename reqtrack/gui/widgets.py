@@ -51,6 +51,17 @@ def portable_path(path: str | Path, base: Path) -> str:
         return str(target)
 
 
+def unique_name(base: str, existing) -> str:
+    """``base`` s'il est libre, sinon ``base_2``, ``base_3``… (premier nom absent de ``existing``)."""
+    existing = set(existing)
+    if base not in existing:
+        return base
+    n = 2
+    while f"{base}_{n}" in existing:
+        n += 1
+    return f"{base}_{n}"
+
+
 def document_filetypes() -> list[tuple[str, str]]:
     """Filtre des documents à parcourir, d'après les extracteurs enregistrés (extensions comprises) :
     tous les formats pris en charge, un filtre par extracteur, puis tous les fichiers."""
@@ -164,15 +175,17 @@ class RegexField(ttk.Frame):
     """Expression régulière + cases d'options + voyant mis à jour à chaque frappe.
 
     ``groups`` : groupes nommés exigés ; ``any_groups`` : au moins l'un d'eux exigé ;
-    ``optional`` : une saisie vide est valide (``get_spec`` retourne alors None).
+    ``optional`` : une saisie vide est valide (``get_spec`` retourne alors None) ;
+    ``quiet_empty`` : une saisie vide reste invalide, mais sans message (formulaire vierge d'une liste
+    de règles : voyant gris seulement).
     """
 
     def __init__(self, master, groups: Iterable[str] = (), any_groups: Iterable[str] = (),
                  optional: bool = False, width: int = 60, on_change: Callable[[], None] | None = None,
-                 show_flags: bool = True) -> None:
+                 show_flags: bool = True, quiet_empty: bool = False) -> None:
         super().__init__(master)
         self.groups, self.any_groups = tuple(groups), tuple(any_groups)
-        self.optional, self.on_change = optional, on_change
+        self.optional, self.on_change, self.quiet_empty = optional, on_change, quiet_empty
         self.var = tk.StringVar(self)
         self.flag_vars = {name: tk.BooleanVar(self, name in DEFAULT_FLAGS) for name in FLAG_NAMES}
         self.indicator = tk.Label(self, text="●", width=2)
@@ -240,8 +253,9 @@ class RegexField(ttk.Frame):
                     self.error = tr("rule.groups_missing", groups=" / ".join(self.any_groups))
         color = GREY if not pattern else (KO_COLOR if self.error else OK_COLOR)
         self.indicator.configure(fg=color)
-        self.message.configure(text=self.error)
-        if not self.error:
+        quiet = not pattern and self.quiet_empty
+        self.message.configure(text="" if quiet else self.error)
+        if not self.error or quiet:
             self.message.grid_remove()
         else:
             self.message.grid()
@@ -261,6 +275,208 @@ def link_scroll(widget, vertical=None, horizontal=None, commands: bool = True) -
         widget.configure(**{f"{axis}scrollcommand": f"{bar} set"})
         if commands:
             bar.configure(command=f"{widget} {axis}view")
+
+
+# --------------------------------------------------------------------------- listes ouvertes vers le haut
+# ttk place la liste d'une liste déroulante sous son champ (au-dessus seulement si elle sort de l'écran).
+# PlacePopdown est redéfinie une fois par interpréteur : une liste marquée s'ouvre au-dessus de son champ,
+# ou dessous s'il n'y a pas la place au-dessus ; les autres gardent le placement d'origine.
+_UPWARD_TCL = r"""
+namespace eval ::reqtrack {}
+if {![llength [info procs ::reqtrack::PlacePopdownBelow]]
+        && [llength [info procs ::ttk::combobox::PlacePopdown]]} {
+    rename ::ttk::combobox::PlacePopdown ::reqtrack::PlacePopdownBelow
+    proc ::ttk::combobox::PlacePopdown {cb popdown} {
+        if {![info exists ::reqtrack::upward($cb)]} {
+            return [::reqtrack::PlacePopdownBelow $cb $popdown]
+        }
+        set x [winfo rootx $cb]
+        set y [winfo rooty $cb]
+        set w [winfo width $cb]
+        set h [winfo height $cb]
+        set style [$cb cget -style]
+        if {$style eq {}} { set style TCombobox }
+        foreach var {x y w h} delta [ttk::style lookup $style -postoffset {} {0 0 0 0}] {
+            incr $var $delta
+        }
+        set H [winfo reqheight $popdown]
+        if {$y - $H < 0} {
+            return [::reqtrack::PlacePopdownBelow $cb $popdown]
+        }
+        wm geometry $popdown ${w}x${H}+${x}+[expr {$y - $H}]
+    }
+}
+"""
+
+
+def open_upward(combo: ttk.Combobox) -> ttk.Combobox:
+    """La liste de ``combo`` s'ouvrira au-dessus du champ (dessous faute de place au-dessus de l'écran)."""
+    combo.tk.eval(_UPWARD_TCL)
+    name = f"::reqtrack::upward({combo})"
+    combo.tk.call("set", name, 1)
+
+    def forget(_event=None) -> None:
+        try:
+            combo.tk.call("unset", "-nocomplain", name)
+        except tk.TclError:                                    # pragma: no cover - interpréteur détruit
+            pass
+    combo.bind("<Destroy>", forget, add="+")
+    return combo
+
+
+def opens_upward(combo: ttk.Combobox) -> bool:
+    return bool(int(combo.tk.eval(f"info exists {{::reqtrack::upward({combo})}}")))
+
+
+# --------------------------------------------------------------------------- contenu à ascenseur vertical
+SELF_SCROLLING = frozenset({"Treeview", "Text", "Listbox", "Canvas", "TCombobox", "Scrollbar", "TScrollbar",
+                            "Spinbox", "TSpinbox"})
+
+
+class VScrollFrame(ttk.Frame):
+    """Contenu à ascenseur vertical. Le contenu (``set_content``, enfant de ``canvas``) prend la largeur
+    visible et une hauteur égale au plus grand de la hauteur visible et de ``min_height()`` ; l'ascenseur,
+    à droite, n'apparaît que si le contenu dépasse. La molette fait défiler le contenu, sauf au-dessus d'un
+    widget qui défile lui-même ou d'une autre fenêtre."""
+
+    WHEEL_UNITS = 3
+
+    def __init__(self, master, min_height: Callable[[], int] | None = None) -> None:
+        super().__init__(master)
+        self.min_height = min_height
+        self.vbar = ttk.Scrollbar(self, orient="vertical")
+        self.canvas = tk.Canvas(self, highlightthickness=0, borderwidth=0, takefocus=0, yscrollincrement=20)
+        self.canvas.pack(side="left", fill="both", expand=True)
+        link_scroll(self.canvas, self.vbar)
+        self.content: tk.Misc | None = None
+        self._item = None
+        self._size: tuple[int, int] = (0, 0)
+        self._job = None
+        self._bar_shown = False
+        self.bind("<Configure>", lambda _e: self.relayout())
+        self._register_wheel()
+
+    # Molette : une seule liaison « all » par interpréteur, qui sert tous les cadres vivants (une liaison
+    # par cadre s'accumulerait à chaque ouverture d'une fenêtre).
+    def _register_wheel(self) -> None:
+        root = self._root()
+        frames = getattr(root, "_reqtrack_vscroll", None)
+        if frames is None:
+            frames = root._reqtrack_vscroll = {}
+            for seq in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+                root.bind_all(seq, lambda e, r=root: VScrollFrame._dispatch_wheel(r, e), add="+")
+        frames[str(self.canvas)] = self
+
+    def set_content(self, widget) -> None:
+        self.content = widget
+        self._item = self.canvas.create_window(0, 0, window=widget, anchor="nw")
+        # Hauteur demandée qui change (un message d'erreur apparaît) : avec l'ascenseur, le contenu sans
+        # ``min_height`` garde sa hauteur naturelle et reçoit <Configure> ; sans ascenseur, sa hauteur est
+        # imposée et ce sont ses enfants qui sont redimensionnés.
+        for child in (widget, *widget.winfo_children()):
+            child.bind("<Configure>", lambda _e: self.schedule(), add="+")
+        self.relayout()
+
+    def wanted_height(self) -> int:
+        if self.min_height is not None:
+            return int(self.min_height())
+        return self.content.winfo_reqheight() if self.content is not None else 0
+
+    @property
+    def scrolling(self) -> bool:
+        """Vrai si le contenu dépasse la hauteur visible (ascenseur affiché)."""
+        return self._bar_shown
+
+    def relayout(self, wanted: int | None = None) -> None:
+        """Ajuste le contenu à la taille visible et à la hauteur demandée ``wanted`` (par défaut
+        ``min_height()``) ; affiche ou masque l'ascenseur. Les dimensions sont celles du cadre, que l'ascenseur
+        ne change pas : le contenu reçoit d'emblée sa largeur définitive."""
+        if self._item is None:
+            return
+        width, height = self.winfo_width(), self.winfo_height()
+        if width <= 1 or height <= 1:
+            return
+        wanted = self.wanted_height() if wanted is None else wanted
+        show = wanted > height
+        if show != self._bar_shown:
+            self._bar_shown = show
+            if show:
+                self.vbar.pack(side="right", fill="y", before=self.canvas)
+            else:
+                self.vbar.pack_forget()
+        if show:
+            width -= self.vbar.winfo_reqwidth()
+        size = (width, max(height, wanted))
+        if size != self._size:
+            self._size = size
+            natural = show and self.min_height is None        # hauteur 0 : celle que demande le contenu
+            self.canvas.itemconfigure(self._item, width=size[0], height=0 if natural else size[1])
+            self.canvas.configure(scrollregion=(0, 0, size[0], size[1]))
+        if not show:
+            self.canvas.yview_moveto(0)
+
+    def schedule(self) -> None:
+        """Ajustement différé : les hauteurs demandées ne sont connues qu'au prochain passage de Tk."""
+        if self._job is None:
+            self._job = self.after_idle(self._run_job)
+
+    def _run_job(self) -> None:
+        self._job = None
+        self.relayout()
+
+    def destroy(self) -> None:
+        if self._job is not None:
+            self.after_cancel(self._job)
+            self._job = None
+        getattr(self._root(), "_reqtrack_vscroll", {}).pop(str(self.canvas), None)
+        super().destroy()
+
+    def scroll(self, units: int) -> None:
+        if self.scrolling:
+            self.canvas.yview_scroll(units, "units")
+
+    def see(self, widget) -> None:
+        """Fait défiler le contenu pour que ``widget`` (descendant du contenu) soit visible, si possible
+        en entier ; rien ne bouge s'il l'est déjà."""
+        if not self.scrolling or self.content is None:
+            return
+        top = widget.winfo_rooty() - self.content.winfo_rooty()
+        bottom = top + widget.winfo_height()
+        total = max(self._size[1], 1)
+        shown = self.canvas.winfo_height()
+        first = self.canvas.canvasy(0)
+        step = max(int(float(self.canvas.cget("yscrollincrement") or 1)), 1)   # Tk arrondit à ce pas
+        if top < first:
+            target = top // step * step
+        elif bottom > first + shown:
+            target = min(top // step * step, -(-(bottom - shown) // step) * step)
+        else:
+            return
+        self.canvas.yview_moveto(max(0, target) / total)
+
+    def _on_wheel(self, event) -> None:
+        down = event.num == 5 or (event.num != 4 and getattr(event, "delta", 0) < 0)
+        self.scroll(self.WHEEL_UNITS if down else -self.WHEEL_UNITS)
+
+    @staticmethod
+    def _dispatch_wheel(root, event) -> None:
+        """Molette sur ``event.widget`` : défile le plus proche cadre englobant qui a un ascenseur, sauf
+        au-dessus d'un widget qui défile lui-même (liste, texte, canevas…)."""
+        widget = event.widget
+        if not isinstance(widget, tk.Misc):
+            return
+        frames = getattr(root, "_reqtrack_vscroll", {})
+        while widget is not None:
+            frame = frames.get(str(widget))
+            if frame is not None:
+                if frame.scrolling:
+                    frame._on_wheel(event)
+                    return
+            elif widget.winfo_class() in SELF_SCROLLING:
+                return
+            if isinstance(widget, (tk.Tk, tk.Toplevel)):
+                return                       # une fenêtre ne fait pas défiler celle qui l'a ouverte
+            widget = widget.master
 
 
 # --------------------------------------------------------------------------- ScrolledTree

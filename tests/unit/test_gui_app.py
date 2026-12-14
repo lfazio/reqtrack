@@ -450,3 +450,117 @@ def test_TU_REQTRACK_0350_a_callback_errors_shown_and_logged(make_app, caplog):
         button.invoke()
     assert [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR] == [
         "erreur inattendue de l'interface", "message d'erreur non affiché"]
+
+
+# --------------------------------------------------------------------------- ascenseur de la fenêtre principale
+def wheel(widget, down: bool = True) -> None:
+    """Un cran de molette au-dessus de ``widget`` (X11 : boutons 4 et 5 ; Windows : MouseWheel)."""
+    widget.event_generate("<Button-5>" if down else "<Button-4>", x=2, y=2)
+    widget.update()
+
+
+def test_TU_REQTRACK_0350_a_vscrollframe(tk_root):
+    """Contenu à ascenseur : largeur visible, au moins la hauteur visible ; ascenseur seulement au-delà."""
+    import tkinter as tk
+    from tkinter import ttk
+    from reqtrack.gui.widgets import VScrollFrame
+    top = tk.Toplevel(tk_root)
+    top.geometry("320x300+0+0")
+    view = VScrollFrame(top)
+    view.pack(fill="both", expand=True)
+    content = ttk.Frame(view.canvas, width=200, height=600)
+    button = ttk.Button(content, text="bouton")
+    button.place(x=10, y=10)
+    tree = ttk.Treeview(content, height=3)
+    tree.place(x=10, y=80)
+    view.set_content(content)
+    top.update()
+    assert view.scrolling and view.vbar.winfo_ismapped()
+    assert view.vbar.winfo_rootx() + view.vbar.winfo_width() == top.winfo_rootx() + top.winfo_width()  # à droite
+    assert content.winfo_height() == 600 and content.winfo_width() == view.winfo_width() - view.vbar.winfo_width()
+    assert view.canvas.yview()[0] == 0
+    wheel(button)                                         # molette au-dessus d'un bouton : le contenu défile
+    first = view.canvas.yview()[0]
+    assert first > 0
+    wheel(tree)                                           # au-dessus d'une liste : la liste garde sa molette
+    assert view.canvas.yview()[0] == first
+    view.event_generate("<MouseWheel>", delta=120)      # vers le haut (Windows, macOS)
+    view.update()
+    view.scroll(-100)
+    assert view.canvas.yview()[0] == 0
+    view.scroll(100)                                      # tout en bas : la fin du contenu est visible
+    assert view.canvas.yview()[1] == 1.0
+    other = tk.Toplevel(tk_root)                          # une autre fenêtre ne fait pas défiler ce contenu
+    other_button = ttk.Button(other, text="autre")
+    other_button.pack()
+    other.update()
+    before = view.canvas.yview()
+    wheel(other_button, down=False)
+    assert view.canvas.yview() == before
+    other.destroy()
+    child = tk.Toplevel(content)                          # fenêtre ouverte depuis le contenu : sa molette lui reste
+    child_button = ttk.Button(child, text="fille")
+    child_button.pack()
+    child.update()
+    wheel(child_button, down=False)
+    assert view.canvas.yview() == before
+    child.destroy()
+    # hauteur demandée qui grandit (message d'erreur…) : la zone de défilement suit
+    content.configure(height=800)
+    top.update()
+    assert content.winfo_height() == 800 and view.canvas.cget("scrollregion").split()[-1] == "800"
+    view.scroll(100)
+    assert view.canvas.yview()[1] == 1.0
+    view.see(button)                                      # widget au-dessus de la partie visible : remonte
+    assert view.canvas.yview()[0] == 0
+    # une seule liaison de la molette pour tous les cadres, retirée du registre avec le cadre
+    script = tk_root.bind_all("<Button-5>")
+    second = VScrollFrame(top)
+    second.set_content(ttk.Frame(second.canvas))
+    assert tk_root.bind_all("<Button-5>") == script and str(second.canvas) in tk_root._reqtrack_vscroll
+    second.destroy()
+    assert str(second.canvas) not in tk_root._reqtrack_vscroll and str(view.canvas) in tk_root._reqtrack_vscroll
+    content.configure(height=600)
+    # fenêtre assez haute : ascenseur masqué, contenu à la hauteur visible, revenu en haut
+    top.geometry("320x700")
+    top.update()
+    assert not view.scrolling and not view.vbar.winfo_ismapped()
+    assert content.winfo_height() == view.winfo_height() >= 600 and content.winfo_width() == view.winfo_width()
+    assert view.canvas.yview() == (0.0, 1.0)
+    before = view.canvas.yview()
+    wheel(button)                                         # rien à faire défiler
+    assert view.canvas.yview() == before
+    view.schedule()
+    view.schedule()                                       # un seul ajustement différé à la fois
+    top.destroy()                                         # ajustement en attente annulé avec la fenêtre
+
+
+def test_TU_REQTRACK_0350_a_main_window_scrolls(mini_app):
+    """Fenêtre plus basse que l'onglet affiché : ascenseur à droite ; onglet court : pas d'ascenseur."""
+    app = mini_app
+    view = app.main_view
+    app.geometry("960x600+0+0")                           # taille minimale de la fenêtre principale
+    app.select_tab("project")
+    app.update()
+    assert app.content_height() > view.winfo_height()
+    assert view.scrolling and view.vbar.winfo_ismapped() and app.notebook.winfo_height() == app.content_height()
+    assert view.vbar.winfo_rootx() + view.vbar.winfo_width() == app.winfo_rootx() + app.winfo_width()
+    tab = app.tab("project")
+    export = next(w for frame in tab.types.master.winfo_children() for w in frame.winfo_children()
+                  if w.winfo_class() == "TButton" and w.cget("text") == tr("gui.btn.export"))
+    bottom = view.canvas.winfo_rooty() + view.canvas.winfo_height()
+    assert export.winfo_rooty() + export.winfo_height() > bottom      # bas de l'onglet caché…
+    wheel(tab.documents.tree)                             # la liste défile seule
+    assert view.canvas.yview()[0] == 0
+    for _ in range(20):
+        wheel(export.master)                              # … atteint à la molette
+    app.update()
+    assert view.canvas.yview()[1] == 1.0
+    assert export.winfo_rooty() + export.winfo_height() <= bottom
+    app.select_tab("dashboard")                           # onglet court : contenu à la hauteur visible
+    app.update()
+    assert not view.scrolling and not view.vbar.winfo_ismapped() and view.canvas.yview() == (0.0, 1.0)
+    assert app.notebook.winfo_width() == view.winfo_width()
+    app.notebook.select(app.tab("project"))               # changement d'onglet par l'utilisateur
+    app.update()
+    assert view.scrolling

@@ -111,7 +111,7 @@ class RegexTab(Tab):
         panes.pack(fill="both", expand=True)
         text_frame = ttk.Frame(panes)
         panes.add(text_frame, weight=3)
-        self.text = tk.Text(text_frame, wrap="none", undo=True, font="TkFixedFont")
+        self.text = tk.Text(text_frame, wrap="none", undo=True, font="TkFixedFont", height=16)
         ys = ttk.Scrollbar(text_frame, orient="vertical")
         xs = ttk.Scrollbar(text_frame, orient="horizontal")
         link_scroll(self.text, ys, xs)

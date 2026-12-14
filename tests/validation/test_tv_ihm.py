@@ -151,6 +151,28 @@ def test_TV_REQTRACK_0270_a_main_window_non_blocking(make_app, large_project, tm
         or app.status_var.get().startswith(tr("gui.status.done", duration=0)[:10])
     assert str(app.run_button.cget("state")) == "normal"
 
+    # 3. fenêtre à sa taille minimale : l'ascenseur de droite fait apparaître le bas de l'onglet Projet
+    from reqtrack.gui.app import MIN_SIZE
+    app.geometry(f"{MIN_SIZE[0]}x{MIN_SIZE[1]}")
+    app.select_tab("project")
+    app.update()
+    view, combos = app.main_view, list(app.tab("project").link_combos.values())
+
+    def hidden() -> list:
+        bottom = view.canvas.winfo_rooty() + view.canvas.winfo_height()
+        return [c for c in combos if c.winfo_rooty() + c.winfo_height() > bottom]
+    assert view.scrolling and view.vbar.winfo_ismapped() and hidden() == combos
+    assert view.vbar.winfo_rootx() + view.vbar.winfo_width() == app.winfo_rootx() + app.winfo_width()
+    app.tk.eval(f"{view.vbar.cget('command')} moveto 1.0")     # ascenseur tiré jusqu'en bas
+    app.update()
+    assert hidden() == [] and view.canvas.yview()[1] == 1.0
+    screenshot(app, "TV_0270_ascenseur")
+    label = app.tab("project").base_label                  # molette vers le haut, hors des listes
+    for _ in range(30):
+        label.event_generate("<Button-4>", x=2, y=2)
+    app.update()
+    assert view.canvas.yview()[0] == 0 and hidden() == combos
+
 
 # --------------------------------------------------------------------------- TV_0280
 REQ_DOC = "# Spécification\n\n[R] SPEC_01 : Première\n[S] BES_01\n[P] haute\n\n[R] SPEC_02 : Seconde\n[S] BES_02\n"
@@ -247,6 +269,38 @@ def test_TV_REQTRACK_0280_a_project_type_and_check_editors(make_app, tmp_path, s
     assert [(i.code, i.element) for i in app.result.issues if i.check == "priorité"] == [("attribute_required", "SPEC_02")]
     assert app.result.coverage["SPEC>BES"].percent == 100.0
     screenshot(app, "TV_0280_projet_construit")
+    # 4. liste déroulante du formulaire des liens : ouverte au-dessus de son champ
+    app.select_tab("project")
+    app.main_view.scroll(100)
+    app.update()
+    combo = tab.link_combos["upstream"]
+    combo.tk.call("ttk::combobox::Post", combo)
+    app.update()
+    popdown = combo.tk.call("ttk::combobox::PopdownWindow", combo)
+    assert int(app.tk.call("winfo", "rooty", popdown)) + int(app.tk.call("winfo", "height", popdown)) \
+        <= combo.winfo_rooty()
+    screenshot(app, "TV_0280_liste_des_liens")
+    combo.tk.call("ttk::combobox::Unpost", combo)
+    # 5. attribut dupliqué puis modifié sans « Appliquer » ; OK enregistre la modification
+    editor = tab.type_editor("SPEC", modal=False)
+    editor.pages.select(editor.page_views["attributes"])
+    editor.update()
+    attributes = editor.attributes
+    attributes.view.tree.selection_set("0")
+    editor.update()
+    attributes.on_duplicate()                                       # bouton « Dupliquer »
+    assert [a.name for a in attributes.items] == ["prio", "prio_copie"] and attributes.selected() == 1
+    attributes.name.set("prio_haute")
+    attributes.pattern.set(r"^\[P\]\s*(?P<value>haute)\b", ["MULTILINE"])
+    editor.update()
+    screenshot(editor, "TV_0280_attribut_duplique")
+    assert editor.ok() is True                                      # sans « Appliquer »
+    tab.replace_type("SPEC", editor.result)
+    assert app.save_project()
+    data = yaml_load(read_text(d / "projet.rqtk.yaml"))
+    assert data["doc_types"]["SPEC"]["attributes"] == [
+        {"name": "prio", "pattern": r"^\[P\]\s*(?P<value>\w+)"},
+        {"name": "prio_haute", "pattern": r"^\[P\]\s*(?P<value>haute)\b"}]
 
 
 # --------------------------------------------------------------------------- TV_0290
@@ -436,6 +490,19 @@ def test_TV_REQTRACK_0380_a_derived_in_interface(make_app, tmp_path, screenshot)
 
 
 # --------------------------------------------------------------------------- TV_0480
+CLIENT_DOC = """
+# Recette client
+
+### CLI-01 : Démarrage à distance
+Vérifie : CPT_010
+Méthode de vérification : T
+
+### CLI-02 : Arrêt d'urgence
+Vérifie : CPT_040
+Méthode : D
+"""
+
+
 def test_TV_REQTRACK_0480_a_libraries_in_interface(make_app, demo_copy, tmp_path, screenshot):
     """Bibliothèques, paramètres de document, vérification de bibliothèque, copie et exportation,
     entièrement par l'interface (aucune édition du YAML)."""
@@ -506,4 +573,31 @@ def test_TV_REQTRACK_0480_a_libraries_in_interface(make_app, demo_copy, tmp_path
     exported = app.export_types(tmp_path / "exportee.yaml", checks=True)
     again = libs.load_library(exported)
     assert again.doc_types["ESSAIS_GENERIQUE"].role == "exigence" and "METHODE_OBLIGATOIRE" in again.checks
+
+    # 5. « Adapter le type… » d'un document qui partage son type : pour ce document seul
+    write(base / "client.md", CLIENT_DOC)
+    documents.append(base / "client.md")
+    before.update(fingerprints([base / "client.md"]))
+    tab.add_document(base / "client.md", "CLIENT", "ESSAIS_GENERIQUE", params={"prefixe": "CLI", "niveau": "###"})
+    tab.add_link("CLIENT", "CONC", "vérifie")
+    tab.documents.tree.selection_set("CLIENT")
+    assert tab.type_users("ESSAIS_GENERIQUE") == ["RECETTE", "CLIENT"]
+    editor = tab.adapt_type_editor("CLIENT", only_this=True, modal=False)
+    assert editor.name.get() == "ESSAIS_GENERIQUE_CLIENT" and editor.pages.index("current") == 2
+    attributes = editor.attributes                        # la recette client écrit « Méthode de vérification »
+    attributes.view.tree.selection_set("0")
+    attributes._on_select()
+    attributes.pattern.set(r"^Méthode de vérification\s*:\s*(?P<value>[IADT])\s*$")
+    assert attributes.update(0) is True
+    screenshot(editor, "TV_0480_adapter_type")
+    assert editor.try_own_document() is True              # essai sur le document lui-même
+    pump_until(editor, lambda: editor.trial_worker.finished)
+    assert [(e.id, e.attr("methode")) for e in editor.trial_elements] == [("CLI-01", "T"), ("CLI-02", "")]
+    assert editor.ok() is True
+    assert tab.adapt_document_type("CLIENT", editor.result, only_this=True) == "ESSAIS_GENERIQUE_CLIENT"
+    assert app.save_project_as(demo_copy)
+    open_and_analyse(app, demo_copy, use_cache=False)
+    methods = {e.id: e.attr("methode") for alias in ("RECETTE", "CLIENT") for e in app.result.graph.elements(alias)}
+    assert methods == {"REC-01": "D", "REC-02": "", "CLI-01": "T", "CLI-02": ""}   # recette inchangée
+    assert app.project.document("RECETTE").type == "ESSAIS_GENERIQUE"
     assert fingerprints(documents) == before

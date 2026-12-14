@@ -657,7 +657,7 @@ L'outil doit comparer l'analyse courante à un instantané et lister les éléme
 
 [Exigence] SP_REQTRACK_FR_0901_a : Fenêtre principale
 
-L'interface graphique doit être réalisée avec tkinter et comporter une barre de menus, une barre d'outils, des onglets de travail et une barre d'état indiquant le projet ouvert, la date de la dernière analyse et le nombre d'anomalies.
+L'interface graphique doit être réalisée avec tkinter et comporter une barre de menus, une barre d'outils, des onglets de travail et une barre d'état indiquant le projet ouvert, la date de la dernière analyse et le nombre d'anomalies. Quand la fenêtre est plus basse que ne le demande le contenu de l'onglet affiché, un ascenseur vertical placé à droite de la fenêtre doit permettre de faire défiler ce contenu, aussi à la molette de la souris.
 
 [Source] BU_REQTRACK_0011
 
@@ -665,7 +665,7 @@ L'interface graphique doit être réalisée avec tkinter et comporter une barre 
 
 [Exigence] SP_REQTRACK_FR_0902_a : Édition du projet
 
-L'interface doit permettre d'ajouter, modifier et supprimer documents et liens, et de modifier les réglages du projet.
+L'interface doit permettre d'ajouter, modifier et supprimer documents et liens, et de modifier les réglages du projet. Les listes déroulantes du formulaire des liens, placé en bas de l'onglet Projet, doivent s'ouvrir vers le haut.
 
 [Source] BU_REQTRACK_0011, BU_REQTRACK_0003
 
@@ -673,7 +673,7 @@ L'interface doit permettre d'ajouter, modifier et supprimer documents et liens, 
 
 [Exigence] SP_REQTRACK_FR_0903_a : Édition des types de documents
 
-L'interface doit permettre d'éditer toutes les règles et options d'un type de document, avec validation immédiate de chaque expression régulière et essai du type sur un document choisi.
+L'interface doit permettre d'éditer toutes les règles et options d'un type de document, avec validation immédiate de chaque expression régulière et essai du type sur un document choisi. Chaque règle (ligne ignorée, référence, attribut, paramètre) doit pouvoir être modifiée, dupliquée pour en faire une variante, déplacée ou supprimée ; une modification saisie ne doit jamais être perdue sans avertissement.
 
 [Source] BU_REQTRACK_0011, BU_REQTRACK_0002
 
@@ -805,6 +805,7 @@ L'interface doit permettre :
 - de donner les valeurs des paramètres d'un document ;
 - d'appliquer une vérification de bibliothèque et d'en redéfinir la sévérité et les paramètres ;
 - de copier dans le projet un type ou une vérification de bibliothèque pour l'adapter ;
+- d'adapter, depuis un document, le type qu'il utilise (par exemple l'expression d'un attribut), pour ce document seul ou pour tous les documents de ce type ;
 - d'exporter les types et les vérifications d'un projet vers une bibliothèque.
 
 [Source] BU_REQTRACK_0027, BU_REQTRACK_0011
