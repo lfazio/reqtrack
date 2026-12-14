@@ -69,12 +69,18 @@ doc_types:
         split: '[,\s]+'
     revision: '^(?P<base>.+)_(?P<rev>[a-z])$'
 
-  # [Test] ID — suivi de [Resultat] et [Justification] ; document modificateur de son plan
+  # [Test] ID — suivi de [Resultat] et [Justification] ; document modificateur de son plan.
+  # Les réponses admises pour chaque verdict sont des paramètres : chaque rapport choisit les siennes.
   RAPPORT_TEST_BALISE:
     params:
       balise: {description: "Balise qui ouvre un résultat, sans crochets", default: Test}
       identifiant: {description: "Expression des identifiants des cas de test"}
       fin: {description: "Expression de fin d'élément, en plus du titre suivant (par défaut : titre Markdown suivant)", default: '^(?=#{1,6}\s)'}
+      balise_resultat: {description: "Balise du verdict, sans crochets (par défaut : Résultat, Resultat ou RésultatGlobal)", default: 'R[eé]sultat(?:\s*[Gg]lobal)?'}
+      succes: {description: "Réponses valant réussite, séparées par | (ex. PASS|OK|Conforme|C)", default: 'PASS|OK'}
+      echec: {description: "Réponses valant échec, séparées par | (ex. FAIL|KO|NOK|Non conforme|NC)", default: 'FAIL|KO'}
+      non_execute: {description: "Réponses valant non exécuté, séparées par | (vide : aucune)", default: NE}
+      non_applicable: {description: "Réponses valant non applicable, séparées par | (vide : aucune)", default: NA}
     role: résultat
     element:
       start: '^\[{{balise}}\]\s+(?P<id>{{identifiant}})(?:\s*:\s*(?P<title>.+?))?\s*$'
@@ -82,11 +88,11 @@ doc_types:
       stop_at_heading: true
     attributes:
       - name: verdict
-        pattern: '^\[R[eé]sultat\]\s*(?P<value>\S+)\s*$'
+        pattern: '^\[{{balise_resultat}}\]\s*(?P<value>.+?)\s*$'
       - name: justification
         pattern: '^\[Justification\]\s*(?P<value>.+?)\s*$'
     verdict_attribute: verdict
-    verdict_map: {PASS: PASSED, FAIL: FAILED, OK: PASSED, KO: FAILED, NE: NOT_RUN, NA: NOT_APPLICABLE}
+    verdict_map: {'{{succes}}': PASSED, '{{echec}}': FAILED, '{{non_execute}}': NOT_RUN, '{{non_applicable}}': NOT_APPLICABLE}
 
   # Rapport JUnit XML : un élément par cas, relié au cas de test cité par une propriété
   RESULTATS_JUNIT:
@@ -145,6 +151,10 @@ checks:
     kind: attribute_consistency
     severity: error
     params: {attribute: methode, upstream_attribute: justification, split: '[,\s]+', mode: subset}
+  VERDICT_RECONNU:
+    description: Verdict reconnu (réponse admise par le type du rapport)
+    kind: verdict_known
+    severity: error
   VERDICT_PASS_FAIL:
     description: Verdict valide
     kind: attribute_values
@@ -154,7 +164,7 @@ checks:
     description: Justification d'un échec
     kind: attribute_required
     severity: error
-    params: {attribute: justification, when_attribute: verdict, when_pattern: FAIL}
+    params: {attribute: justification, when_verdict: [FAILED]}
   CONFORMITE_VALEURS:
     description: Niveau de conformité attendu valide
     kind: attribute_values

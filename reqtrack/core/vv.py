@@ -1,6 +1,7 @@
 """Vérification et validation (SDD_REQTRACK_FR_0270_a, 0280_a, 0290_a).
 
-* verdict de chaque résultat (table de correspondance du type de rôle « résultat ») ;
+* verdict de chaque résultat (table de correspondance du type de rôle « résultat » : réponses
+  admises pour chaque verdict, choisies par document quand le type les déclare en paramètres) ;
 * statut de chaque cas de test (résultat le plus récent, sinon le dernier) ;
 * statut de vérification de chaque exigence, avec propagation optionnelle vers l'amont.
 """
@@ -25,6 +26,38 @@ class Verdict(str, Enum):
     @property
     def label(self) -> str:
         return tr(f"verdict.{self.value}")
+
+
+def match_verdict(dt, value) -> Verdict | None:
+    """Verdict désigné par une réponse, d'après la table des verdicts du type (``verdict_map``).
+
+    Chaque clé de la table est une expression, en général des réponses séparées par « | », comparée
+    en entier et sans distinction de casse à la réponse, dont les espaces sont normalisés
+    (« Non  conforme » vaut « Non conforme »). Une clé vide n'admet aucune réponse ; une clé invalide
+    ou un nom de verdict inconnu sont ignorés. None si aucune clé ne correspond.
+    """
+    text = " ".join(str(value or "").split())
+    if dt is None or not text:
+        return None
+    for pattern, name in dt.verdict_map.items():
+        if not str(pattern).strip():
+            continue
+        try:
+            if re.fullmatch(pattern, text, re.IGNORECASE):
+                return Verdict[name]
+        except (re.error, KeyError):
+            continue
+    return None
+
+
+def admitted_answers(dt) -> str:
+    """Réponses admises par la table des verdicts d'un type, par verdict (« réussi : PASS|OK ; … »)."""
+    parts = []
+    for pattern, name in (dt.verdict_map.items() if dt is not None else ()):
+        if str(pattern).strip():
+            label = Verdict[name].label if name in Verdict.__members__ else name
+            parts.append(f"{label} : {pattern}")
+    return " ; ".join(parts) or "—"
 
 
 class VStatus(str, Enum):
@@ -98,14 +131,7 @@ class VVAnalyzer:
         dt = self.graph.doc_type(element.doc)
         if dt is None or not dt.verdict_attribute:
             return Verdict.NOT_RUN
-        value = element.attr(dt.verdict_attribute).strip()
-        for pattern, name in dt.verdict_map.items():
-            try:
-                if re.fullmatch(pattern, value, re.IGNORECASE):
-                    return Verdict[name]
-            except (re.error, KeyError):
-                continue
-        return Verdict.NOT_RUN
+        return match_verdict(dt, element.attr(dt.verdict_attribute)) or Verdict.NOT_RUN
 
     def _order(self, element: Element) -> tuple[int, int]:
         order = self.graph.doc_order

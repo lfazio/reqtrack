@@ -3,7 +3,7 @@
 | Référence | RTV_REQTRACK |
 |---|---|
 | Version | 1.0 (indice a) |
-| Date | 2026-12-13 |
+| Date | 2026-12-14 |
 | Plan exécuté | PTV_REQTRACK |
 | Niveau vérifié | SRS_REQTRACK |
 | Version du logiciel | 0.8.0 |
@@ -15,13 +15,13 @@ Ce rapport consigne les résultats de l'exécution du plan PTV_REQTRACK. Il est 
 
 ## 2. Synthèse
 
-Rapport généré par REQTRACK à partir de « junit_validation.xml » le 2026-12-13.
+Rapport généré par REQTRACK à partir de « junit_validation.xml » le 2026-12-14.
 
-Version testée : 0.8.0. Campagne du 2026-12-13 : 69 essais pytest du répertoire `tests/validation` (69 réussis, 0 en échec, 0 non exécutés), Python 3.12.3 sous Linux. Un cas est PASS si tous ses essais réussissent, FAIL sinon (échec ou essai non exécuté), avec la justification.
+Version testée : 0.8.0. Campagne du 2026-12-14 : 70 essais pytest du répertoire `tests/validation` (70 réussis, 0 en échec, 0 non exécutés), Python 3.12.3 sous Linux. Un cas est PASS si tous ses essais réussissent, FAIL sinon (échec ou essai non exécuté), avec la justification.
 
 | Cas | PASS | FAIL |
 |---|---|---|
-| 59 | 59 | 0 |
+| 60 | 60 | 0 |
 
 ## 3. Résultats
 
@@ -258,5 +258,9 @@ Version testée : 0.8.0. Campagne du 2026-12-13 : 69 essais pytest du répertoir
 [Resultat] PASS
 
 [Test] TV_REQTRACK_0590_a : Concepteur de rapport dans l'interface
+
+[Resultat] PASS
+
+[Test] TV_REQTRACK_0600_a : Réponses admises des verdicts
 
 [Resultat] PASS

@@ -852,3 +852,19 @@ Python 3.12, pytest, pytest-cov, reportlab (génération de PDF), Xvfb pour les 
 6. Créer un modèle de départ et le relire ; tenter d'écrire un rapport sur le modèle ; valider un projet dont le modèle est absent, puis générer un rapport.
 
 [Résultat attendu] Modèles `.docx` et `.dotx` lus, erreur explicite sinon ; page de garde délimitée selon la règle, texte avant le saut gardé ; champs remplacés avec la mise en forme du premier run, champ inconnu laissé et signalé ; styles, polices et couleurs résolus, correspondance avec repli sur la présentation REQTRACK ; DOCX commençant par la page de garde, aux styles, en-têtes et pieds du modèle, fonds de statut gardés ; page de garde en HTML (image en `data:`) et feuille « Page de garde » en XLSX ; priorité option > rapport > projet ; modèle de départ conforme ; écriture refusée, empreinte du modèle inchangée ; avertissement de validation et erreur de génération explicites.
+
+[Test] TU_REQTRACK_0630_a : Réponses admises des verdicts
+
+[Source] SDD_REQTRACK_FR_0270_a, SDD_REQTRACK_FR_0650_a, SDD_REQTRACK_FR_0260_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py` ; bibliothèque standard.
+
+[Procédure]
+
+1. Évaluer `match_verdict` sur des réponses de casse et d'espacement variés, de plusieurs mots, sur une table dont une clé est vide et une autre invalide, puis sur une valeur vide.
+2. Instancier `RAPPORT_TEST_BALISE` sans paramètre de verdict, puis avec `balise_resultat`, `succes`, `echec`, `non_execute` vide et `non_applicable`, et capturer un rapport balisé `[RésultatGlobal]`.
+3. Analyser un projet dont le rapport porte des réponses admises, une réponse inconnue, un verdict absent et un échec sans justification, avec `VERDICT_RECONNU` et `JUSTIFICATION_ECHEC`.
+
+[Résultat attendu] Réponses reconnues quelle qu'en soit la casse ou l'espacement, « NC » distinct de « C », clé vide et clé invalide ignorées, valeur vide non reconnue ; type sans paramètre de verdict identique au comportement antérieur (PASS, OK, FAIL, KO, NE, NA) ; table et balise du type instancié tirées des paramètres, réponse de plusieurs mots capturée entière ; statuts des cas de test conformes aux réponses ; anomalies `verdict_unknown` (réponses admises rappelées) et `verdict_missing` ; justification exigée pour chaque réponse qui vaut échec et pour elles seules.

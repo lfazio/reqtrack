@@ -213,7 +213,7 @@ Un projet doit pouvoir déclarer des bibliothèques : fichiers YAML distincts du
 
 [Exigence] SP_REQTRACK_FR_0214_a : Bibliothèque standard
 
-L'outil doit fournir une bibliothèque standard, toujours disponible, contenant des types génériques pour les conventions balisées (exigence, plan de test, rapport de test) et pour les résultats JUnit, ainsi que les vérifications usuelles d'un cycle en V : source obligatoire, dérivées justifiées et cohérentes, justification présente et de forme I, A, D, T, méthode de test valide et incluse dans la justification, verdict valide, justification d'un échec.
+L'outil doit fournir une bibliothèque standard, toujours disponible, contenant des types génériques pour les conventions balisées (exigence, plan de test, rapport de test) et pour les résultats JUnit, ainsi que les vérifications usuelles d'un cycle en V : source obligatoire, dérivées justifiées et cohérentes, justification présente et de forme I, A, D, T, méthode de test valide et incluse dans la justification, verdict valide ou reconnu parmi les réponses admises, justification d'un échec.
 
 [Source] BU_REQTRACK_0027, BU_REQTRACK_0007
 
@@ -610,6 +610,14 @@ L'outil doit permettre de déclarer qu'un document en modifie un autre. Chaque �
 [Source] BU_REQTRACK_0022, BU_REQTRACK_0007
 
 [Justification] T, D
+
+[Exigence] SP_REQTRACK_FR_0709_a : Réponses admises des verdicts
+
+Les réponses admises pour chaque verdict d'un rapport de test balisé (par exemple PASS, OK, Conforme ou C pour réussi ; FAIL, KO, NOK, Non conforme ou NC pour échoué ; NE pour non exécuté ; NA pour non applicable) doivent pouvoir être choisies pour chaque document de rapport, sans modifier ni copier son type, de même que la balise du verdict (par exemple `[Résultat]` ou `[RésultatGlobal]`). Une réponse peut comporter plusieurs mots ; la casse et les espaces répétés sont ignorés. Une vérification doit pouvoir signaler un verdict absent ou une réponse non admise, en rappelant les réponses admises, et la justification d'un échec doit pouvoir être exigée quelle que soit la réponse qui l'exprime.
+
+[Source] BU_REQTRACK_0007, BU_REQTRACK_0027
+
+[Justification] T
 
 ### 3.8 Impact et évolutions
 

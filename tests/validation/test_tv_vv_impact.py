@@ -1,7 +1,7 @@
 """Validation — vérification et validation, impact et évolutions (PTV §3.4 et §3.5, méthode T).
 
 TV_REQTRACK_0220_a (mode lien et mode modificateur), TV_REQTRACK_0230_a, TV_REQTRACK_0240_a,
-TV_REQTRACK_0400_a, TV_REQTRACK_0250_a, TV_REQTRACK_0260_a.
+TV_REQTRACK_0400_a, TV_REQTRACK_0250_a, TV_REQTRACK_0260_a, TV_REQTRACK_0600_a.
 """
 from __future__ import annotations
 
@@ -337,3 +337,61 @@ def test_TV_REQTRACK_0260_a_snapshot_and_diff(tmp_path):
     assert sections["Ajoutés"] == ["SRS:S_04"] and sections["Supprimés"] == ["SRS:S_03"]
     assert sections["Modifiés"] == ["SRS:S_01 (text_hash)"]
     assert set(sections["Impactés"]) == {"SDS:A_01", "SDD:D_01", "PTU:TU_01", "SDS:A_02", "SDD:D_02", "PTU:TU_02"}
+
+
+# --------------------------------------------------------------------------- TV_0600
+def test_TV_REQTRACK_0600_a_verdict_answers(docs_copy):
+    """Rapport de recette client balisé [RésultatGlobal], réponses admises choisies par le document."""
+    import yaml
+
+    from reqtrack.core.analysis import analyse
+    from vtools import fingerprints
+
+    base = docs_copy.parent
+    # 3. copie d'origine : réponses PASS et FAIL, aucune anomalie de verdict
+    before = analyse(load_project(docs_copy), use_cache=False)
+    raw = {"PASS": Verdict.PASSED, "FAIL": Verdict.FAILED}
+    for alias in ("RTA", "RTV", "RTI", "RTU"):
+        for e in before.graph.document_elements(alias):
+            assert before.vv.result_verdict[e.key] is raw[e.attr("verdict")], e.key
+    assert not [i for i in before.issues if i.code in ("verdict_unknown", "verdict_missing", "attribute_required")]
+
+    # 1. rapport de recette client ajouté à la copie, modificateur du plan d'acceptation
+    ta = [e.id for e in before.graph.elements("PTA")][:6]
+    answers = ["Conforme", "C", "non  conforme", "NC", "N/A", "Peut-être"]
+    blocks = []
+    for case, answer in zip(ta, answers):
+        blocks.append(f"[Test] {case}\n[RésultatGlobal] {answer}\n")
+        if answer == "NC":
+            blocks.append("[Justification] Écart accepté par le client.\n")
+    write(base / "recette_client.md", "# Recette client\n\n" + "\n".join(blocks))
+    data = yaml_load(read_text(docs_copy))
+    data["documents"].append({
+        "alias": "RCL", "path": "recette_client.md", "type": "RAPPORT_TEST_BALISE", "modifies": "PTA",
+        "description": "Recette client",
+        "params": {"identifiant": r"TA_REQTRACK_\d{4}_[a-z]", "succes": "Conforme|C",
+                   "echec": "Non conforme|NC|NOK", "non_applicable": "N/A"}})
+    data["checks"] += [{"use": "VERDICT_RECONNU", "documents": ["RCL"]},
+                       {"use": "JUSTIFICATION_ECHEC", "documents": ["RCL"]}]
+    docs_copy.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    project = load_project(docs_copy)
+    assert validate_project(project) == []
+    declared = [project.resolve_path(d) for d in project.documents]
+    prints = fingerprints(declared)
+
+    # 2. analyse par l'API
+    r = analyse(project, use_cache=False)
+    status = [r.vv.test_status[("PTA", case)] for case in ta]
+    assert status == [Verdict.PASSED, Verdict.PASSED, Verdict.FAILED, Verdict.FAILED,
+                      Verdict.NOT_APPLICABLE, Verdict.NOT_RUN]
+    assert all(r.vv.selected_result[("PTA", case)].doc == "RCL" for case in ta)
+    found = [(i.code, i.element) for i in r.issues if i.doc == "RCL"]
+    assert sorted(found) == [("attribute_required", ta[2]), ("verdict_unknown", ta[5])]
+    unknown = next(i for i in r.issues if i.code == "verdict_unknown")
+    assert "Peut-être" in unknown.message and "Conforme|C" in unknown.message
+
+    # 2. puis par la ligne de commande
+    code, out, err = cli("analyse", docs_copy, "--no-cache", "--fail-on", "never")
+    assert code == 0, err
+    assert "verdict_unknown" in out and "Peut-être" in out and "attribute_required" in out
+    assert fingerprints(declared) == prints

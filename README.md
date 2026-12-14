@@ -381,11 +381,26 @@ n'est signalée qu'en avertissement. `enabled` vaut vrai par défaut et n'est é
 faux.
 
 La bibliothèque standard fournit les types `EXIGENCE_BALISEE`, `PLAN_TEST_BALISE`,
-`RAPPORT_TEST_BALISE` et `RESULTATS_JUNIT`, ainsi que neuf vérifications usuelles d'un cycle en
+`RAPPORT_TEST_BALISE` et `RESULTATS_JUNIT`, ainsi que onze vérifications usuelles d'un cycle en
 V (source obligatoire, dérivées justifiées et cohérentes, justification présente et de la forme
-I/A/D/T, méthode d'essai valide et incluse dans la justification, verdict PASS/FAIL,
-justification d'un échec). La documentation de REQTRACK n'utilise qu'elle. `reqtrack library
-[PROJET]` affiche les bibliothèques d'un projet, puis la standard.
+I/A/D/T, méthode d'essai valide et incluse dans la justification, verdict reconnu parmi les
+réponses admises ou PASS/FAIL, justification d'un échec, niveau de conformité valide). La
+documentation de REQTRACK n'utilise qu'elle.
+
+Les **verdicts d'un rapport de test balisé** (`RAPPORT_TEST_BALISE`) se règlent par document,
+dans ses paramètres :
+
+- `balise_resultat` : balise du verdict, sans crochets. Par défaut `[Résultat]`, `[Resultat]`,
+  `[RésultatGlobal]` et `[Résultat global]`.
+- `succes`, `echec`, `non_execute`, `non_applicable` : réponses admises pour chaque verdict,
+  séparées par `|`. Par défaut `PASS|OK`, `FAIL|KO`, `NE` et `NA`.
+
+Par exemple `{balise_resultat: RésultatGlobal, succes: 'Conforme|C', echec: 'Non conforme|NC|NOK'}`
+lit `[RésultatGlobal] Non conforme` comme un échec. Une réponse peut avoir plusieurs mots ; la
+casse et les espaces répétés sont ignorés. `VERDICT_RECONNU` signale une réponse non admise, et
+`JUSTIFICATION_ECHEC` exige une justification pour toute réponse qui vaut échec.
+
+`reqtrack library [PROJET]` affiche les bibliothèques d'un projet, puis la standard.
 
 Dans l'interface, le bouton « Bibliothèques… » de l'onglet Projet déclare et ordonne les
 bibliothèques. La liste des types indique l'origine de chacun. « Modifier… » sur un type de

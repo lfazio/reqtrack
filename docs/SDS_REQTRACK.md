@@ -198,9 +198,9 @@ Le module `core.checks` produit les anomalies : vérifications intégrées (doub
 
 [Exigence] AL_REQTRACK_FR_0090_a : Composant V&V
 
-Le module `core.vv` détermine le verdict de chaque résultat, le statut de chaque cas de test (résultat retenu selon la date ou l'ordre), le statut de vérification de chaque exigence et, sur option, sa propagation vers l'amont, et liste les cas de test sans résultat.
+Le module `core.vv` détermine le verdict de chaque résultat, d'après la table des verdicts du type de son document, dont les réponses admises peuvent être des paramètres du type choisis par chaque document, le statut de chaque cas de test (résultat retenu selon la date ou l'ordre), le statut de vérification de chaque exigence et, sur option, sa propagation vers l'amont, et liste les cas de test sans résultat. La correspondance d'une réponse à un verdict est une fonction pure partagée avec les vérifications.
 
-[Source] SP_REQTRACK_FR_0701_a, SP_REQTRACK_FR_0702_a, SP_REQTRACK_FR_0703_a, SP_REQTRACK_FR_0704_a, SP_REQTRACK_FR_0706_a
+[Source] SP_REQTRACK_FR_0701_a, SP_REQTRACK_FR_0702_a, SP_REQTRACK_FR_0703_a, SP_REQTRACK_FR_0704_a, SP_REQTRACK_FR_0706_a, SP_REQTRACK_FR_0709_a
 
 [Exigence] AL_REQTRACK_FR_0100_a : Composant Impact et évolutions
 

@@ -466,6 +466,22 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 
 [Résultat attendu] Verdicts conformes à la table de correspondance ; le résultat le plus récent est retenu ; statuts Vérifiée, Échec, Non exécutée et Non testée attribués selon les règles ; avec propagation, l'échec d'un test d'intégration remonte à l'exigence SRS ; les tests sans résultat sont listés.
 
+[Test] TV_REQTRACK_0600_a : Réponses admises des verdicts
+
+[Source] SP_REQTRACK_FR_0709_a, SP_REQTRACK_FR_0701_a, SP_REQTRACK_FR_0214_a
+
+[Méthode] T
+
+[Prérequis] Copie de la documentation REQTRACK.
+
+[Procédure]
+
+1. Ajouter à la copie un rapport de recette client balisé `[RésultatGlobal]`, déclaré de type `RAPPORT_TEST_BALISE` et modificateur du plan d'acceptation, avec pour paramètres `succes: Conforme|C`, `echec: Non conforme|NC|NOK` et `non_applicable: N/A`, et les vérifications `VERDICT_RECONNU` et `JUSTIFICATION_ECHEC` ; ses réponses : « Conforme », « C », « non  conforme », « NC » justifié, « N/A » et « Peut-être ».
+2. Analyser par l'API, puis par la ligne de commande `reqtrack analyse`.
+3. Analyser la copie d'origine.
+
+[Résultat attendu] Statuts des cas de test d'acceptation tirés du rapport client : réussi pour « Conforme » et « C », échoué pour « non  conforme » et « NC », non applicable pour « N/A », non exécuté pour « Peut-être » ; une anomalie « réponse non reconnue » rappelant les réponses admises et une anomalie de justification d'échec manquante, affichées aussi par la ligne de commande ; la copie d'origine donne les mêmes verdicts et anomalies qu'avant (réponses PASS et FAIL) ; empreintes des documents de la copie inchangées.
+
 [Test] TV_REQTRACK_0230_a : Cohérence méthode et justification
 
 [Source] SP_REQTRACK_FR_0705_a

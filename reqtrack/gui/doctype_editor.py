@@ -52,11 +52,23 @@ def _flow_value(value) -> str:
     return "'" + text.replace("'", "''") + "'"
 
 
+def _flow_key(key) -> str:
+    """Clé écrite telle quelle si elle se relit à l'identique, sinon entre apostrophes
+    (``{{succes}}``, ``PASS|OK``, ``N/A``, clé vide… d'une table des verdicts)."""
+    text = str(key)
+    try:
+        if text and yaml_load("{" + text + ": v}") == {key: "v"}:
+            return text
+    except yaml_error_types():
+        pass
+    return "'" + text.replace("'", "''") + "'"
+
+
 def flow_mapping(data: dict) -> str:
     """Écriture inverse de ``inline_mapping`` (une ligne)."""
     if not data:
         return ""
-    return "{" + ", ".join(f"{k}: {_flow_value(v)}" for k, v in data.items()) + "}"
+    return "{" + ", ".join(f"{_flow_key(k)}: {_flow_value(v)}" for k, v in data.items()) + "}"
 
 
 def trial_capture(dt: DocType, path) -> tuple[list, list[str], list]:

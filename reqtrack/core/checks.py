@@ -146,19 +146,62 @@ def check_id_pattern(ctx, spec):
             yield issue_for(e, spec.severity, "id_pattern", tr("issue.id_pattern", pattern=pat.pattern), spec.name)
 
 
+def element_verdict(ctx, element: Element):
+    """Verdict d'un élément d'après la table des verdicts du type de son document (None sans table)."""
+    from .vv import match_verdict
+    dt = ctx.graph.doc_type(element.doc)
+    if dt is None or not dt.verdict_attribute:
+        return None
+    return match_verdict(dt, element.attr(dt.verdict_attribute))
+
+
+def _names(value) -> list[str]:
+    items = value if isinstance(value, (list, tuple, set)) else re.split(r"[,;\s]+", str(value or ""))
+    return [str(v).strip().upper() for v in items if str(v).strip()]
+
+
 def check_attribute_required(ctx, spec):
     """Attribut obligatoire ; avec ``when_attribute``, seulement pour les éléments dont une valeur de
-    cet attribut correspond entièrement à ``when_pattern`` (par défaut : une valeur non vide)."""
+    cet attribut correspond entièrement à ``when_pattern`` (par défaut : une valeur non vide) ; avec
+    ``when_verdict``, seulement pour les éléments dont le verdict lu par la table des verdicts de leur
+    type est l'un de ceux cités (par exemple FAILED : justification d'un échec, quelle qu'en soit la
+    réponse)."""
     attr = spec.params["attribute"]
     when_attr = spec.params.get("when_attribute")
     when = re.compile(spec.params.get("when_pattern") or ".+")
+    when_verdict = _names(spec.params.get("when_verdict"))
     for e in ctx.scope(spec):
         if when_attr and not any(when.fullmatch(v) for v in e.values(when_attr)):
             continue
+        if when_verdict:
+            verdict = element_verdict(ctx, e)
+            if verdict is None or verdict.name not in when_verdict:
+                continue
         if not e.attr(attr).strip():
-            message = (tr("issue.attribute_required_when", attribute=attr, condition=when_attr, pattern=when.pattern)
-                       if when_attr else tr("issue.attribute_required", attribute=attr))
+            if when_verdict:
+                message = tr("issue.attribute_required_verdict", attribute=attr, verdict=verdict.label)
+            elif when_attr:
+                message = tr("issue.attribute_required_when", attribute=attr, condition=when_attr, pattern=when.pattern)
+            else:
+                message = tr("issue.attribute_required", attribute=attr)
             yield issue_for(e, spec.severity, "attribute_required", message, spec.name)
+
+
+def check_verdict_known(ctx, spec):
+    """Verdict lisible : tout élément d'un document dont le type désigne un attribut verdict porte une
+    réponse reconnue par la table des verdicts de ce type (réponses admises choisies par document)."""
+    from .vv import admitted_answers
+    for e in ctx.scope(spec):
+        dt = ctx.graph.doc_type(e.doc)
+        if dt is None or not dt.verdict_attribute:
+            continue
+        value = " ".join(e.attr(dt.verdict_attribute).split())
+        if not value:
+            yield issue_for(e, spec.severity, "verdict_missing",
+                            tr("issue.verdict_missing", attribute=dt.verdict_attribute), spec.name)
+        elif element_verdict(ctx, e) is None:
+            yield issue_for(e, spec.severity, "verdict_unknown",
+                            tr("issue.verdict_unknown", value=value, answers=admitted_answers(dt)), spec.name)
 
 
 def check_attribute_pattern(ctx, spec):
@@ -234,15 +277,19 @@ register_check("id_pattern", check_id_pattern, [ParamSpec("pattern", "regex")],
                "L'identifiant doit correspondre entièrement à l'expression.")
 register_check("attribute_required", check_attribute_required,
                [ParamSpec("attribute"), ParamSpec("when_attribute", "str", False),
-                ParamSpec("when_pattern", "regex", False)],
+                ParamSpec("when_pattern", "regex", False), ParamSpec("when_verdict", "list", False)],
                "L'attribut doit être présent et non vide ; avec une condition, seulement pour les éléments "
-               "dont l'attribut de condition correspond à l'expression (par exemple justification exigée si FAIL).")
+               "dont l'attribut de condition correspond à l'expression, ou dont le verdict est l'un de ceux "
+               "cités (PASSED, FAILED, NOT_RUN, NOT_APPLICABLE ; par exemple justification exigée si FAILED).")
 register_check("attribute_pattern", check_attribute_pattern,
                [ParamSpec("attribute"), ParamSpec("pattern", "regex")],
                "Chaque valeur de l'attribut doit correspondre entièrement à l'expression.")
 register_check("attribute_values", check_attribute_values,
                [ParamSpec("attribute"), ParamSpec("values", "list"), ParamSpec("split", "regex", False)],
                "Chaque valeur de l'attribut doit appartenir à la liste.")
+register_check("verdict_known", check_verdict_known, [],
+               "Le verdict de chaque résultat doit être présent et figurer parmi les réponses admises par "
+               "la table des verdicts de son type.")
 register_check("reference_required", check_reference_required,
                [ParamSpec("kind", "choice", False, None, ("couvre", "vérifie", "résultat")),
                 ParamSpec("allow_derived", "bool", False, False)],

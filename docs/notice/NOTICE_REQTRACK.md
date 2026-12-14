@@ -247,12 +247,13 @@ La bibliothèque standard contient :
 |---|---|---|
 | `EXIGENCE_BALISEE` | exigence | `balise` (Exigence), `identifiant`, `source`, `fin` |
 | `PLAN_TEST_BALISE` | test | `balise` (Test), `identifiant`, `source`, `fin` |
-| `RAPPORT_TEST_BALISE` | résultat | `balise` (Test), `identifiant`, `fin` |
+| `RAPPORT_TEST_BALISE` | résultat | `balise` (Test), `identifiant`, `fin`, `balise_resultat`, `succes`, `echec`, `non_execute`, `non_applicable` (section 10.3) |
 | `RESULTATS_JUNIT` | résultat | `reference`, `propriete` |
 
-et neuf vérifications : `SOURCE_OBLIGATOIRE`, `DERIVEES_JUSTIFIEES`, `DERIVEES_COHERENTES`,
+et onze vérifications : `SOURCE_OBLIGATOIRE`, `DERIVEES_JUSTIFIEES`, `DERIVEES_COHERENTES`,
 `JUSTIFICATION_PRESENTE`, `JUSTIFICATION_IADT`, `METHODE_IADT`, `METHODE_DANS_JUSTIFICATION`,
-`VERDICT_PASS_FAIL` et `JUSTIFICATION_ECHEC` (section 6). La commande `reqtrack library` les
+`VERDICT_RECONNU` (réponse admise par le rapport, section 10.3), `VERDICT_PASS_FAIL`,
+`JUSTIFICATION_ECHEC` (pour toute réponse qui vaut échec) et `CONFORMITE_VALEURS` (section 6). La commande `reqtrack library` les
 détaille (section 11).
 
 Pour créer une bibliothèque, on met au point les types et les vérifications dans un projet,
@@ -391,7 +392,8 @@ Le formulaire des paramètres s'adapte à la sorte choisie.
 | Vérification | Contrôle |
 |---|---|
 | `id_pattern` | L'identifiant correspond entièrement à une expression. |
-| `attribute_required` | L'attribut est présent et non vide, éventuellement sous condition (justification exigée si le verdict est FAIL). |
+| `attribute_required` | L'attribut est présent et non vide, éventuellement sous condition : valeur d'un autre attribut, ou verdict (`when_verdict`, par exemple justification exigée pour un échec, quelle que soit la réponse qui l'exprime). |
+| `verdict_known` | Le verdict d'un résultat est présent et fait partie des réponses admises par la table des verdicts de son type (section 10.3). |
 | `attribute_pattern` | Chaque valeur de l'attribut correspond entièrement à une expression. |
 | `attribute_values` | Chaque valeur de l'attribut appartient à une liste. |
 | `reference_required` | L'élément référence au moins un élément amont. |
@@ -895,6 +897,53 @@ document, ou clé `modifies` du YAML. Seuls les résultats y sont capturés.
 - Un rapport modificateur n'a pas besoin de lien.
 
 ![Onglet Projet de la documentation de REQTRACK : colonne « Modifie »](captures/22_projet_docs.png)
+
+### 10.3 Balise et réponses du verdict
+
+Le type standard `RAPPORT_TEST_BALISE` lit le verdict sur la ligne `[Résultat] réponse`. La
+balise et les réponses admises sont des **paramètres du document** : dans l'onglet Projet,
+sélectionner le rapport, puis « Paramètres… ». Chaque rapport choisit ainsi les siennes, sans
+copier le type.
+
+| Paramètre | Rôle | Valeur par défaut |
+|---|---|---|
+| `balise_resultat` | Balise du verdict, sans crochets | `[Résultat]`, `[Resultat]`, `[RésultatGlobal]` et `[Résultat global]` |
+| `succes` | Réponses qui valent réussite | `PASS\|OK` |
+| `echec` | Réponses qui valent échec | `FAIL\|KO` |
+| `non_execute` | Réponses qui valent non exécuté | `NE` |
+| `non_applicable` | Réponses qui valent non applicable | `NA` |
+
+Les réponses d'une liste sont séparées par `|` ; une liste vide n'admet aucune réponse. Une
+réponse peut comporter plusieurs mots (« Non conforme ») ; la casse et les espaces répétés
+sont ignorés, et « NC » ne se confond pas avec « C ». Ces valeurs sont des expressions
+régulières : un caractère spécial (`.`, `(`, `+`…) s'écrit précédé de `\`. Par exemple, pour
+une recette client :
+
+```text
+[Test] TA-012 : Démarrage à distance
+[RésultatGlobal] Non conforme
+[Justification] Délai de 4 s au lieu de 2 s.
+```
+
+avec `succes` = `Conforme|C`, `echec` = `Non conforme|NC|NOK` et `non_applicable` = `N/A`.
+
+![Paramètres d'un rapport de test balisé : balise RésultatGlobal et réponses admises](captures/22b_parametres_rapport.png)
+
+Dans le fichier projet, les mêmes réglages s'écrivent :
+
+```yaml
+- alias: RECETTE
+  path: recette_client.docx
+  type: RAPPORT_TEST_BALISE
+  modifies: PTA
+  params: {identifiant: 'TA-\d{3}', balise_resultat: RésultatGlobal,
+           succes: 'Conforme|C', echec: 'Non conforme|NC|NOK', non_applicable: N/A}
+```
+
+La vérification `VERDICT_RECONNU` signale un verdict absent ou une réponse non admise (par
+exemple « Peut-être »), en rappelant les réponses admises. Une réponse non admise compte comme
+« non exécuté ». `JUSTIFICATION_ECHEC` exige une justification pour toute réponse qui vaut
+échec (« NC », « Non conforme », « NOK »…).
 
 Le statut de vérification des exigences se calcule ensuite à partir de ces résultats, puis se
 propage vers l'amont : SDD → SDS → SRS → besoin. Ce statut vaut :

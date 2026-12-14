@@ -126,6 +126,14 @@ documents:                      # chemins relatifs au répertoire de ce fichier
   - {{alias: TESTS, path: plan_tests.md, type: PLAN_TEST}}
   # modifies : RESULTATS complète les cas de TESTS (verdict, justification) au lieu d'être relié par un lien
   - {{alias: RESULTATS, path: rapport_tests.md, type: RAPPORT_TEST, modifies: TESTS}}
+  # Variante par le type standard : balise du verdict et réponses admises choisies par le document
+  # (« [RésultatGlobal] Non conforme » lu comme un échec ; vérification VERDICT_RECONNU) :
+  # - alias: RECETTE
+  #   path: recette_client.md
+  #   type: RAPPORT_TEST_BALISE
+  #   modifies: TESTS
+  #   params: {{identifiant: 'TEST_\\d{{4}}_[a-z]', balise_resultat: RésultatGlobal,
+  #            succes: 'Conforme|C', echec: 'Non conforme|NC|NOK', non_applicable: N/A}}
 
 links:                          # le document aval cite le document amont
   - {{downstream: SPEC, upstream: BESOINS, kind: couvre}}

@@ -39,6 +39,11 @@ def test_TU_REQTRACK_0360_a_helpers(tmp_path):
     assert inline_mapping("", "x") == {}
     assert inline_mapping("{a: 1, b: oui}", "x") == {"a": 1, "b": "oui"}
     assert flow_mapping({"tables": True, "n": 2}) == "{tables: true, n: 2}" and flow_mapping({}) == ""
+    # clés d'une table des verdicts paramétrée ou à réponses multiples : relues à l'identique
+    verdicts = {"{{succes}}": "PASSED", "PASS|OK": "PASSED", "Non conforme|NC": "FAILED", "N/A": "NOT_APPLICABLE",
+                "": "NOT_RUN", "a: b": "X", "#x": "Y", "true": "Z"}
+    assert inline_mapping(flow_mapping(verdicts), "x") == verdicts
+    assert flow_mapping({"{{succes}}": "PASSED"}) == "{'{{succes}}': PASSED}"
     with pytest.raises(ValueError):
         inline_mapping("[1, 2]", "options")
     with pytest.raises(ValueError):

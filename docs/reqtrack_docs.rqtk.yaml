@@ -61,7 +61,8 @@ documents:
     type: RAPPORT_TEST_BALISE
     modifies: PTA
     description: Rapport de tests d'acceptation
-    params: &rapport {identifiant: 'T[AVIU]_REQTRACK_\d{4}_[a-z]'}
+    # Réponses admises pour le verdict ([Resultat]) : PASS et FAIL seulement (paramètres du type).
+    params: &rapport {identifiant: 'T[AVIU]_REQTRACK_\d{4}_[a-z]', succes: PASS, echec: FAIL}
   - {alias: RTV, path: RTV_REQTRACK.md, type: RAPPORT_TEST_BALISE, modifies: PTV, description: Rapport de tests de validation, params: *rapport}
   - {alias: RTI, path: RTI_REQTRACK.md, type: RAPPORT_TEST_BALISE, modifies: PTI, description: Rapport de tests d'intégration, params: *rapport}
   - {alias: RTU, path: RTU_REQTRACK.md, type: RAPPORT_TEST_BALISE, modifies: PTU, description: Rapport de tests unitaires, params: *rapport}
@@ -88,7 +89,7 @@ checks:
   - {use: DERIVEES_COHERENTES, documents: [SRS, SDS, SDD]}
   - {use: METHODE_IADT, documents: [PTA, PTV, PTI, PTU]}
   - {use: METHODE_DANS_JUSTIFICATION, documents: [PTV]}
-  - {use: VERDICT_PASS_FAIL, documents: [RTA, RTV, RTI, RTU]}
+  - {use: VERDICT_RECONNU, documents: [RTA, RTV, RTI, RTU]}
   - {use: JUSTIFICATION_ECHEC, documents: [RTA, RTV, RTI, RTU]}
 
 # Matrice de conformité du besoin : le niveau attendu est écrit dans le BU ([Conformité] C) ; le niveau
