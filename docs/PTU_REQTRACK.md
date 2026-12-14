@@ -86,9 +86,9 @@ Python 3.12, pytest, pytest-cov, reportlab (génération de PDF), Xvfb pour les 
 
 [Prérequis] Fixtures de `tests/conftest.py`.
 
-[Procédure] Comparer l'arborescence et `pyproject.toml` à la conception ; vérifier le nommage des tests et les fixtures ; exécuter `python -m reqtrack --help`.
+[Procédure] Comparer l'arborescence et `pyproject.toml` à la conception ; vérifier le nommage des tests et les fixtures ; exécuter `python -m reqtrack --help` ; charger le paquet sous une version de Python simulée antérieure à 3.12.
 
-[Résultat attendu] Conformité de l'arborescence, du point d'entrée, du chargement des extensions et des conventions de test.
+[Résultat attendu] Conformité de l'arborescence, du point d'entrée, du chargement des extensions et des conventions de test ; sous un Python trop ancien, arrêt immédiat avec un message qui donne la version requise et la version utilisée.
 
 [Test] TU_REQTRACK_0070_a : Texte source et localisation
 

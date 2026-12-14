@@ -42,6 +42,18 @@ def test_TU_REQTRACK_0060_a_packaging():
         assert (PKG / sub / "__init__.py").is_file()
 
 
+def test_TU_REQTRACK_0060_a_python_too_old():
+    """Sous un Python antérieur à 3.12 (version simulée), le paquet s'arrête avec un message explicite au lieu
+    de l'erreur de syntaxe d'un de ses modules."""
+    import subprocess
+    import sys
+    code = "import sys; sys.version_info = (3, 10, 20, 'final', 0); import reqtrack.cli"
+    run = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+    assert run.returncode == 1 and run.stdout == ""
+    assert "REQTRACK nécessite Python 3.12 ou supérieur" in run.stderr and "3.10.20" in run.stderr, run.stderr
+    assert "Traceback" not in run.stderr
+
+
 def test_TU_REQTRACK_0060_a_test_naming_convention():
     """Chaque fonction de test porte l'identifiant d'un cas du niveau de son répertoire
     (TU : unit, TI : integration, TV : validation, TA : acceptance)."""
