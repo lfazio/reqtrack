@@ -11,7 +11,7 @@ from tkinter import ttk
 from ..core.model import SEVERITIES
 from ..i18n import tr
 from .base import Tab
-from .widgets import PAD, ScrolledTree
+from .widgets import PAD, IdCopy, ScrolledTree
 
 SEVERITY_COLORS = {"error": "#c62828", "warning": "#e65100", "info": "#1565c0"}
 COLUMNS = ("severity", "code", "doc", "element", "message", "location")
@@ -38,12 +38,13 @@ class IssuesTab(Tab):
         self.count.pack(side="left", padx=PAD * 2)
         widths = {"severity": 80, "code": 150, "doc": 70, "element": 220, "message": 520, "location": 90}
         self.view = ScrolledTree(self, [(c, tr(f"report.col.{c}"), widths[c]) for c in COLUMNS],
-                                 sortable=True, height=25)
+                                 sortable=True, height=25, selectmode="extended")
         self.view.pack(fill="both", expand=True)
         for sev, color in SEVERITY_COLORS.items():
             self.view.tree.tag_configure(sev, foreground=color)
         self.view.tree.bind("<Double-1>", self._on_double)
         self.issue_of: dict[str, object] = {}
+        self.copier = IdCopy(self.view.tree, lambda iid: getattr(self.issue_of.get(iid), "element", None) or None)
 
     def refresh(self, result) -> None:
         super().refresh(result)

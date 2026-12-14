@@ -11,7 +11,7 @@ from tkinter import ttk
 from ..core.model import Element
 from ..i18n import tr
 from .base import Tab
-from .widgets import DERIVED_COLOR, KO_COLOR, OK_COLOR, PAD, ScrolledTree
+from .widgets import DERIVED_COLOR, KO_COLOR, OK_COLOR, PAD, IdCopy, ScrolledTree
 
 COLORS = {"covered": OK_COLOR, "uncovered": KO_COLOR, "derived": DERIVED_COLOR}
 
@@ -48,7 +48,7 @@ class CoverageTab(Tab):
         for tag in ("covered", "uncovered", "derived"):
             tk.Label(legend, text="■ " + tr(f"gui.coverage.{tag}"), fg=COLORS[tag]).pack(side="left", padx=PAD)
         self.view = ScrolledTree(self, [("title", tr("report.col.title"), 420), ("status", tr("report.col.status"), 160)],
-                                 show="tree headings", height=25)
+                                 show="tree headings", height=25, selectmode="extended")
         self.view.tree.heading("#0", text=tr("gui.coverage.tree"))
         self.view.tree.column("#0", width=420)
         self.view.pack(fill="both", expand=True)
@@ -60,6 +60,7 @@ class CoverageTab(Tab):
         self.link_iid: dict[str, str] = {}
         self.key_of: dict[str, tuple] = {}
         self.populated: set[str] = set()
+        self.copier = IdCopy(self.view.tree, lambda iid: self.key_of[iid][1] if iid in self.key_of else None)
 
     def refresh(self, result) -> None:
         super().refresh(result)

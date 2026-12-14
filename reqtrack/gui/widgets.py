@@ -1,9 +1,11 @@
-"""Widgets communs de l'IHM (SDD_REQTRACK_FR_0450_a, 0460_a).
+"""Widgets communs de l'IHM (SDD_REQTRACK_FR_0430_a, 0450_a, 0460_a).
 
 * ``Dialogs`` — boîtes de dialogue système, remplaçables dans les essais ;
 * ``Debouncer`` — exécution différée (filtres à 300 ms) ;
 * ``RegexField`` — saisie d'expression régulière avec options et voyant de validité ;
 * ``ScrolledTree`` — ``ttk.Treeview`` avec barres de défilement et tri par colonne ;
+* ``IdCopy`` — copie des identifiants des lignes sélectionnées (Ctrl+C, menu contextuel) ;
+* ``install_tree_expand`` — Ctrl-clic sur le signe d'un nœud : branche entière dépliée ou repliée ;
 * ``ParamForm`` / ``ParamDialog`` — formulaire construit d'après une liste de ``ParamSpec`` ;
 * ``ModalDialog`` / ``FormDialog`` — fenêtres modales OK / Annuler.
 """
@@ -479,6 +481,172 @@ class VScrollFrame(ttk.Frame):
             widget = widget.master
 
 
+# --------------------------------------------------------------------------- identifiants copiés
+def copy_text(widget: tk.Misc, text: str) -> None:
+    """Place ``text`` dans le presse-papiers."""
+    widget.clipboard_clear()
+    widget.clipboard_append(text)
+
+
+def column_id(tree: ttk.Treeview, column: str = "id") -> Callable[[str], str | None]:
+    """Identifiant d'une ligne lu dans la colonne ``column`` (aucun si l'arbre n'a pas cette colonne)."""
+    if column not in tuple(tree["columns"]):
+        return lambda _iid: None
+
+    def id_of(iid: str) -> str | None:
+        value = tree.set(iid, column)
+        return str(value) if value not in ("", None) else None
+    return id_of
+
+
+def notify_status(widget: tk.Misc, text: str) -> None:
+    """Message dans la barre d'état de la fenêtre principale, si elle en a une."""
+    set_status = getattr(widget._root(), "set_status", None)
+    if callable(set_status):
+        set_status(text)
+
+
+class IdCopy:
+    """Copie des identifiants des éléments des lignes sélectionnées d'un ``ttk.Treeview``.
+
+    ``id_of(iid)`` rend l'identifiant de l'élément d'une ligne, ou ``None`` (titre, document, lien) ;
+    par défaut, la valeur de la colonne ``id``. Ctrl+C copie la sélection ; le clic droit ouvre le menu
+    contextuel, celui de la vue (``menu``, dont l'article de copie est placé en tête) ou le sien.
+    """
+
+    def __init__(self, tree: ttk.Treeview, id_of: Callable[[str], str | None] | None = None,
+                 menu: tk.Menu | None = None) -> None:
+        self.tree = tree
+        self.id_of = id_of or column_id(tree)
+        self.own_menu = menu is None
+        if menu is None:
+            self.menu = tk.Menu(tree, tearoff=False)
+            self.menu.add_command(label=tr("gui.copy.id"), command=self.copy)
+            self.entry = 0
+            tree.bind("<Button-3>", self.popup, add="+")
+        else:
+            self.menu = menu
+            menu.insert_command(0, label=tr("gui.copy.id"), command=self.copy)
+            menu.insert_separator(1)
+            self.entry = 0
+        for seq in ("<Control-c>", "<Control-C>"):
+            tree.bind(seq, self._on_key, add="+")
+
+    def ids(self, items: Iterable[str] | None = None) -> list[str]:
+        """Identifiants des lignes données, sinon de la sélection (ordre d'affichage), sans doublon."""
+        out: list[str] = []
+        seen: set[str] = set()
+        for iid in (self.tree.selection() if items is None else items):
+            try:
+                value = self.id_of(iid)
+            except (KeyError, IndexError, tk.TclError):
+                value = None
+            if value and value not in seen:
+                seen.add(value)
+                out.append(value)
+        return out
+
+    def copy(self, items: Iterable[str] | None = None) -> list[str]:
+        """Copie les identifiants, un par ligne ; la barre d'état le confirme."""
+        ids = self.ids(items)
+        if ids:
+            copy_text(self.tree, "\n".join(ids))
+            notify_status(self.tree, tr("gui.copy.done_one", id=ids[0]) if len(ids) == 1
+                          else tr("gui.copy.done_many", n=len(ids)))
+        else:
+            notify_status(self.tree, tr("gui.copy.nothing"))
+        return ids
+
+    def _on_key(self, _event=None) -> str:
+        self.copy()
+        return "break"
+
+    def menu_label(self) -> str:
+        n = len(self.ids())
+        return tr("gui.copy.ids", n=n) if n > 1 else tr("gui.copy.id")
+
+    def update_menu(self) -> None:
+        """Article de copie à jour pour la sélection : nombre d'identifiants, grisé s'il n'y en a aucun."""
+        self.menu.entryconfigure(self.entry, label=self.menu_label(),
+                                 state="normal" if self.ids() else "disabled")
+
+    def select_row(self, event) -> str:
+        """Ligne visée par un clic droit, sélectionnée si elle ne l'est pas ("" hors des lignes)."""
+        iid = self.tree.identify_row(event.y)
+        if iid and iid not in self.tree.selection():
+            self.tree.selection_set(iid)
+            self.tree.focus(iid)
+        return iid
+
+    def popup(self, event) -> None:
+        if self.select_row(event):
+            self.update_menu()
+            self.menu.tk_popup(event.x_root, event.y_root)
+
+
+# --------------------------------------------------------------------------- dépliage d'une arborescence
+def tree_is_open(tree: ttk.Treeview, item: str) -> bool:
+    return bool(tree.tk.getboolean(tree.item(item, "open")))
+
+
+def set_open_all(tree: ttk.Treeview, item: str, flag: bool, siblings: bool = True) -> int:
+    """Déplie (``flag`` vrai) ou replie ``item``, ses voisins de même parent si ``siblings``, et tous
+    leurs descendants ; rend le nombre de nœuds changés.
+
+    Comme ``ttk::treeview::OpenItem``, un nœud reçoit le focus et ``<<TreeviewOpen>>`` avant d'être ouvert :
+    une vue qui remplit ses nœuds à l'ouverture les remplit, et les enfants sont relus après l'événement.
+    """
+    roots = list(tree.get_children(tree.parent(item))) if siblings else [item]
+    stack = list(reversed(roots))
+    changed = 0
+    while stack:
+        node = stack.pop()
+        if not tree.get_children(node):
+            continue
+        if tree_is_open(tree, node) != flag:
+            if flag:
+                tree.focus(node)
+                tree.event_generate("<<TreeviewOpen>>")
+                tree.item(node, open=True)
+            else:
+                tree.item(node, open=False)
+                tree.focus(node)
+                tree.event_generate("<<TreeviewClose>>")
+            changed += 1
+        stack.extend(reversed(tree.get_children(node)))
+    if tree.exists(item):
+        tree.focus(item)
+    return changed
+
+
+_EXPAND_FLAG = "::reqtrack::tree_expand"
+
+
+def install_tree_expand(widget: tk.Misc) -> None:
+    """Ctrl-clic sur le signe d'ouverture d'un nœud de tout ``ttk.Treeview`` de l'interpréteur : le nœud,
+    ses voisins et leurs descendants sont dépliés, ou repliés. Ailleurs, la sélection est basculée
+    comme d'ordinaire (script de ``<<ToggleSelection>>``). Installé une fois par interpréteur."""
+    root = widget._root()
+    if int(root.tk.eval(f"info exists {_EXPAND_FLAG}")):
+        return
+    toggle = root.bind_class("Treeview", "<<ToggleSelection>>")
+
+    def on_ctrl_click(event) -> str | None:
+        tree = event.widget
+        if isinstance(tree, ttk.Treeview):
+            item = tree.identify_row(event.y)
+            element = str(tree.identify_element(event.x, event.y))
+            if item and element.endswith("indicator") and tree.get_children(item):
+                set_open_all(tree, item, not tree_is_open(tree, item))
+                return "break"
+        if toggle:                           # liaison physique prioritaire : bascule de la sélection ici
+            root.tk.eval(toggle.replace("%W", str(tree)).replace("%x", str(event.x)).replace("%y", str(event.y)))
+        return None
+
+    root.bind_class("Treeview", "<Control-Button-1>", on_ctrl_click)
+    root.tk.eval(f"namespace eval ::reqtrack {{}}; set {_EXPAND_FLAG} 1")
+
+
 # --------------------------------------------------------------------------- ScrolledTree
 class ScrolledTree(ttk.Frame):
     """Treeview avec barres de défilement ; tri par clic sur l'en-tête si ``sortable``."""
@@ -489,6 +657,7 @@ class ScrolledTree(ttk.Frame):
         self.columns = list(columns)
         ids = [c[0] for c in self.columns]
         self.tree = ttk.Treeview(self, columns=ids, show=show, height=height, selectmode=selectmode)
+        install_tree_expand(self)
         ys = ttk.Scrollbar(self, orient="vertical")
         xs = ttk.Scrollbar(self, orient="horizontal")
         link_scroll(self.tree, ys, xs)

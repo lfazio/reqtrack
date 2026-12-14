@@ -15,8 +15,10 @@ from reqtrack.gui.impact_tab import resolve_key                                 
 from reqtrack.gui.matrix_tab import CELL, COL_HEADER, ROW_HEADER, matrix_model, visible_range  # noqa: E402
 from reqtrack.gui.vcycle_tab import (BOX_H, BOX_W, DX, DY, GAP, MARGIN, border_point, box_stats,  # noqa: E402
                                      compute_levels, layout)
-from reqtrack.gui.widgets import ScrolledTree                                      # noqa: E402
+from reqtrack.gui.widgets import IdCopy, ScrolledTree, install_tree_expand, set_open_all  # noqa: E402
 from reqtrack.i18n import tr                                                    # noqa: E402
+from vtools import At, tree_nodes as nodes, tree_open_state as open_state     # noqa: E402
+from vtools import tree_ctrl_click as ctrl_click, tree_point as row_point     # noqa: E402
 
 
 def ids(elements):
@@ -368,6 +370,8 @@ def test_TU_REQTRACK_0370_a_impact_and_snapshot_comparison(mini_app, tmp_path):
     assert tab.diff_rows("added") == [("DOWN:B_4_a",)]
     assert tab.diff_rows("modified") == [("DOWN:B_2_a", "title, text_hash")]
     assert ("TST:T_2_a",) in tab.diff_rows("impacted") and tab.diff_rows("removed") == []
+    added = tab.diff_trees["added"]
+    assert added.copier.ids(added.tree.get_children("")) == ["B_4_a"]     # identifiant copié, sans document
 
     bad = tmp_path / "invalide.yaml"
     bad.write_text("elements: [\n", encoding="utf-8")
@@ -426,3 +430,236 @@ def test_TU_REQTRACK_0370_a_modifier_views(modifier_app):
     # onglet Projet : colonne « Modifie » et décompte des blocs
     rows = {r[0]: r for r in app.tab("project").documents.rows()}
     assert rows["RES"][3] == "2" and rows["RES"][5] == "TST" and rows["TST"][5] == ""
+
+
+# --------------------------------------------------------------------------- identifiants copiés, dépliage
+def test_TU_REQTRACK_0370_a_copy_ids_in_views(mini_app, monkeypatch):
+    app = mini_app
+    popups = []
+    monkeypatch.setattr("tkinter.Menu.tk_popup", lambda menu, x, y, entry="": popups.append(menu))
+
+    # Éléments : ordre d'affichage, sans le document ; Ctrl+C, barre d'état, menu propre de la vue
+    app.select_tab("elements")
+    tab = app.tab("elements")
+    tree = tab.view.tree
+    tab.rows("UP")
+    a1, a3 = tab.iid_of[("UP", "A_1_a")], tab.iid_of[("UP", "A_3_a")]
+    tree.selection_set((a3, tab.doc_iid["UP"], a1))
+    assert tab.copier.ids() == ["A_1_a", "A_3_a"]
+    assert tree.bind("<Control-c>") and tree.bind("<Control-C>")
+    assert tab.copier._on_key() == "break"
+    assert app.clipboard_get() == "A_1_a\nA_3_a"
+    assert app.status_var.get() == tr("gui.copy.done_many", n=2)
+    tab.copier.update_menu()
+    assert tab.menu.entrycget(0, "label") == tr("gui.copy.ids", n=2)
+    assert tab.menu.type(1) == "separator" and tab.menu.entrycget(2, "label") == tr("gui.btn.open_doc")
+    tree.selection_set(tab.doc_iid["UP"])                     # un document n'a pas d'identifiant
+    tab.copier.update_menu()
+    assert (tab.menu.entrycget(0, "label"), str(tab.menu.entrycget(0, "state"))) == (tr("gui.copy.id"), "disabled")
+    assert tab.copier.copy() == [] and app.status_var.get() == tr("gui.copy.nothing")
+    assert app.clipboard_get() == "A_1_a\nA_3_a"              # presse-papiers inchangé
+    app.update()
+    x, y = row_point(tree, a3)
+    tab._context_menu(At(x, y))                                # clic droit : ligne visée sélectionnée
+    assert tree.selection() == (a3,) and popups[-1] is tab.menu
+    assert tab.menu.entrycget(0, "label") == tr("gui.copy.id")
+    tab.menu.invoke(0)
+    assert app.clipboard_get() == "A_3_a" and app.status_var.get() == tr("gui.copy.done_one", id="A_3_a")
+
+    # panneau des anomalies de l'onglet Éléments : l'élément de chaque anomalie
+    tab.select(("DOWN", "B_3_a"))
+    panel = tab.panel.tree
+    assert tab.panel_copier.ids(panel.get_children("")) == ["B_3_a"]
+
+    # Couverture : éléments amont, aval et dérivés ; lien et nœud « Dérivés » sans identifiant
+    app.select_tab("coverage")
+    cov = app.tab("coverage")
+    cov.children_of("DOWN>UP")
+    ctree = cov.view.tree
+    link = cov.link_iid["DOWN>UP"]
+    first, _second, _third, derived = ctree.get_children(link)
+    ctree.selection_set((link, first, *ctree.get_children(first), derived, *ctree.get_children(derived)))
+    assert cov.copier.ids() == ["A_1_a", "B_1_a", "B_2_a", "B_3_a"]
+    cov.copier.copy()
+    assert app.clipboard_get() == "A_1_a\nB_1_a\nB_2_a\nB_3_a"
+    x, y = row_point(ctree, first)
+    cov.copier.popup(At(x, y))                                 # ligne déjà sélectionnée : sélection gardée
+    assert len(ctree.selection()) == 6 and cov.copier.menu.entrycget(0, "label") == tr("gui.copy.ids", n=4)
+    ctree.selection_set(link)
+    x, y = row_point(ctree, first)
+    cov.copier.popup(At(x, y))                                 # menu de la vue : ligne visée seule
+    assert ctree.selection() == (first,) and popups[-1] is cov.copier.menu
+    assert cov.copier.menu.entrycget(0, "label") == tr("gui.copy.id")
+    n_popups = len(popups)
+    cov.copier.popup(At(5, 5000))                              # hors des lignes : pas de menu
+    assert len(popups) == n_popups
+
+    # Anomalies : l'élément de chaque anomalie, sans doublon
+    app.select_tab("issues")
+    issues = app.tab("issues")
+    every = issues.view.tree.get_children("")
+    expected = list(dict.fromkeys(issues.issue_of[i].element for i in every if issues.issue_of[i].element))
+    assert expected and issues.copier.ids(every) == expected
+
+    # Document : éléments du plan, titres exclus
+    app.select_tab("document")
+    doc = app.tab("document")
+    doc.show("DOWN")
+    doc.finish()
+    assert doc.copier.ids(nodes(doc.outline_view.tree)) == ["B_1_a", "B_2_a", "B_3_a"]
+
+    # Impact : un identifiant par élément de la chaîne, même s'il figure dans deux documents
+    app.select_tab("impact")
+    impact = app.tab("impact")
+    impact.show(("UP", "A_1_a"))
+    down = impact.trees["down"]
+    texts = impact.items("down")
+    assert down.copier.ids(nodes(down.tree)) == list(dict.fromkeys(t.split(":", 1)[1] for t in texts))
+
+    # Matrice : cellule, en-têtes, coin et au-delà de la dernière ligne
+    app.select_tab("matrix")
+    app.update()
+    matrix = app.tab("matrix")
+    matrix.show_link("DOWN>UP")
+    cell = (ROW_HEADER + 1 * CELL + 2, COL_HEADER + 0 * CELL + 2)
+    assert matrix.ids_at(*cell) == ("A_1_a", "B_2_a")
+    assert matrix.ids_at(5, COL_HEADER + CELL + 2) == ("A_2_a", None)
+    assert matrix.ids_at(ROW_HEADER + 2, 5) == (None, "B_1_a")
+    assert matrix.ids_at(5, 5) == (None, None)
+    assert matrix.ids_at(ROW_HEADER + 2, COL_HEADER + 40 * CELL) == (None, None)
+    assert [label for label, _ids in matrix.menu_entries(*cell)] == [
+        tr("gui.matrix.copy_up", id="A_1_a"), tr("gui.matrix.copy_down", id="B_2_a"), tr("gui.matrix.copy_both")]
+    matrix._context_menu(At(*cell))
+    assert popups[-1] is matrix.menu and matrix.menu.index("end") == 2
+    matrix.menu.invoke(1)
+    assert app.clipboard_get() == "B_2_a"
+    matrix.menu.invoke(2)
+    assert app.clipboard_get() == "A_1_a\nB_2_a" and app.status_var.get() == tr("gui.copy.done_many", n=2)
+    n_popups = len(popups)
+    matrix._context_menu(At(5, 5))                             # coin : rien à copier, pas de menu
+    assert len(popups) == n_popups
+
+
+def test_TU_REQTRACK_0370_a_copy_ids_conformity_and_trial(make_app, mini_app, tmp_path, pump):
+    from vtools import conformity_project
+    app = make_app(conformity_project(tmp_path / "conf"))
+    app.on_result(analyse(app.project, use_cache=False))
+    app.update()
+    tab = app.tab("conformity")
+    app.show_conformity("BES")
+    assert tab.select([("BES", "BES_002_a"), ("BES", "BES_001_a")]) == 2
+    assert tab.copier.ids() == ["BES_001_a", "BES_002_a"]
+    tab.select([("BES", "BES_002_a")])
+    just = tab.just_view.tree
+    assert tab.just_copier.ids(nodes(just)) == ["SP_002_a", "TV_002_a"]      # documents exclus
+    tab.just_copier.copy(nodes(just))
+    assert app.clipboard_get() == "SP_002_a\nTV_002_a"
+
+    # essai d'un type : colonne « id » par défaut
+    editor = mini_app.tab("project").type_editor("REQ", modal=False)
+    editor.try_document(mini_app.project.base_dir / "UP.md")
+    pump(editor, lambda: editor.trial_worker.finished)
+    trial = editor.trial_view.tree
+    trial.selection_set(trial.get_children("")[::2])
+    assert editor.trial_copier.ids() == ["A_1_a", "A_3_a"]
+    editor.trial_copier.copy()
+    assert mini_app.clipboard_get() == "A_1_a\nA_3_a"
+    editor.destroy()
+
+
+def test_TU_REQTRACK_0370_a_ctrl_click_expands_branch(mini_app):
+    app = mini_app
+    app.select_tab("coverage")
+    tab = app.tab("coverage")
+    tree = tab.view.tree
+    app.update()
+    links = list(tree.get_children(""))
+    assert tab.populated == set() and not any(open_state(tree).values())
+
+    # Ctrl-clic sur le « + » d'un nœud de premier niveau : tout l'arbre, nœuds remplis à l'ouverture compris
+    ctrl_click(tree, links[0])
+    assert tab.populated == {"DOWN>UP", "TST>DOWN", "RES>TST"}
+    state = open_state(tree)
+    assert all(state.values()) and len(state) > len(links)
+    assert "…" not in [tree.item(i, "text") for i in nodes(tree)]
+    assert tree.focus() == links[0] and tree.selection() == ()
+
+    # « − » d'un nœud imbriqué : ce nœud et ses voisins, le lien et les autres liens restent ouverts
+    up_nodes = [i for i in tree.get_children(tab.link_iid["DOWN>UP"]) if tree.get_children(i)]
+    ctrl_click(tree, up_nodes[0])
+    state = open_state(tree)
+    assert not any(state[i] for i in up_nodes)
+    assert all(state[i] for i in links)
+    assert all(state[i] for i in nodes(tree, tab.link_iid["TST>DOWN"]) if i in state)
+    ctrl_click(tree, up_nodes[-1])                              # « + » : les voisins se rouvrent
+    assert all(open_state(tree).values())
+
+    # hors du signe : sélection basculée une fois, ouverture inchangée
+    before = open_state(tree)
+    ctrl_click(tree, up_nodes[0], part="text")
+    assert tree.selection() == (up_nodes[0],) and open_state(tree) == before
+    ctrl_click(tree, up_nodes[0], part="text")
+    assert tree.selection() == ()
+
+    # « − » d'un lien : tout est replié
+    ctrl_click(tree, links[1])
+    assert not any(open_state(tree).values())
+
+    # Éléments : un seul niveau sous les documents, tous les documents dépliés et remplis
+    app.select_tab("elements")
+    elements = app.tab("elements")
+    app.update()
+    etree = elements.view.tree
+    assert not open_state(etree)[elements.doc_iid["DOWN"]]
+    ctrl_click(etree, elements.doc_iid["DOWN"])
+    assert elements.populated == {"UP", "DOWN", "TST", "RES"} and all(open_state(etree).values())
+    ctrl_click(etree, elements.doc_iid["RES"])
+    assert not any(open_state(etree).values())
+
+
+def test_TU_REQTRACK_0370_a_ctrl_click_in_report_designer(mini_app):
+    from vtools import open_designer
+    d = open_designer(mini_app)
+    loop = d.insert_entry("loop:documents", "", None)
+    inner = d.insert_entry("loop:elements", loop, None)
+    d.insert_node("heading", inner)
+    d.insert_node("paragraph", loop)
+    mini_app.update()
+    tree = d.tree
+    branches = [i for i in nodes(tree) if tree.get_children(i)]
+    assert {d.iids[""], d.iids[loop], d.iids[inner]} <= set(branches) and all(open_state(tree).values())
+    ctrl_click(tree, d.iids[inner])                            # bloc imbriqué : sa branche
+    assert d.collapsed == {inner} and open_state(tree)[d.iids[loop]]
+    ctrl_click(tree, d.iids[""])                           # racine : tout le rapport
+    assert d.collapsed == {"", loop, inner} and not any(open_state(tree).values())
+    d.refresh_tree()                                           # l'arbre reconstruit garde les blocs repliés
+    mini_app.update()
+    state = open_state(d.tree)
+    assert state[d.iids[""]] and not state[d.iids[loop]] and not state[d.iids[inner]]
+    ctrl_click(d.tree, d.iids[loop])                           # « + » : la boucle et tout son contenu
+    assert loop not in d.collapsed and inner not in d.collapsed and all(open_state(d.tree).values())
+    d.destroy()
+
+
+def test_TU_REQTRACK_0370_a_id_copy_and_expand_helpers(tk_root):
+    view = ScrolledTree(tk_root, [("name", "Nom", 80)], show="tree headings", height=4)
+    view.pack()
+    tree = view.tree
+    a = tree.insert("", "end", text="A", values=("a",))
+    b = tree.insert(a, "end", text="B", values=("b",))
+    c = tree.insert(b, "end", text="C", values=("c",))
+    d = tree.insert("", "end", text="D", values=("d",))
+    tree.insert(d, "end", text="E", values=("e",))
+    assert IdCopy(tree).ids((a, b)) == []                       # pas de colonne « id » : rien à copier
+    failing = IdCopy(tree, lambda iid: {a: "A_1"}[iid])
+    assert failing.ids((a, b, a)) == ["A_1"]                    # ligne sans identifiant ignorée, sans doublon
+    failing.copy((a,))                                          # fenêtre racine sans barre d'état : pas d'erreur
+    assert tk_root.clipboard_get() == "A_1"
+    script = tk_root.bind_class("Treeview", "<Control-Button-1>")
+    install_tree_expand(view)                                   # une seule installation par interpréteur
+    assert tk_root.bind_class("Treeview", "<Control-Button-1>") == script
+    assert set_open_all(tree, a, True, siblings=False) == 2     # A et B ; D, voisin, inchangé
+    assert [bool(tree.item(i, "open")) for i in (a, b, d)] == [True, True, False]
+    assert tree.focus() == a and not tree.get_children(c)
+    assert set_open_all(tree, b, False) == 1                    # B seul enfant de A
+    assert set_open_all(tree, a, True) == 2                     # B, puis D, voisin de A

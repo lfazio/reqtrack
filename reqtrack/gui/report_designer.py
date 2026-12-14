@@ -40,8 +40,8 @@ from ..reports.template import (DEFAULT_FIELD, PREVIEW_LIMIT, SOURCES, error_pat
 from .project_tab import unique_name
 from .report_preview import ReportPreview
 from .report_wizard import format_attributes, parse_attributes
-from .widgets import GREY, KO_COLOR, PAD, Debouncer, Dialogs, ParamForm, RegexField, link_scroll, portable_path, \
-    split_list
+from .widgets import GREY, KO_COLOR, PAD, Debouncer, Dialogs, ParamForm, RegexField, install_tree_expand, \
+    link_scroll, portable_path, split_list
 
 HISTORY = 50
 DELAY_MS = 300
@@ -371,6 +371,7 @@ class ReportDesigner(tk.Toplevel):
                  modal: bool = True, on_save: Callable | None = None, app=None,
                  original_name: str | None = None) -> None:
         super().__init__(master)
+        install_tree_expand(self)
         self.project, self.analysis = project, result
         self.dialogs, self.modal, self.on_save, self.app = dialogs or Dialogs(), modal, on_save, app
         if spec is None:

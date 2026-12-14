@@ -20,7 +20,7 @@ from ..errors import ProjectError
 from ..i18n import tr
 from .base import Tab
 from .issues_tab import SEVERITY_COLORS
-from .widgets import GREY, KO_COLOR, OK_COLOR, PAD, FormDialog, ScrolledTree
+from .widgets import GREY, KO_COLOR, OK_COLOR, PAD, FormDialog, IdCopy, ScrolledTree
 
 COLUMNS = ("id", "title", "expected", "agreed", "gap", "vstatus", "comment", "justification")
 WIDTHS = {"id": 180, "title": 230, "expected": 70, "agreed": 70, "gap": 50, "vstatus": 110,
@@ -76,11 +76,14 @@ class ConformityTab(Tab):
         lower.add(self._build_form(lower), weight=2)
         box = ttk.LabelFrame(lower, text=tr("gui.conformity.justification"), padding=PAD)
         self.just_view = ScrolledTree(box, [("status", tr("report.col.vstatus"), 120)], show="tree headings",
-                                      height=8)
+                                      height=8, selectmode="extended")
         self.just_view.tree.column("#0", width=420)
         self.just_view.tree.tag_configure("doc", font="TkHeadingFont")
         self.just_view.tree.bind("<Double-1>", self._on_double_just)
         self.just_view.pack(fill="both", expand=True)
+        self.copier = IdCopy(self.view.tree, lambda iid: self.row_of[iid].key[1] if iid in self.row_of else None)
+        self.just_copier = IdCopy(self.just_view.tree,
+                                  lambda iid: self.just_of[iid][1] if iid in self.just_of else None)
         lower.add(box, weight=3)
         self._show_message(tr("gui.need_analysis"))
 

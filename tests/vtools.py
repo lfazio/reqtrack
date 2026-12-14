@@ -500,6 +500,52 @@ def bookmarked_pdf(path: Path, pages: list) -> Path:
     return path
 
 
+# --------------------------------------------------------------------------- souris sur un arbre
+class At:
+    """Événement de souris minimal (coordonnées dans le widget et à l'écran)."""
+
+    def __init__(self, x=0, y=0):
+        self.x, self.y, self.x_root, self.y_root = x, y, x, y
+
+
+def tree_point(tree, item, part: str = "text") -> tuple[int, int]:
+    """Point du signe d'ouverture (``part="indicator"``) ou du texte d'une ligne, amenée en vue."""
+    tree.see(item)
+    tree.update()
+    x0, y0, width, height = tree.bbox(item)
+    while y0 + height > tree.winfo_height() and tree.yview()[1] < 1:   # ligne coupée au bas de l'arbre
+        tree.yview_scroll(1, "units")
+        tree.update()
+        x0, y0, width, height = tree.bbox(item)
+    y = y0 + height // 2
+    for x in range(0, x0 + width):
+        if tree.identify_row(y) == item and str(tree.identify_element(x, y)).endswith(part):
+            return x, y
+    raise AssertionError(f"{part} introuvable pour {item}")
+
+
+def tree_ctrl_click(tree, item, part: str = "indicator") -> None:
+    """Ctrl-clic sur le signe d'ouverture (ou le texte) d'une ligne."""
+    x, y = tree_point(tree, item, part)
+    tree.event_generate("<Control-Button-1>", x=x, y=y)
+    tree.event_generate("<ButtonRelease-1>", x=x, y=y)
+    tree.update()
+
+
+def tree_nodes(tree, parent: str = "") -> list[str]:
+    """Toutes les lignes, ordre d'affichage (préfixe)."""
+    out = []
+    for iid in tree.get_children(parent):
+        out.append(iid)
+        out += tree_nodes(tree, iid)
+    return out
+
+
+def tree_open_state(tree) -> dict[str, bool]:
+    """État d'ouverture des nœuds qui ont des enfants."""
+    return {i: bool(tree.tk.getboolean(tree.item(i, "open"))) for i in tree_nodes(tree) if tree.get_children(i)}
+
+
 # --------------------------------------------------------------------------- souris sur un canevas
 def visible(canvas, x: float, y: float) -> tuple[int, int]:
     """Fait défiler le canevas pour montrer (x, y) et renvoie la position dans la fenêtre."""

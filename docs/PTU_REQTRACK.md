@@ -458,9 +458,9 @@ Python 3.12, pytest, pytest-cov, reportlab (génération de PDF), Xvfb pour les 
 
 [Prérequis] Fixtures de `tests/conftest.py`.
 
-[Procédure] Sous Xvfb, rafraîchir chaque onglet avec un `AnalysisResult` connu ; appliquer filtres et tris ; faire défiler la matrice ; calculer les niveaux du V.
+[Procédure] Sous Xvfb, rafraîchir chaque onglet avec un `AnalysisResult` connu ; appliquer filtres et tris ; faire défiler la matrice ; calculer les niveaux du V. Dans chaque vue qui présente des éléments (Éléments et son panneau, Document, Couverture, Anomalies, Impact et comparaison, Conformité et justification, essai d'un type), sélectionner plusieurs lignes, dont une sans identifiant, et copier par Ctrl+C puis par le menu contextuel ; dans la matrice, ouvrir le menu d'une cellule et d'un en-tête. Ctrl-cliquer sur le signe d'ouverture d'un nœud de premier niveau de l'onglet Couverture, puis d'un nœud imbriqué, puis à nouveau ; Ctrl-cliquer hors du signe ; Ctrl-cliquer dans le concepteur de rapport.
 
-[Résultat attendu] Contenus des arbres, cellules dessinées limitées à la zone visible, niveaux et positions des boîtes conformes.
+[Résultat attendu] Contenus des arbres, cellules dessinées limitées à la zone visible, niveaux et positions des boîtes conformes. Le presse-papiers contient les identifiants sélectionnés dans l'ordre d'affichage, un par ligne, sans doublon ni ligne sans identifiant ; l'article du menu donne leur nombre et la barre d'état confirme la copie ; le menu de la matrice propose l'identifiant amont, l'identifiant aval et les deux. Le Ctrl-clic sur le signe déplie le nœud, ses voisins et tous leurs descendants, nœuds remplis à l'ouverture compris, puis les replie ; hors du signe, il bascule seulement la sélection ; le concepteur retient les blocs repliés.
 
 [Test] TU_REQTRACK_0380_a : Testeur regex et assistant de rapport
 

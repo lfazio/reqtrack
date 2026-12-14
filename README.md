@@ -442,6 +442,13 @@ Quand la fenêtre est plus basse que l'onglet affiché, un ascenseur apparaît �
 fait défiler l'onglet, sauf au-dessus d'une liste ou d'un texte, qui défilent eux-mêmes. Les pages
 « Général », « Références » et « Attributs » de l'éditeur de type défilent de la même façon.
 
+Dans les vues qui présentent des éléments (Éléments, Document, Couverture, Matrice, Conformité,
+Anomalies, Impact, essai d'un type), Ctrl+C ou le clic droit « Copier l'identifiant » copie les
+identifiants des lignes sélectionnées, un par ligne ; dans la matrice, le clic droit sur une case
+propose l'identifiant amont, l'identifiant aval ou les deux. Dans tout arbre, un Ctrl-clic sur le
+« + » (ou le « − ») d'un nœud déplie (ou replie) ce nœud, ses voisins et tous leurs descendants :
+sur un nœud de premier niveau, tout l'arbre.
+
 L'analyse et la génération de rapports s'exécutent dans des fils séparés, sur une copie du
 projet : l'interface reste réactive et le projet reste modifiable pendant ce temps. Les
 modifications faites dans l'interface ne concernent que le fichier projet YAML, enregistré

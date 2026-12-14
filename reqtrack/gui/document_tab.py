@@ -15,7 +15,7 @@ from ..core.richtext import OutlineNode, document_outline, element_blocks, uses_
 from ..i18n import tr
 from .base import Tab
 from .rich_view import RichRenderer
-from .widgets import DERIVED_COLOR, KO_COLOR, OK_COLOR, PAD, ScrolledTree
+from .widgets import DERIVED_COLOR, KO_COLOR, OK_COLOR, PAD, IdCopy, ScrolledTree
 
 CHUNK = 40           # blocs (titres ou éléments) rendus par passage de la boucle d'événements
 
@@ -51,7 +51,7 @@ class DocumentTab(Tab):
 
         panes = ttk.PanedWindow(self, orient="horizontal")
         panes.pack(fill="both", expand=True)
-        self.outline_view = ScrolledTree(panes, show="tree", height=25)
+        self.outline_view = ScrolledTree(panes, show="tree", height=25, selectmode="extended")
         self.outline_view.tree.column("#0", width=300)
         panes.add(self.outline_view, weight=1)
         page = ttk.Frame(panes)
@@ -78,6 +78,7 @@ class DocumentTab(Tab):
         self._queue: list = []
         self._plain_style = False
         self._job: str | None = None
+        self.copier = IdCopy(tree, self._element_id)
         self.bind("<Destroy>", self._on_destroy, add="+")
 
     # ------------------------------------------------------------------ cycle de vie
@@ -206,6 +207,10 @@ class DocumentTab(Tab):
         return bool(self._queue)
 
     # ------------------------------------------------------------------ navigation
+    def _element_id(self, iid: str) -> str | None:
+        node = self.node_of.get(iid)
+        return node.element.id if node is not None and node.kind == "element" and node.element is not None else None
+
     def outline_items(self, parent: str = "") -> list[tuple[str, str]]:
         """(nature, libellé) de chaque nœud du plan, dans l'ordre du document."""
         tree = self.outline_view.tree

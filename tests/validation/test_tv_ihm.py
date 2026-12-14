@@ -23,8 +23,10 @@ from reqtrack.core.model import CheckSpec                            # noqa: E40
 from reqtrack.core.project_io import load_project                                 # noqa: E402
 from reqtrack.i18n import tr                                                      # noqa: E402
 
+from reqtrack.gui.matrix_tab import CELL, COL_HEADER, ROW_HEADER                  # noqa: E402
 from reqtrack.gui.widgets import DERIVED_COLOR, Dialogs                         # noqa: E402
 
+from vtools import At, tree_ctrl_click, tree_open_state, tree_point  # noqa: E402
 from vtools import (DERIVED_CLASSES, answer_file_dialog, confirm_form, derived_project,  # noqa: E402
                     fingerprints, open_and_analyse, pump_until, rebuild_docx, write)
 
@@ -363,6 +365,53 @@ def test_TV_REQTRACK_0290_a_analysis_views(make_app, docs_copy, tmp_path, monkey
     assert impact.diff_rows("modified") == [("SRS:SP_REQTRACK_FR_0301_a", "title, text_hash")]
     assert impact.diff_rows("impacted")
     screenshot(app, "TV_0290_comparaison")
+    # 4. Ctrl-clic sur le « + » d'un lien, puis sur le « − » d'une exigence amont, puis sur celui du lien
+    app.select_tab("coverage")
+    app.update()
+    tree = coverage.view.tree
+    links = list(tree.get_children(""))
+    assert not any(tree_open_state(tree).values())
+    tree_ctrl_click(tree, links[0])
+    state = tree_open_state(tree)
+    assert all(state.values()) and coverage.populated == set(app.result.coverage)
+    sds = coverage.link_iid["SDS>SRS"]
+    ups = [i for i in tree.get_children(sds) if tree.get_children(i)]
+    tree_ctrl_click(tree, ups[0])
+    state = tree_open_state(tree)
+    assert not any(state[i] for i in ups) and all(state[i] for i in links)
+    screenshot(app, "TV_0290_couverture_ctrl_clic")
+    tree_ctrl_click(tree, sds)
+    assert not any(tree_open_state(tree).values())
+    # 5. copie des identifiants : Éléments (Ctrl+C), Couverture (menu contextuel), cellule de la matrice
+    popups = []
+    monkeypatch.setattr("tkinter.Menu.tk_popup", lambda menu, x, y, entry="": popups.append(menu))
+    app.select_tab("elements")
+    wanted = [("SRS", i) for i in ("SP_REQTRACK_FR_0301_a", "SP_REQTRACK_FR_0901_a", "SP_REQTRACK_NFR_0040_a")]
+    elements.select_keys(wanted)
+    assert elements.copier._on_key() == "break"
+    assert app.clipboard_get() == "\n".join(i for _d, i in wanted)
+    assert app.status_var.get() == tr("gui.copy.done_many", n=3)
+    app.select_tab("coverage")
+    tree_ctrl_click(tree, sds)                               # le lien et ses exigences dépliés
+    first = tree.get_children(sds)[0]
+    coverage.copier.popup(At(*tree_point(tree, first)))
+    assert popups[-1] is coverage.copier.menu
+    coverage.copier.menu.invoke(0)
+    assert app.clipboard_get() == coverage.key_of[first][1]
+    app.select_tab("matrix")
+    matrix.show_link("SDS>SRS")
+    matrix._xview("moveto", 0)
+    matrix._yview("moveto", 0)
+    app.update()
+    seen_cols = (matrix.canvas.winfo_width() - ROW_HEADER) // CELL
+    seen_rows = (matrix.canvas.winfo_height() - COL_HEADER) // CELL
+    row, col = next((r, c) for r in range(min(seen_rows, len(matrix.model.rows)))
+                    for c in range(min(seen_cols, len(matrix.model.cols))) if matrix.model.has(r, c))
+    cell = (ROW_HEADER + col * CELL + 2, COL_HEADER + row * CELL + 2)
+    assert matrix.ids_at(*cell) == (matrix.model.rows[row].id, matrix.model.cols[col].id)
+    matrix._context_menu(At(*cell))
+    matrix.menu.invoke(1)                                    # identifiant aval
+    assert app.clipboard_get() == matrix.model.cols[col].id
 
 
 # --------------------------------------------------------------------------- TV_0300

@@ -14,7 +14,7 @@ from tkinter import ttk
 from ..core.model import Element
 from ..i18n import tr
 from .base import Tab
-from .widgets import PAD, link_scroll
+from .widgets import PAD, copy_text, link_scroll, notify_status
 
 CELL = 18
 ROW_HEADER = 260
@@ -88,6 +88,8 @@ class MatrixTab(Tab):
         self.canvas.bind("<Motion>", self._on_motion)
         self.canvas.bind("<Leave>", lambda _e: self.hide_tip())
         self.canvas.bind("<Double-1>", self._on_double)
+        self.canvas.bind("<Button-3>", self._context_menu)
+        self.menu = tk.Menu(self, tearoff=False)
         for seq, delta in (("<Button-4>", -3), ("<Button-5>", 3)):
             self.canvas.bind(seq, lambda _e, d=delta: self._yview("scroll", d, "units"))
         self.canvas.bind("<MouseWheel>", lambda e: self._yview("scroll", -1 if e.delta > 0 else 1, "units"))
@@ -220,6 +222,48 @@ class MatrixTab(Tab):
     def hide_tip(self) -> None:
         self.canvas.delete("tip")
         self.tip_text = ""
+
+    def ids_at(self, x: int, y: int) -> tuple[str | None, str | None]:
+        """(identifiant amont, identifiant aval) sous le point : les deux sur une cellule, un seul sur
+        l'en-tête d'une ligne ou d'une colonne, aucun ailleurs."""
+        cx, cy = self.canvas.canvasx(x), self.canvas.canvasy(y)
+        row = int((cy - COL_HEADER) // CELL) if y >= COL_HEADER else None
+        col = int((cx - ROW_HEADER) // CELL) if x >= ROW_HEADER else None
+        up = self.model.rows[row].id if row is not None and 0 <= row < len(self.model.rows) else None
+        down = self.model.cols[col].id if col is not None and 0 <= col < len(self.model.cols) else None
+        if (row is not None and up is None) or (col is not None and down is None):
+            return None, None                                  # au-delà de la dernière ligne ou colonne
+        return up, down
+
+    def copy_ids(self, ids) -> list[str]:
+        """Copie des identifiants dans le presse-papiers, un par ligne."""
+        ids = [i for i in ids if i]
+        if ids:
+            copy_text(self.canvas, "\n".join(ids))
+            notify_status(self, tr("gui.copy.done_one", id=ids[0]) if len(ids) == 1
+                          else tr("gui.copy.done_many", n=len(ids)))
+        return ids
+
+    def menu_entries(self, x: int, y: int) -> list[tuple[str, list[str]]]:
+        """Articles du menu contextuel au point : (libellé, identifiants copiés)."""
+        up, down = self.ids_at(x, y)
+        entries = []
+        if up:
+            entries.append((tr("gui.matrix.copy_up", id=up), [up]))
+        if down:
+            entries.append((tr("gui.matrix.copy_down", id=down), [down]))
+        if up and down:
+            entries.append((tr("gui.matrix.copy_both"), [up, down]))
+        return entries
+
+    def _context_menu(self, event) -> None:
+        entries = self.menu_entries(event.x, event.y)
+        if not entries:
+            return
+        self.menu.delete(0, "end")
+        for label, ids in entries:
+            self.menu.add_command(label=label, command=lambda i=ids: self.copy_ids(i))
+        self.menu.tk_popup(event.x_root, event.y_root)
 
     def _on_double(self, event) -> None:
         cell = self.cell_at(event.x, event.y)

@@ -469,6 +469,23 @@ Les documents non modifiés depuis l'analyse précédente sont relus depuis le c
 (`.reqtrack_cache` à côté du projet). La case « Sans cache » force la relecture de tous les
 documents. À la fin, seul l'onglet visible est rafraîchi ; les autres le sont à leur affichage.
 
+Deux gestes valent dans toutes les vues :
+
+- **Copier des identifiants** : dans les onglets Éléments (et son panneau des anomalies),
+  Document, Couverture, Conformité, Anomalies et Impact, ainsi que dans l'essai d'un type,
+  sélectionnez une ou plusieurs lignes (Ctrl et Maj), puis Ctrl+C ou clic droit, « Copier
+  l'identifiant » (« Copier les identifiants (3) » pour trois éléments). Le presse-papiers reçoit
+  un identifiant par ligne, dans l'ordre affiché et sans doublon ; les lignes sans identifiant
+  (document, lien, titre) sont ignorées, et la barre d'état confirme la copie. Dans la matrice,
+  un clic droit sur une case propose l'identifiant amont, l'identifiant aval ou les deux ; sur
+  un en-tête, l'identifiant de sa ligne ou de sa colonne.
+- **Tout déplier, tout replier** : un Ctrl-clic sur le « + » d'un nœud déplie ce nœud, les nœuds
+  de même niveau et tous leurs descendants ; un Ctrl-clic sur un « − » les replie. Sur un nœud de
+  premier niveau (un document, un lien), c'est tout l'arbre ; sur une exigence de la
+  couverture, ce sont toutes les exigences du lien. Le geste vaut pour tous les arbres, structure
+  du concepteur de rapport comprise. Un Ctrl-clic ailleurs sur la ligne ajoute ou retire
+  seulement la ligne de la sélection.
+
 ### 7.1 Tableau de bord
 
 Le tableau de bord donne la vue rapide du projet :
@@ -507,8 +524,8 @@ rapport de test modificateur sont rangées sous le cas qu'il complète.
 Les filtres en haut de l'onglet agissent sur l'identifiant, le titre, le texte et la section
 (expression régulière) et sur la dérivation ; la case « Avec anomalie » ne garde que les
 éléments qui en ont, et les documents qui ont une anomalie propre. Le panneau de droite détaille l'élément sélectionné : texte,
-attributs, références amont avec leur statut, éléments aval. Un clic droit propose « Ouvrir le
-document » et « Impact ».
+attributs, références amont avec leur statut, éléments aval. Un clic droit propose « Copier
+l'identifiant », « Ouvrir le document » et « Impact ».
 
 ![Onglet Éléments : détail du composant CPT_020](captures/08_elements.png)
 
@@ -553,11 +570,17 @@ couverts » réduit la liste aux manques.
 
 ![Onglet Couverture : l'essai ESSAI-06 n'a pas de résultat](captures/09_couverture.png)
 
+Un Ctrl-clic sur le « + » d'un lien déplie tous les liens et toutes leurs exigences ; il ne reste
+qu'à sélectionner les exigences voulues et à les copier.
+
+![Onglet Couverture tout déplié par un Ctrl-clic : trois exigences sélectionnées et leur menu de copie](captures/09b_couverture_copie.png)
+
 ### 7.5 Matrice
 
 La matrice croise les éléments amont (lignes) et aval (colonnes) du lien choisi. Une croix
 marque chaque citation. Le survol d'une case affiche les deux éléments, et un double-clic
-sélectionne l'élément dans l'onglet Éléments. Les en-têtes restent visibles au défilement, et
+sélectionne l'élément dans l'onglet Éléments. Un clic droit sur une case ou un en-tête copie les
+identifiants. Les en-têtes restent visibles au défilement, et
 seules les cases visibles sont dessinées, ce qui garde la matrice fluide sur de gros projets.
 
 ![Onglet Matrice : conception × spécification](captures/10_matrice.png)

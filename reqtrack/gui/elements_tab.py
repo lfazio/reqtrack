@@ -19,7 +19,7 @@ from ..i18n import tr
 from .base import Tab
 from .issues_tab import SEVERITY_COLORS
 from .rich_view import RichRenderer
-from .widgets import DERIVED_COLOR, KO_COLOR, OK_COLOR, PAD, Debouncer, ScrolledTree, set_text
+from .widgets import DERIVED_COLOR, KO_COLOR, OK_COLOR, PAD, Debouncer, IdCopy, ScrolledTree, set_text
 
 FILTER_DELAY = 300
 ALL = "*"
@@ -164,6 +164,8 @@ class ElementsTab(Tab):
         self.menu.add_command(label=tr("gui.btn.open_doc"), command=self.open_selected_document)
         self.menu.add_command(label=tr("gui.btn.impact"), command=self.impact_selected)
         self.menu.add_command(label=tr("gui.btn.show_in_document"), command=self.show_selected_in_document)
+        self.copier = IdCopy(self.view.tree, self._element_id, menu=self.menu)
+        self.panel_copier = IdCopy(self.panel.tree, self._issue_element_id)
         self._clear_maps()
         self.pattern: re.Pattern | None = None
         self.index: dict[tuple, list[Issue]] = {}           # anomalies par élément (clé (alias, "") : document)
@@ -431,11 +433,17 @@ class ElementsTab(Tab):
 
     # ------------------------------------------------------------------ menu contextuel
     def _context_menu(self, event) -> None:
-        iid = self.view.tree.identify_row(event.y)
-        if iid:
-            if iid not in self.view.tree.selection():
-                self.view.tree.selection_set(iid)
+        if self.copier.select_row(event):
+            self.copier.update_menu()
             self.menu.tk_popup(event.x_root, event.y_root)
+
+    def _element_id(self, iid: str) -> str | None:
+        key = self.key_of.get(iid)
+        return key[1] if key else None
+
+    def _issue_element_id(self, iid: str) -> str | None:
+        issue = self.issue_of.get(iid)
+        return issue.element or None if issue is not None else None
 
     def _selected_alias(self) -> str | None:
         sel = self.view.tree.selection()

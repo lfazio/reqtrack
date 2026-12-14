@@ -37,7 +37,7 @@ from .regex_tab import RegexTab
 from .reports_tab import ReportsTab
 from . import theme
 from .vcycle_tab import VCycleTab
-from .widgets import PAD, Dialogs, FormDialog, VScrollFrame
+from .widgets import PAD, Dialogs, FormDialog, VScrollFrame, install_tree_expand
 from .worker import AnalysisWorker, TaskWorker
 
 TAB_CLASSES = (ProjectTab, DashboardTab, ChecksTab, ElementsTab, DocumentTab, CoverageTab, MatrixTab,
@@ -68,6 +68,7 @@ class App(tk.Tk):
         self.prefs_dir = prefs_dir
         self.prefs = load_preferences(prefs_dir)
         self.theme_var = tk.StringVar(self, theme.apply_theme(self, self.prefs.theme or theme.DEFAULT_THEME))
+        install_tree_expand(self)                  # Ctrl-clic sur le signe d'un nœud de tout arbre
         self.dialogs = dialogs or Dialogs()
         self.analyse_func = analyse_func
         self.auto_analyse = auto_analyse

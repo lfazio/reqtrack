@@ -12,7 +12,7 @@ from ..compat import yaml_error_types
 from ..core.impact import diff_snapshot, downstream, load_snapshot, upstream
 from ..i18n import tr
 from .base import Tab
-from .widgets import KO_COLOR, PAD, ScrolledTree
+from .widgets import KO_COLOR, PAD, IdCopy, ScrolledTree
 
 COMPLETION_LIMIT = 300
 
@@ -61,11 +61,12 @@ class ImpactTab(Tab):
         for i, direction in enumerate(("up", "down")):
             box = ttk.LabelFrame(trees, text=tr(f"gui.impact.{direction}"), padding=PAD)
             box.grid(row=0, column=i, sticky="nsew", padx=(0, PAD) if i == 0 else 0)
-            tree = ScrolledTree(box, cols, show="tree headings", height=14)
+            tree = ScrolledTree(box, cols, show="tree headings", height=14, selectmode="extended")
             tree.tree.heading("#0", text=tr("report.col.id"))
             tree.tree.column("#0", width=280)
             tree.pack(fill="both", expand=True)
             tree.tree.bind("<Double-1>", lambda e, t=tree: self._on_double(t, e))
+            tree.copier = IdCopy(tree.tree, lambda iid, d=direction: self._key_id(self.key_of.get((d, iid))))
             self.trees[direction] = tree
         trees.columnconfigure(0, weight=1)
         trees.columnconfigure(1, weight=1)
@@ -90,12 +91,18 @@ class ImpactTab(Tab):
             cols = [("element", tr("report.col.element"), 200)]
             if key == "modified":
                 cols.append(("fields", tr("report.col.fields"), 120))
-            tree = ScrolledTree(box, cols, height=6)
+            tree = ScrolledTree(box, cols, height=6, selectmode="extended")
             tree.pack(fill="both", expand=True)
+            tree.copier = IdCopy(tree.tree, lambda iid, k=key: self._key_id(self.diff_key.get((k, iid))))
             self.diff_trees[key] = tree
         lists.rowconfigure(0, weight=1)
         self.key_of: dict[tuple[str, str], tuple] = {}
+        self.diff_key: dict[tuple[str, str], tuple] = {}         # (liste, ligne) → élément comparé
         self.current: tuple | None = None
+
+    @staticmethod
+    def _key_id(key) -> str | None:
+        return key[1] if key else None
 
     # ------------------------------------------------------------------ complétion
     def refresh(self, result) -> None:
@@ -190,14 +197,15 @@ class ImpactTab(Tab):
             self.message.configure(text=tr("report.error.snapshot", path=path, error=exc))
             return False
         self.message.configure(text="")
-        rows = {"added": [(f"{d}:{i}",) for d, i in diff.added],
-                "removed": [(f"{d}:{i}",) for d, i in diff.removed],
-                "modified": [(f"{d}:{i}", ", ".join(fields)) for (d, i), fields in diff.modified],
-                "impacted": [(f"{d}:{i}",) for d, i in diff.impacted]}
+        rows = {"added": [((d, i), (f"{d}:{i}",)) for d, i in diff.added],
+                "removed": [((d, i), (f"{d}:{i}",)) for d, i in diff.removed],
+                "modified": [((d, i), (f"{d}:{i}", ", ".join(fields))) for (d, i), fields in diff.modified],
+                "impacted": [((d, i), (f"{d}:{i}",)) for d, i in diff.impacted]}
+        self.diff_key = {}
         for key, tree in self.diff_trees.items():
             tree.clear()
-            for values in rows[key]:
-                tree.tree.insert("", "end", values=values)
+            for element, values in rows[key]:
+                self.diff_key[(key, tree.tree.insert("", "end", values=values))] = element
         self.diff = diff
         return True
 

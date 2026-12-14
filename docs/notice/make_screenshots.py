@@ -31,6 +31,7 @@ from reqtrack.core.model import CheckSpec, RegexSpec              # noqa: E402
 from reqtrack.gui import theme                                  # noqa: E402
 from reqtrack.gui.app import App                                # noqa: E402
 from reqtrack.gui.report_wizard import ReportWizard             # noqa: E402
+from reqtrack.gui.widgets import set_open_all                   # noqa: E402
 from reqtrack.i18n import tr                                    # noqa: E402
 from reqtrack.reports import generate_report                    # noqa: E402
 from vtools import ESSAIS_LIBRARY, RECETTE_DOC                  # noqa: E402
@@ -170,6 +171,18 @@ def demo_tour(app, project: Path) -> None:
         coverage.populate(label)
         coverage.view.tree.item(coverage.link_iid[label], open=True)
     shot(app, "09_couverture")
+    tree = coverage.view.tree
+    set_open_all(tree, coverage.link_iid["CONC>SPEC"], True)       # comme un Ctrl-clic sur le « + » d'un lien
+    picked = [i for i in tree.get_children(coverage.link_iid["CONC>SPEC"]) if i in coverage.key_of][:3]
+    tree.selection_set(picked)
+    tree.see(picked[0])
+    settle(app, 0.2)
+    coverage.copier.update_menu()
+    x0, y0, _w, h = tree.bbox(picked[-1])
+    coverage.copier.menu.post(tree.winfo_rootx() + x0 + 160, tree.winfo_rooty() + y0 + h)
+    shot(app, "09b_couverture_copie")
+    coverage.copier.menu.unpost()
+    tree.selection_set(())
 
     app.select_tab("matrix")
     app.tab("matrix").show_link("CONC>SPEC")

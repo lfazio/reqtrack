@@ -264,7 +264,7 @@ Le module `cli` fournit, via argparse, la commande `reqtrack` et ses sous-comman
 
 [Exigence] AL_REQTRACK_FR_0160_a : Architecture de l'IHM
 
-Le paquet `gui` comprend une application principale (fenêtre, menus, barre d'outils, carnet d'onglets, barre d'état) et un exécuteur d'analyse lançant l'orchestrateur dans un fil d'exécution séparé ; la communication vers l'IHM passe par une file de messages consultée périodiquement depuis la boucle tkinter. Chaque onglet est une classe indépendante recevant l'`AnalysisResult` par une méthode de rafraîchissement.
+Le paquet `gui` comprend une application principale (fenêtre, menus, barre d'outils, carnet d'onglets, barre d'état) et un exécuteur d'analyse lançant l'orchestrateur dans un fil d'exécution séparé ; la communication vers l'IHM passe par une file de messages consultée périodiquement depuis la boucle tkinter. Chaque onglet est une classe indépendante recevant l'`AnalysisResult` par une méthode de rafraîchissement. Les comportements communs des listes et des arbres (copie des identifiants des éléments sélectionnés, dépliage d'une arborescence entière) sont fournis par le module des widgets : chaque vue ne déclare que la façon de retrouver l'identifiant d'une ligne.
 
 [Source] SP_REQTRACK_FR_0901_a, SP_REQTRACK_FR_0913_a, SP_REQTRACK_NFR_0040_a
 

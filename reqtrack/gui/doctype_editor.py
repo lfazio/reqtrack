@@ -22,8 +22,8 @@ from ..errors import ProjectError
 from ..extractors import extract
 from ..extractors.base import extractor_names
 from ..i18n import tr
-from .widgets import (PAD, Dialogs, ModalDialog, RegexField, ScrolledTree, VScrollFrame, document_filetypes,
-                      regex_error, unique_name)
+from .widgets import (PAD, Dialogs, IdCopy, ModalDialog, RegexField, ScrolledTree, VScrollFrame,
+                      document_filetypes, regex_error, unique_name)
 from .worker import TaskWorker
 
 
@@ -659,7 +659,9 @@ class DocTypeEditor(ModalDialog):
         self.trial_view = ScrolledTree(panes, [("id", tr("report.col.id"), 115), ("title", tr("report.col.title"), 165),
                                                ("location", tr("report.col.location"), 85),
                                                ("references", tr("report.col.references"), 115),
-                                               ("attributes", tr("gui.type.attributes"), 110)], height=18)
+                                               ("attributes", tr("gui.type.attributes"), 110)], height=18,
+                                       selectmode="extended")
+        self.trial_copier = IdCopy(self.trial_view.tree)
         panes.add(self.trial_view, weight=3)
         self.trial_outline = ScrolledTree(panes, [("level", tr("gui.type.level"), 60)], height=18)
         self.trial_outline.tree.configure(show="tree headings")

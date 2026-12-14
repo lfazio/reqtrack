@@ -659,6 +659,8 @@ L'outil doit comparer l'analyse courante à un instantané et lister les éléme
 
 L'interface graphique doit être réalisée avec tkinter et comporter une barre de menus, une barre d'outils, des onglets de travail et une barre d'état indiquant le projet ouvert, la date de la dernière analyse et le nombre d'anomalies. Quand la fenêtre est plus basse que ne le demande le contenu de l'onglet affiché, un ascenseur vertical placé à droite de la fenêtre doit permettre de faire défiler ce contenu, aussi à la molette de la souris.
 
+Dans chaque vue qui présente des éléments (Éléments et son panneau des anomalies, Document, Couverture, Matrice, Conformité, Anomalies, Impact, essai d'un type), les identifiants des éléments sélectionnés doivent pouvoir être copiés dans le presse-papiers, par Ctrl+C et par le menu contextuel, à raison d'un identifiant par ligne. Dans chaque arborescence, un Ctrl-clic sur le signe d'ouverture d'un nœud (« + » ou « − ») doit déplier, ou replier, ce nœud, les nœuds de même niveau sous le même parent et tous leurs descendants ; sur un nœud de premier niveau, c'est donc tout l'arbre.
+
 [Source] BU_REQTRACK_0011
 
 [Justification] D

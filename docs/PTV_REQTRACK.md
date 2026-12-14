@@ -597,7 +597,7 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 
 [Test] TV_REQTRACK_0290_a : Vues d'analyse
 
-[Source] SP_REQTRACK_FR_0905_a, SP_REQTRACK_FR_0906_a, SP_REQTRACK_FR_0907_a, SP_REQTRACK_FR_0908_a, SP_REQTRACK_FR_0909_a, SP_REQTRACK_FR_0910_a, SP_REQTRACK_FR_0912_a
+[Source] SP_REQTRACK_FR_0905_a, SP_REQTRACK_FR_0906_a, SP_REQTRACK_FR_0907_a, SP_REQTRACK_FR_0908_a, SP_REQTRACK_FR_0909_a, SP_REQTRACK_FR_0910_a, SP_REQTRACK_FR_0912_a, SP_REQTRACK_FR_0901_a
 
 [Méthode] D
 
@@ -608,8 +608,10 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 1. Filtrer les éléments par `_NFR_` et consulter un détail.
 2. Consulter la couverture, la matrice SRS ← SDS, le cycle en V, les anomalies (double-clic), l'impact d'une exigence et une comparaison d'instantané.
 3. Ouvrir le document source d'un élément.
+4. Dans l'onglet Couverture, Ctrl-cliquer sur le « + » d'un lien, puis sur le « − » d'une exigence amont, puis sur le « − » du lien.
+5. Sélectionner plusieurs exigences dans l'onglet Éléments et les copier par Ctrl+C ; copier par le menu contextuel une exigence de l'onglet Couverture, puis l'identifiant aval d'une cellule de la matrice.
 
-[Résultat attendu] Chaque vue présente les informations décrites par l'exigence correspondante ; la navigation entre vues et l'ouverture du document fonctionnent.
+[Résultat attendu] Chaque vue présente les informations décrites par l'exigence correspondante ; la navigation entre vues et l'ouverture du document fonctionnent. Le Ctrl-clic déplie tous les liens et toutes leurs exigences, puis replie les exigences du lien, puis tout l'arbre. Le presse-papiers contient chaque fois les identifiants copiés, un par ligne.
 
 [Test] TV_REQTRACK_0300_a : Testeur d'expressions régulières
 
