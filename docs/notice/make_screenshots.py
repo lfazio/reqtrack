@@ -129,9 +129,8 @@ def demo_tour(app, project: Path) -> None:
 
     regex = app.tab("regex")
     app.select_tab("regex")
-    regex.as_type.set("SPECIFICATION_WORD")
     dt = app.project.doc_types["SPECIFICATION_WORD"]
-    regex.load_document(project.parent / "specification.docx", dt.extractor, dt.extractor_options)
+    regex.load_project_document("SPEC")                 # document déclaré, extrait comme l'analyse le lit
     wait(app, lambda: bool(regex.get_text().strip()))
     regex.set_pattern(dt.element.start.pattern, dt.element.start.flags)
     settle(app, 0.6)

@@ -598,13 +598,14 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 
 [Méthode] D
 
-[Prérequis] IHM lancée.
+[Prérequis] IHM lancée sur une copie de la documentation REQTRACK.
 
 [Procédure]
 
-1. Charger `SRS_REQTRACK.docx` dans le testeur et saisir l'expression de début d'exigence de la SRS.
+1. Dans le testeur, charger la SRS par le menu « Charger un document », parmi les documents déclarés du projet, et saisir l'expression de début d'exigence de la SRS.
+2. Charger ensuite le fichier `SRS_REQTRACK.docx` par « Autre fichier… ».
 
-[Résultat attendu] Les correspondances et les groupes `id` et `title` sont surlignés de couleurs différentes ; la liste présente une correspondance par exigence de la SRS, avec ses groupes.
+[Résultat attendu] Le menu propose les documents déclarés puis « Autre fichier… » ; « Extraire comme » prend le type de la SRS ; les correspondances et les groupes `id` et `title` sont surlignés de couleurs différentes ; la liste présente une correspondance par exigence de la SRS, avec ses groupes, que la SRS soit chargée depuis le projet ou comme fichier ; le document est inchangé.
 
 [Test] TV_REQTRACK_0380_a : Exigences dérivées dans l'interface
 

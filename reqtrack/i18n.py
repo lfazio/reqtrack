@@ -823,7 +823,11 @@ MESSAGES: dict[str, str] = {
     "gui.impact.impacted": "Impactés",
     # Testeur regex
     "gui.regex.pattern": "Expression :",
-    "gui.regex.load": "Charger un document…",
+    "gui.regex.load": "Charger un document",
+    "gui.regex.other_file": "Autre fichier…",
+    "gui.regex.no_documents": "Aucun document déclaré dans le projet",
+    "gui.regex.doc_entry": "{alias} — {file} · {type}",
+    "gui.regex.doc_missing": "{entry} (introuvable)",
     "gui.regex.as_type": "Extraire comme :",
     "gui.regex.copy": "Copier vers un type de document…",
     "gui.regex.position": "Position",

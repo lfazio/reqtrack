@@ -470,9 +470,9 @@ Python 3.12, pytest, pytest-cov, reportlab (génération de PDF), Xvfb pour les 
 
 [Prérequis] Fixtures de `tests/conftest.py`.
 
-[Procédure] Sous Xvfb, saisir une expression à groupes nommés dans le testeur ; parcourir les quatre étapes de l'assistant par programme.
+[Procédure] Sous Xvfb, saisir une expression à groupes nommés dans le testeur ; ouvrir le menu « Charger un document », y charger un document déclaré du projet, puis un fichier par « Autre fichier… » ; parcourir les quatre étapes de l'assistant par programme.
 
-[Résultat attendu] Étiquettes de surlignage par groupe et liste des correspondances conformes ; `ReportSpec` attendu ajouté au projet.
+[Résultat attendu] Étiquettes de surlignage par groupe et liste des correspondances conformes ; menu listant chaque document déclaré (fichier introuvable désactivé) puis « Autre fichier… » ; document déclaré extrait avec l'extracteur et les options de son type concret, « Extraire comme » renseigné, document inchangé ; `ReportSpec` attendu ajouté au projet.
 
 [Test] TU_REQTRACK_0390_a : Algorithme de classification de dérivation
 

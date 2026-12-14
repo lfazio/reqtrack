@@ -102,6 +102,60 @@ def test_TU_REQTRACK_0380_a_regex_tab_highlighting(mini_app, pump):
     assert len(tab.matches) == 3
 
 
+def test_TU_REQTRACK_0380_a_regex_tab_project_documents(mini_app, pump, monkeypatch):
+    """« Charger un document » : documents déclarés du projet (type concret), puis « Autre fichier… »."""
+    from reqtrack.core.model import DocumentRef
+    from reqtrack.gui.widgets import KO_COLOR
+    app = mini_app
+    tab = app.tab("regex")
+    menu = tab.load_menu
+
+    def labels() -> list[str]:
+        menu.tk.eval(menu.cget("postcommand"))                    # menu reconstruit à l'ouverture
+        return ["-" if menu.type(i) == "separator" else menu.entrycget(i, "label")
+                for i in range(menu.index("end") + 1)]
+    entries = tab.document_entries()
+    assert [e[0] for e in entries] == [d.alias for d in app.project.documents] and all(e[3] for e in entries)
+    up = app.project.document("UP")
+    assert entries[0][1] == tr("gui.regex.doc_entry", alias="UP", file="UP.md", type=up.type)
+    assert labels() == [e[1] for e in entries] + ["-", tr("gui.regex.other_file")]
+    # document déclaré : extracteur et options de son type concret ; « Extraire comme » renseigné
+    calls = []
+    monkeypatch.setattr(regex_tab, "extract", lambda path, options, name: calls.append((path, options, name)) or
+                        extract(path, options, name))
+    app.project.doc_types[up.type].extractor_options = {"encoding": "utf-8"}
+    path = app.project.resolve_path(up)
+    before = path.read_bytes()
+    tab.as_type.set("")
+    menu.invoke(0)
+    assert tab.status.cget("text") == tr("gui.regex.loading", path=f"UP — {path}")
+    pump(app, lambda: not app.tasks)
+    assert calls == [(path, {"encoding": "utf-8"}, app.project.doc_types[up.type].extractor)]
+    assert tab.as_type.get() == up.type and tab.get_text().startswith("[R] A_1_a : Alpha")
+    assert tab.status.cget("text").startswith(tr("gui.regex.loaded", path=f"UP — {path}"))
+    assert path.read_bytes() == before                              # lecture seule
+    # fichier introuvable : article désactivé ; type inconnu : message, rien de chargé
+    app.project.documents.append(DocumentRef("GONE", "absent.md", up.type))
+    assert tab.document_entries()[-1][3] is False
+    labels()
+    gone = len(app.project.documents) - 1
+    assert menu.entrycget(gone, "state") == "disabled" and "absent.md" in menu.entrycget(gone, "label")
+    app.project.documents[-1].type = "INCONNU"
+    assert tab.load_project_document("GONE") is None and tab.status.cget("fg") == KO_COLOR
+    with pytest.raises(KeyError):
+        tab.load_project_document("NULLE_PART")
+    # « Autre fichier… » : fichier choisi par l'utilisateur
+    app.dialogs.open_files = [str(app.project.base_dir / "DOWN.md")]
+    tab.as_type.set("")
+    menu.invoke(menu.index("end"))
+    pump(app, lambda: not app.tasks)
+    assert calls[-1] == (str(app.project.base_dir / "DOWN.md"), {}, None)
+    # projet sans document : article désactivé, puis « Autre fichier… »
+    app.project.documents.clear()
+    assert labels() == [tr("gui.regex.no_documents"), "-", tr("gui.regex.other_file")]
+    assert menu.entrycget(0, "state") == "disabled"
+
+
 def test_TU_REQTRACK_0380_a_regex_tab_load_and_copy(mini_app, pump, monkeypatch):
     app = mini_app
     tab = app.tab("regex")

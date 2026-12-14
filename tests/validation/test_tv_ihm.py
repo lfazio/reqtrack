@@ -25,7 +25,7 @@ from reqtrack.i18n import tr                                                    
 
 from reqtrack.gui.widgets import DERIVED_COLOR, Dialogs                         # noqa: E402
 
-from vtools import (ROOT, DERIVED_CLASSES, answer_file_dialog, confirm_form, derived_project,  # noqa: E402
+from vtools import (DERIVED_CLASSES, answer_file_dialog, confirm_form, derived_project,  # noqa: E402
                     fingerprints, open_and_analyse, pump_until, rebuild_docx, write)
 
 MAX_EVENT_S = 0.2          # SP_REQTRACK_NFR_0040_a : interface réactive
@@ -312,18 +312,25 @@ def test_TV_REQTRACK_0290_a_analysis_views(make_app, docs_copy, tmp_path, monkey
 
 
 # --------------------------------------------------------------------------- TV_0300
-def test_TV_REQTRACK_0300_a_regex_tester(make_app, tmp_path, screenshot, expected_docs):
+def test_TV_REQTRACK_0300_a_regex_tester(make_app, docs_copy, screenshot, expected_docs):
     pytest.importorskip("docx")
-    source = ROOT / "docs" / "SRS_REQTRACK.docx"
-    copy = tmp_path / source.name
-    shutil.copy2(source, copy)
-    before = fingerprints([source])
-    pattern = libs.document_types(load_project(ROOT / "docs" / "reqtrack_docs.rqtk.yaml", plugins=False))["SRS"].element.start
     app = make_app()
+    assert app.open_project(docs_copy)
+    srs = app.project.document("SRS")
+    source = app.project.resolve_path(srs)
+    before = fingerprints([source])
+    pattern = libs.document_type(app.project, srs).element.start
     app.select_tab("regex")
     tab = app.tab("regex")
-    tab.load_document(copy)
+    # 1. SRS chargée depuis le menu, parmi les documents déclarés du projet
+    menu = tab.load_menu
+    menu.tk.eval(menu.cget("postcommand"))
+    labels = [menu.entrycget(i, "label") for i in range(menu.index("end") + 1) if menu.type(i) != "separator"]
+    assert labels == [e[1] for e in tab.document_entries()] + [tr("gui.regex.other_file")]
+    assert len(labels) == len(app.project.documents) + 1
+    menu.invoke(labels.index(next(e[1] for e in tab.document_entries() if e[0] == "SRS")))
     pump_until(app, lambda: not app.tasks)
+    assert tab.as_type.get() == srs.type
     tab.set_pattern(pattern.pattern, list(pattern.flags))
     tab.update_matches()
     expected = expected_docs["elements"]["SRS"]                   # une correspondance par exigence
@@ -334,6 +341,13 @@ def test_TV_REQTRACK_0300_a_regex_tester(make_app, tmp_path, screenshot, expecte
     assert len(set(colors.values())) == 3, colors                  # couleurs différentes
     first = tab.view.rows()[0]
     assert ids[0] in " ".join(map(str, first)) and titles[0] in " ".join(map(str, first))
+    from_project = tab.get_text()
+    # 2. même fichier choisi par « Autre fichier… », extrait comme le type de la SRS
+    app.dialogs.open_files = [str(source)]
+    menu.invoke(menu.index("end"))
+    pump_until(app, lambda: not app.tasks)
+    tab.update_matches()
+    assert tab.get_text() == from_project and len(tab.matches) == expected
     assert fingerprints([source]) == before
     screenshot(app, "TV_0300_testeur_regex")
 

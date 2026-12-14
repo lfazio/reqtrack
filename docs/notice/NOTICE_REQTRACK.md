@@ -355,10 +355,15 @@ nommé. La liste du bas donne pour chaque correspondance :
 
 ![Testeur regex sur la spécification Word, extraite comme le type SPECIFICATION_WORD](captures/06_testeur_regex.png)
 
-« Charger un document » lit un fichier en lecture seule. Avec « Extraire comme », il est extrait
-avec l'extracteur et les options d'un type du projet, c'est-à-dire tel que l'analyse le verra
-(ici, avec les préfixes de style Word). « Copier vers un type » recopie l'expression dans une
-règle d'un type de document.
+« Charger un document » lit un document en lecture seule. Son menu propose :
+
+- les documents déclarés du projet : chacun est extrait avec son type et ses paramètres, c'est-à-dire
+  tel que l'analyse le voit (ici, la spécification avec les préfixes de style Word), et « Extraire
+  comme » affiche ce type ; un document dont le fichier est introuvable est grisé ;
+- « Autre fichier… » : un fichier choisi dans le sélecteur ; avec « Extraire comme », il est extrait
+  avec l'extracteur et les options du type choisi.
+
+« Copier vers un type » recopie l'expression dans une règle d'un type de document.
 
 Les groupes nommés reconnus par REQTRACK sont :
 

@@ -729,7 +729,7 @@ L'interface doit présenter l'arbre amont et l'arbre aval d'un élément sélect
 
 [Exigence] SP_REQTRACK_FR_0911_a : Testeur d'expressions régulières
 
-L'interface doit offrir un testeur d'expressions régulières appliqué à un texte saisi ou extrait d'un document, surlignant les correspondances et chaque groupe nommé, et listant les correspondances avec la valeur de leurs groupes.
+L'interface doit offrir un testeur d'expressions régulières appliqué à un texte saisi, à un document déclaré du projet (extrait selon son type et ses paramètres, comme l'analyse le lit) ou à un fichier choisi par l'utilisateur, surlignant les correspondances et chaque groupe nommé, et listant les correspondances avec la valeur de leurs groupes.
 
 [Source] BU_REQTRACK_0011, BU_REQTRACK_0002
 

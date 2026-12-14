@@ -1,9 +1,10 @@
 """Onglet Testeur regex (SDD_REQTRACK_FR_0520_a).
 
 À chaque modification (différée de 300 ms) : correspondances surlignées en jaune, chaque groupe
-nommé dans une couleur d'une palette cyclique, liste des correspondances. Un document peut être
-chargé par le registre d'extracteurs (lecture seule) ; l'expression peut être copiée dans un
-type de document du projet.
+nommé dans une couleur d'une palette cyclique, liste des correspondances. « Charger un document »
+propose les documents déclarés du projet, extraits avec leur type concret comme l'analyse les lit,
+puis « Autre fichier… » (registre d'extracteurs) ; lecture seule. L'expression peut être copiée
+dans un type de document du projet.
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from tkinter import ttk
 
 from ..core import library as libs
 from ..core.model import AttributeRule, DerivedRule, ReferenceRule
+from ..errors import ProjectError
 from ..extractors import extract
 from ..i18n import tr
 from .base import Tab
@@ -87,16 +89,22 @@ class RegexTab(Tab):
         super().__init__(master, app)
         top = ttk.Frame(self)
         top.pack(fill="x", pady=(0, PAD))
+        # Ligne 1 : l'expression, sur toute la largeur. Ligne 2 : le document à éprouver.
         ttk.Label(top, text=tr("gui.regex.pattern")).pack(side="left")
         self.debouncer = Debouncer(self, DELAY, self.update_matches)
         self.field = RegexField(top, optional=True, width=70, on_change=self._schedule)
-        self.field.pack(side="left", fill="x", expand=True, padx=PAD)
-        ttk.Label(top, text=tr("gui.regex.as_type")).pack(side="left")
+        self.field.pack(side="left", fill="x", expand=True, padx=(PAD, 0))
+        bar = ttk.Frame(self)
+        bar.pack(fill="x", pady=(0, PAD))
+        self.load_button = ttk.Menubutton(bar, text=tr("gui.regex.load"))
+        self.load_menu = tk.Menu(self.load_button, tearoff=False, postcommand=self._fill_load_menu)
+        self.load_button["menu"] = self.load_menu
+        self.load_button.pack(side="left")
+        ttk.Label(bar, text=tr("gui.regex.as_type")).pack(side="left", padx=(PAD, 0))
         self.as_type = tk.StringVar(self, "")              # extraction selon un type du projet (options comprises)
-        self.type_box = ttk.Combobox(top, textvariable=self.as_type, state="readonly", width=18, values=[""])
-        self.type_box.pack(side="left", padx=(0, PAD))
-        ttk.Button(top, text=tr("gui.regex.load"), command=self.on_load).pack(side="left")
-        ttk.Button(top, text=tr("gui.regex.copy"), command=self.on_copy).pack(side="left", padx=PAD)
+        self.type_box = ttk.Combobox(bar, textvariable=self.as_type, state="readonly", width=24, values=[""])
+        self.type_box.pack(side="left", padx=PAD)
+        ttk.Button(bar, text=tr("gui.regex.copy"), command=self.on_copy).pack(side="right")
         self.status = tk.Label(self, anchor="w")
         self.status.pack(fill="x")
         panes = ttk.PanedWindow(self, orient="vertical")
@@ -219,21 +227,63 @@ class RegexTab(Tab):
         if self.as_type.get() not in names:
             self.as_type.set("")
 
+    def document_entries(self) -> list[tuple[str, str, object, bool]]:
+        """(alias, libellé, chemin, présent) de chaque document déclaré, dans l'ordre du projet."""
+        out = []
+        for doc in self.project.documents:
+            path = self.project.resolve_path(doc)
+            label = tr("gui.regex.doc_entry", alias=doc.alias, file=path.name, type=doc.type)
+            present = path.is_file()
+            out.append((doc.alias, label if present else tr("gui.regex.doc_missing", entry=label), path, present))
+        return out
+
+    def _fill_load_menu(self) -> None:
+        """Menu « Charger un document », reconstruit à chaque ouverture : documents du projet, puis fichier."""
+        menu = self.load_menu
+        menu.delete(0, "end")
+        entries = self.document_entries()
+        for alias, label, _path, present in entries:
+            menu.add_command(label=label, state="normal" if present else "disabled",
+                             command=lambda a=alias: self.load_project_document(a))
+        if not entries:
+            menu.add_command(label=tr("gui.regex.no_documents"), state="disabled")
+        menu.add_separator()
+        menu.add_command(label=tr("gui.regex.other_file"), command=self.on_load)
+
+    def load_project_document(self, alias: str):
+        """Charge un document déclaré, extrait avec son type concret (paramètres du document compris),
+        c'est-à-dire tel que l'analyse le lit ; « Extraire comme » prend son type."""
+        doc = self.project.document(alias)
+        if doc is None:
+            raise KeyError(alias)
+        try:
+            dt = libs.document_type(self.project, doc)
+        except ProjectError as exc:
+            self.status.configure(text=str(exc), fg=KO_COLOR)
+            return None
+        if doc.type in self.type_box.cget("values"):
+            self.as_type.set(doc.type)
+        path = self.project.resolve_path(doc)
+        return self.load_document(path, dt.extractor, dt.extractor_options, label=f"{alias} — {path}")
+
     def on_load(self) -> None:
-        """Charge un document ; si un type est choisi, avec son extracteur et ses options d'extraction."""
+        """« Autre fichier… » : charge un fichier choisi ; si un type est choisi dans « Extraire comme »,
+        avec son extracteur et ses options d'extraction."""
         path = self.app.dialogs.ask_open_file(self, tr("gui.regex.load"), document_filetypes(),
                                              str(self.project.base_dir))
         if path:
             dt = libs.find_type(self.project, self.as_type.get())
             self.load_document(path, dt.extractor if dt else None, dt.extractor_options if dt else None)
 
-    def load_document(self, path, extractor: str | None = None, options: dict | None = None):
-        """Extraction en arrière-plan (lecture seule) puis affichage du texte."""
-        self.status.configure(text=tr("gui.regex.loading", path=path), fg="#555")
+    def load_document(self, path, extractor: str | None = None, options: dict | None = None, label: str = ""):
+        """Extraction en arrière-plan (lecture seule) puis affichage du texte ; ``label`` : désignation du
+        document dans la ligne d'état (par défaut, son chemin)."""
+        label = label or path
+        self.status.configure(text=tr("gui.regex.loading", path=label), fg="#555")
 
         def done(source) -> None:
             self.set_text(source.text)
-            self.status.configure(text=tr("gui.regex.loaded", path=path) + " — " + self.status.cget("text"))
+            self.status.configure(text=tr("gui.regex.loaded", path=label) + " — " + self.status.cget("text"))
 
         def failed(exc) -> None:
             self.status.configure(text=str(exc), fg=KO_COLOR)
