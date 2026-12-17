@@ -451,7 +451,7 @@ L'outil doit détecter et signaler les cycles dans le graphe des liens entre doc
 
 [Exigence] SP_REQTRACK_FR_0601_a : Taux de couverture
 
-Pour chaque lien entre documents et pour chaque document amont, l'outil doit calculer le nombre d'éléments amont, le nombre d'éléments couverts et le taux de couverture en pourcentage.
+Pour chaque lien entre documents et pour chaque document amont, l'outil doit calculer le nombre d'éléments amont, le nombre d'éléments couverts et le taux de couverture en pourcentage. Lorsque plusieurs documents aval sont reliés au même document amont par des liens de même nature, par exemple plusieurs plans de test qui vérifient un même document de conception, l'outil doit aussi calculer la couverture combinée de ce groupe de liens : un élément amont y est couvert dès que l'un des documents aval le référence. Cette couverture combinée doit être présentée après celles des liens du groupe dans la synthèse de la commande d'analyse, le tableau de bord, la vue de couverture et la section de couverture des rapports.
 
 [Source] BU_REQTRACK_0005
 
@@ -459,7 +459,7 @@ Pour chaque lien entre documents et pour chaque document amont, l'outil doit cal
 
 [Exigence] SP_REQTRACK_FR_0602_a : Éléments non couverts
 
-L'outil doit lister les éléments amont qui ne sont référencés par aucun élément aval à travers un lien donné.
+L'outil doit lister les éléments amont qui ne sont référencés par aucun élément aval à travers un lien donné. Pour un groupe de liens de même nature vers le même document amont, un élément amont n'est non couvert que si aucun des documents aval du groupe ne le référence ; il fait alors l'objet d'une seule anomalie, qui nomme ces documents.
 
 [Source] BU_REQTRACK_0005
 

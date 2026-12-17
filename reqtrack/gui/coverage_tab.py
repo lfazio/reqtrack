@@ -2,13 +2,16 @@
 
 Lien (avec taux) → élément amont (vert couvert / rouge non couvert) → éléments aval qui le
 couvrent ; les éléments aval dérivés sont listés en violet sous un nœud « Dérivés » du lien.
+Après les liens d'un groupe de plusieurs documents aval (même amont, même nature), un nœud
+« A + B>amont » donne leur couverture combinée.
 """
 from __future__ import annotations
 
 import tkinter as tk
 from tkinter import ttk
 
-from ..core.model import Element
+from ..core.graph import LinkCoverage
+from ..core.model import Element, Link
 from ..i18n import tr
 from .base import Tab
 from .widgets import DERIVED_COLOR, KO_COLOR, OK_COLOR, PAD, IdCopy, ScrolledTree
@@ -16,13 +19,27 @@ from .widgets import DERIVED_COLOR, KO_COLOR, OK_COLOR, PAD, IdCopy, ScrolledTre
 COLORS = {"covered": OK_COLOR, "uncovered": KO_COLOR, "derived": DERIVED_COLOR}
 
 
-def coverage_rows(result, label: str, only_uncovered: bool = False) -> list[tuple[Element, list[Element]]]:
-    """(élément amont, éléments aval couvrants) d'un lien, dans l'ordre du document amont."""
-    link = result.coverage[label].link
+def coverage_entries(result) -> dict[str, tuple[list[Link], LinkCoverage]]:
+    """Nœuds de l'onglet dans l'ordre : libellé → (liens, couverture). Chaque lien a son nœud ;
+    un groupe de plusieurs documents aval a en plus celui de sa couverture combinée."""
+    entries = {}
+    for group, combined in result.graph.coverage_groups():
+        for link in group:
+            entries[link.label] = ([link], result.coverage.get(link.label) or result.graph.coverage(link))
+        if len(group) > 1:
+            entries[combined.link.label] = (group, combined)
+    return entries
+
+
+def coverage_rows(result, label: str, only_uncovered: bool = False,
+                  links: list[Link] | None = None) -> list[tuple[Element, list[Element]]]:
+    """(élément amont, éléments aval couvrants) d'un lien, ou des liens ``links`` d'un groupe, dans
+    l'ordre du document amont."""
+    links = links or [result.coverage[label].link]
+    sources = {(l.downstream, l.kind) for l in links}
     rows = []
-    for up in result.graph.elements(link.upstream):
-        downs = [e.down for e in result.graph.down_edges.get(up.key, [])
-                 if e.down.doc == link.downstream and e.kind == link.kind]
+    for up in result.graph.elements(links[0].upstream):
+        downs = [e.down for e in result.graph.down_edges.get(up.key, []) if (e.down.doc, e.kind) in sources]
         if not (only_uncovered and downs):
             rows.append((up, downs))
     return rows
@@ -58,6 +75,7 @@ class CoverageTab(Tab):
         self.view.tree.bind("<<TreeviewOpen>>", self._on_open)
         self.view.tree.bind("<Double-1>", self._on_double)
         self.link_iid: dict[str, str] = {}
+        self.entries: dict[str, tuple[list[Link], LinkCoverage]] = {}
         self.key_of: dict[str, tuple] = {}
         self.populated: set[str] = set()
         self.copier = IdCopy(self.view.tree, lambda iid: self.key_of[iid][1] if iid in self.key_of else None)
@@ -65,10 +83,11 @@ class CoverageTab(Tab):
     def refresh(self, result) -> None:
         super().refresh(result)
         self.view.clear()
-        self.link_iid, self.key_of, self.populated = {}, {}, set()
+        self.link_iid, self.entries, self.key_of, self.populated = {}, {}, {}, set()
         if result is None:
             return
-        for label, cov in result.coverage.items():
+        self.entries = coverage_entries(result)
+        for label, (_links, cov) in self.entries.items():
             iid = self.view.tree.insert("", "end", text=link_label(cov), tags=("link",))
             self.link_iid[label] = iid
             self.view.tree.insert(iid, "end", text="…")
@@ -85,15 +104,16 @@ class CoverageTab(Tab):
         tree = self.view.tree
         parent = self.link_iid[label]
         tree.delete(*tree.get_children(parent))
-        for up, downs in coverage_rows(self.result, label, self.only_uncovered.get()):
+        links = self.entries[label][0]
+        for up, downs in coverage_rows(self.result, label, self.only_uncovered.get(), links):
             tag = "covered" if downs else "uncovered"
             iid = tree.insert(parent, "end", text=up.id, values=(up.title, tr(f"gui.coverage.{tag}")), tags=(tag,))
             self.key_of[iid] = up.key
             for down in downs:
                 child = tree.insert(iid, "end", text=f"{down.doc}:{down.id}", values=(down.title, ""))
                 self.key_of[child] = down.key
-        link = self.result.coverage[label].link
-        derived = self.result.graph.derived(link.downstream)
+        link = links[0]
+        derived = self.result.graph.derived(link.downstream) if len(links) == 1 else []   # sous chaque lien
         if derived:
             node = tree.insert(parent, "end", text=tr("gui.coverage.derived_node", count=len(derived),
                                                       doc=link.downstream), tags=("derived",))

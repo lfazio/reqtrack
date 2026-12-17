@@ -295,13 +295,17 @@ def build_summary(ctx: BuildContext, sec: SectionSpec, opts: dict) -> Section:
 def build_coverage(ctx, sec, opts):
     stype = SECTION_BUILDERS[sec.kind]
     records = []
-    for link in ctx.links(sec):
-        cov = ctx.result.coverage.get(link.label) or ctx.graph.coverage(link)
-        status = OK if cov.ratio == 1.0 else (KO if cov.covered == 0 else WARN)
-        records.append({"link": f"{link.downstream} → {link.upstream}", "downstream": link.downstream,
-                        "upstream": link.upstream, "kind": link.kind, "total": str(cov.total),
-                        "covered": str(cov.covered), "uncovered": str(cov.total - cov.covered),
-                        "percent": f"{cov.percent:.1f}", "_status": status})
+    for group, combined in ctx.graph.coverage_groups(ctx.links(sec)):
+        rows = [ctx.result.coverage.get(link.label) or ctx.graph.coverage(link) for link in group]
+        if len(group) > 1:              # documents aval d'un même amont et d'une même nature, ensemble
+            rows.append(combined)
+        for cov in rows:
+            link = cov.link
+            status = OK if cov.ratio == 1.0 else (KO if cov.covered == 0 else WARN)
+            records.append({"link": f"{link.downstream} → {link.upstream}", "downstream": link.downstream,
+                            "upstream": link.upstream, "kind": link.kind, "total": str(cov.total),
+                            "covered": str(cov.covered), "uncovered": str(cov.total - cov.covered),
+                            "percent": f"{cov.percent:.1f}", "_status": status})
     sort_records(records, sec.sort)
     return _empty(Section(_title(sec), sec.kind, [], [make_table(records, _columns(sec, stype))]), records)
 
@@ -345,8 +349,8 @@ def build_uncovered(ctx, sec, opts):
     stype = SECTION_BUILDERS[sec.kind]
     names = _needed(sec, stype)
     records = []
-    for link in ctx.links(sec):
-        cov = ctx.graph.coverage(link)
+    for _group, cov in ctx.graph.coverage_groups(ctx.links(sec)):   # couverts par aucun document du groupe
+        link = cov.link
         for e in apply_filters(ctx, cov.uncovered, sec):
             records.append({"link": f"{link.downstream} → {link.upstream}", "kind": link.kind,
                             **element_record(ctx, e, names), "_status": KO})

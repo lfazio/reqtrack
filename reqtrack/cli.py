@@ -143,8 +143,10 @@ def cmd_analyse(args) -> int:
              + (tr("cli.checks_disabled", names=", ".join(disabled)) if disabled else ""))
     if not args.quiet:
         _out(tr("cli.coverage"))
-        for label, cov in result.coverage.items():
-            _out(f"  {label:<24} {cov.link.kind:<10} {cov.covered:>5}/{cov.total:<5} {cov.percent:>6.1f} %")
+        for group, combined in result.graph.coverage_groups():
+            rows = [result.coverage[link.label] for link in group] + ([combined] if len(group) > 1 else [])
+            for cov in rows:
+                _out(f"  {cov.link.label:<24} {cov.link.kind:<10} {cov.covered:>5}/{cov.total:<5} {cov.percent:>6.1f} %")
         g = result.graph
         if g.modifier_targets:
             _out(tr("cli.modifiers"))

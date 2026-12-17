@@ -41,6 +41,7 @@ class LinkStat:
     kind: str
     covered: int
     total: int
+    combined: bool = False      # couverture d'un groupe de liens (même amont, même nature), ensemble
 
     @property
     def percent(self) -> float:
@@ -104,10 +105,13 @@ class Dashboard:
 
     @property
     def coverage_percent(self) -> float | None:
-        """Couverture globale : éléments amont couverts sur l'ensemble des liens."""
-        total = sum(l.total for l in self.links)
-        return None if not self.links else 100.0 if total == 0 else round(
-            100.0 * sum(l.covered for l in self.links) / total, 1)
+        """Couverture globale : éléments amont couverts sur l'ensemble des groupes de liens (un
+        groupe de plusieurs documents aval compte par sa couverture combinée)."""
+        grouped = {(l.upstream, l.kind) for l in self.links if l.combined}
+        rows = [l for l in self.links if l.combined or (l.upstream, l.kind) not in grouped]
+        total = sum(l.total for l in rows)
+        return None if not rows else 100.0 if total == 0 else round(
+            100.0 * sum(l.covered for l in rows) / total, 1)
 
     @property
     def verified_percent(self) -> float | None:
@@ -135,8 +139,16 @@ def modifier_stats(result) -> list[ModifierStat]:
 def dashboard_data(result) -> Dashboard:
     """Synthèse du résultat d'analyse affichée par le tableau de bord."""
     project, g, vv = result.project, result.graph, result.vv
-    links = tuple(LinkStat(label, cov.link.downstream, cov.link.upstream, cov.link.kind, cov.covered, cov.total)
-                  for label, cov in result.coverage.items())
+    links = []
+    for group, combined in g.coverage_groups():
+        for link in group:
+            cov = result.coverage.get(link.label) or g.coverage(link)
+            links.append(LinkStat(link.label, link.downstream, link.upstream, link.kind, cov.covered, cov.total))
+        if len(group) > 1:
+            link = combined.link
+            links.append(LinkStat(link.label, link.downstream, link.upstream, link.kind, combined.covered,
+                                  combined.total, combined=True))
+    links = tuple(links)
     docs_vv = []
     for alias in g.doc_order:
         if g.role(alias) != "exigence" or g.is_modifier(alias):

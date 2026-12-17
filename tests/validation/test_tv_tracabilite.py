@@ -18,7 +18,7 @@ from reqtrack.core.model import DocType
 from reqtrack.core.project_io import load_project
 from reqtrack.extractors import base
 
-from vtools import DERIVED_CLASSES, analyse_file, codes, derived_project, yaml_project
+from vtools import DERIVED_CLASSES, analyse_file, cli, codes, derived_project, yaml_project
 
 REQ = {
     "role": "exigence",
@@ -223,6 +223,29 @@ def test_TV_REQTRACK_0200_a_coverage_and_traceability_issues(tmp_path):
     assert codes(r, "unknown_reference") == [("unknown_reference", "DN", "DN_03", "error")]
     assert [(e.id, e.derivation) for e in r.graph.derived("DN")] == [("DN_04", D.DERIVED_UNDECLARED)]
     assert codes(r, "derived") == [("derived", "DN", "DN_04", "info")]
+
+
+def test_TV_REQTRACK_0200_a_several_plans_for_one_document(tmp_path):
+    """Deux plans de test vérifient la même architecture : couverture combinée, anomalie unique."""
+    al = "".join(f"[R] AL_{n:02d} : Composant {n}\n" for n in range(1, 11))
+    pta = "".join(f"[T] T_{n:02d} : Essai {n}\n[S] AL_{n:02d}\n" for n in range(1, 6))
+    ptb = "".join(f"[T] T_{n:02d} : Essai {n}\n[S] AL_{n:02d}\n" for n in range(4, 9))
+    path = yaml_project(tmp_path, {"doc_types": {"REQ": REQ, "TEST": TEST},
+                                   "documents": docs(("AL", "REQ"), ("PTA", "TEST"), ("PTB", "TEST")),
+                                   "links": links(("PTA", "AL", "vérifie"), ("PTB", "AL", "vérifie"))},
+                        al__md=al, pta__md=pta, ptb__md=ptb)
+    r = analyse_file(path)
+    assert [(r.coverage[l].covered, r.coverage[l].total) for l in ("PTA>AL", "PTB>AL")] == [(5, 10), (5, 10)]
+    [(_group, combined)] = r.graph.coverage_groups()
+    assert (combined.link.label, combined.covered, combined.total, combined.percent) == ("PTA + PTB>AL", 8, 10, 80.0)
+    issues = [(i.element, i.message) for i in r.issues if i.code == "uncovered"]
+    assert [element for element, _ in issues] == ["AL_09", "AL_10"]
+    assert all("PTA, PTB" in message for _, message in issues)
+    code, out, _err = cli("analyse", path, "--fail-on", "never", "--no-cache")
+    assert code == 0 and [line.split()[-2:] for line in out.splitlines() if "PTA + PTB>AL" in line] == [["80.0", "%"]]
+    html = tmp_path / "couverture.html"
+    assert cli("report", path, "--preset", "synthese_couverture", "-o", html)[0] == 0
+    assert "PTA + PTB → AL" in read_text(html)
 
 
 # --------------------------------------------------------------------------- TV_0210

@@ -77,6 +77,7 @@ MESSAGES: dict[str, str] = {
     "issue.unknown_reference": "référence inconnue « {ref} » (nature {kind})",
     "issue.obsolete_reference": "référence obsolète « {ref} » : indice courant « {current} »",
     "issue.uncovered": "élément non couvert par {downstream} (nature {kind})",
+    "issue.uncovered_group": "élément non couvert : aucun des documents aval {downstream} ne le couvre (nature {kind})",
     "issue.derived_justified": "élément dérivé justifié",
     "issue.derived_other": "élément sans référence amont ({derivation})",
     "issue.test_without_result": "cas de test sans résultat",

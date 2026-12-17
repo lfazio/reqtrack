@@ -413,13 +413,14 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 
 [Méthode] T
 
-[Prérequis] Projet à deux documents : 10 exigences amont dont 7 référencées ; aval avec une référence inconnue et un élément sans référence.
+[Prérequis] Projet à deux documents : 10 exigences amont dont 7 référencées ; aval avec une référence inconnue et un élément sans référence. Projet dont une architecture de 10 éléments est vérifiée par deux plans de test, l'un des éléments 1 à 5, l'autre des éléments 4 à 8.
 
 [Procédure]
 
 1. Analyser.
+2. Analyser le projet à deux plans, lancer `reqtrack analyse` puis produire le rapport type de synthèse de couverture.
 
-[Résultat attendu] Couverture 7/10 soit 70 % ; trois éléments non couverts listés ; une référence inconnue ; un élément dérivé.
+[Résultat attendu] Couverture 7/10 soit 70 % ; trois éléments non couverts listés ; une référence inconnue ; un élément dérivé. Avec deux plans : 5/10 pour chacun et couverture combinée de 8/10 soit 80 % ; seuls les éléments 9 et 10 sont non couverts, chacun par une anomalie qui nomme les deux plans ; ligne combinée « PTA + PTB » dans la synthèse de la commande et dans le rapport.
 
 [Test] TV_REQTRACK_0210_a : Vérifications déclaratives
 

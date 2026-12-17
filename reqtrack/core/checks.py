@@ -110,13 +110,17 @@ def builtin_issues(ctx: CheckContext) -> list[Issue]:
         elif status == OBSOLETE:
             issues.append(issue_for(m, "warning", "modifier_obsolete",
                                     tr("issue.modifier_obsolete", id=m.id, current=current, target=target)))
-    for link in ctx.project.links:
-        if link.kind == "résultat" and g.role(link.upstream) == "test":
-            continue  # signalé par test_without_result
-        cov = g.coverage(link)
+    # Un élément amont n'est non couvert que si aucun document aval du groupe (même amont, même
+    # nature) ne le couvre ; un résultat manquant est signalé par test_without_result.
+    links = [l for l in ctx.project.links if not (l.kind == "résultat" and g.role(l.upstream) == "test")]
+    for group, cov in g.coverage_groups(links):
+        if len(group) == 1:
+            message = tr("issue.uncovered", downstream=group[0].downstream, kind=group[0].kind)
+        else:
+            message = tr("issue.uncovered_group", downstream=", ".join(l.downstream for l in group),
+                         kind=group[0].kind)
         for e in cov.uncovered:
-            issues.append(issue_for(e, "warning", "uncovered",
-                                    tr("issue.uncovered", downstream=link.downstream, kind=link.kind)))
+            issues.append(issue_for(e, "warning", "uncovered", message))
     scoped_derived = {a for c in _resolved_checks(ctx.project) if c.kind == "derived_justified"
                       for a in (c.documents or g.doc_order)}
     for alias in g.derivation_counts:

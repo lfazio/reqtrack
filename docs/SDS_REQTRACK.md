@@ -174,7 +174,7 @@ Le type de document peut aussi définir la numérotation de ses titres : une exp
 
 [Exigence] AL_REQTRACK_FR_0070_a : Composant Graphe de traçabilité
 
-Le module `core.graph` construit l'index des éléments par document, le graphe orienté des documents et détecte ses cycles, résout les références des éléments selon la nature des liens, classe les références (résolue, inconnue, obsolète) et calcule pour chaque lien la couverture, les éléments non couverts et les éléments dérivés.
+Le module `core.graph` construit l'index des éléments par document, le graphe orienté des documents et détecte ses cycles, résout les références des éléments selon la nature des liens, classe les références (résolue, inconnue, obsolète) et calcule pour chaque lien, et pour chaque groupe de liens de même nature vers un même document amont, la couverture et les éléments non couverts, ainsi que les éléments dérivés.
 
 [Source] SP_REQTRACK_FR_0503_a, SP_REQTRACK_FR_0504_a, SP_REQTRACK_FR_0601_a, SP_REQTRACK_FR_0602_a, SP_REQTRACK_FR_0603_a, SP_REQTRACK_FR_0604_a, SP_REQTRACK_FR_0605_a
 

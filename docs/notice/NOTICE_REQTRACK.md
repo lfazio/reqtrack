@@ -167,7 +167,11 @@ de test déclarés comme modificateurs (section 10.2).
 Un lien s'ajoute en choisissant le document aval, la nature du lien (`couvre`, `vérifie`,
 `résultat` ou une nature libre) et le document amont, puis en cliquant sur « Ajouter ». Le
 document aval est celui qui **cite** : la conception (aval) couvre la spécification (amont), le
-plan d'essais (aval) vérifie la conception (amont). Les trois listes du formulaire s'ouvrent
+plan d'essais (aval) vérifie la conception (amont). Un document amont peut avoir plusieurs
+documents aval de même nature : la conception architecturale peut être vérifiée par plusieurs
+plans d'essais, chacun déclaré comme un document et relié par son propre lien `vérifie`. Les
+plans couvrent alors la conception ensemble : un élément n'est signalé non couvert que si aucun
+d'eux ne le cite. Les trois listes du formulaire s'ouvrent
 vers le haut, pour rester visibles au bas de la fenêtre ; faute de place au-dessus, elles
 s'ouvrent dessous.
 
@@ -571,6 +575,13 @@ Pour chaque lien, l'onglet donne le taux de couverture, puis chaque élément am
 est couvert, rouge s'il ne l'est pas. En dépliant un élément, on voit les éléments aval qui le
 citent. Les éléments dérivés apparaissent en violet. La case « Uniquement les éléments non
 couverts » réduit la liste aux manques.
+
+Quand plusieurs documents aval sont reliés au même document amont avec la même nature, par
+exemple deux plans d'essais `PTA` et `PTB` qui vérifient la conception `SDS`, chaque plan garde
+son lien et son taux. Un nœud supplémentaire, `PTA + PTB>SDS`, suit leurs liens : un élément
+y est vert dès qu'un des plans le vérifie, et ses éléments aval viennent de tous les plans. La
+même ligne combinée figure dans le tableau de bord, dans la synthèse de couverture et dans la
+synthèse de la commande `reqtrack analyse`.
 
 ![Onglet Couverture : l'essai ESSAI-06 n'a pas de résultat](captures/09_couverture.png)
 

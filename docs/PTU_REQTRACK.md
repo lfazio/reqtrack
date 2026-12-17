@@ -869,3 +869,21 @@ Python 3.12, pytest, pytest-cov, reportlab (génération de PDF), Xvfb pour les 
 3. Analyser un projet dont le rapport porte des réponses admises, une réponse inconnue, un verdict absent et un échec sans justification, avec `VERDICT_RECONNU` et `JUSTIFICATION_ECHEC`.
 
 [Résultat attendu] Réponses reconnues quelle qu'en soit la casse ou l'espacement, « NC » distinct de « C », clé vide et clé invalide ignorées, valeur vide non reconnue ; type sans paramètre de verdict identique au comportement antérieur (PASS, OK, FAIL, KO, NE, NA) ; table et balise du type instancié tirées des paramètres, réponse de plusieurs mots capturée entière ; statuts des cas de test conformes aux réponses ; anomalies `verdict_unknown` (réponses admises rappelées) et `verdict_missing` ; justification exigée pour chaque réponse qui vaut échec et pour elles seules.
+
+[Test] TU_REQTRACK_0640_a : Couverture par plusieurs documents aval de même nature
+
+[Source] SDD_REQTRACK_FR_0240_a, SDD_REQTRACK_FR_0250_a, SDD_REQTRACK_FR_0350_a, SDD_REQTRACK_FR_0420_a, SDD_REQTRACK_FR_0600_a, SDD_REQTRACK_FR_0480_a, SDD_REQTRACK_FR_0610_a
+
+[Méthode] T
+
+[Prérequis] Fixtures de `tests/conftest.py` ; projet dont un document d'architecture de trois éléments est vérifié par deux plans de test (le premier élément par l'un, le deuxième par l'autre) et raffiné par une conception qui couvre le premier élément.
+
+[Procédure]
+
+1. Regrouper les liens du projet, puis avec un lien déclaré deux fois ; calculer la couverture de chaque groupe, de groupes restreints à un lien et la couverture du document par nature.
+2. Relever les anomalies `uncovered` du projet, puis du même projet sans le second plan.
+3. Produire les sections `coverage` et `uncovered`, puis `uncovered` restreinte au premier plan.
+4. Lancer `reqtrack analyse` et calculer les données du tableau de bord.
+5. Ouvrir l'onglet Couverture, déplier le nœud combiné et un lien, ouvrir le nœud combiné depuis le tableau de bord, puis cocher « uniquement non couverts ».
+
+[Résultat attendu] Groupes « vérifie » (deux plans) et « couvre » (conception) dans l'ordre de première apparition, lien répété compté une fois ; couverture combinée `PTA + PTB>AL` de 2/3, troisième élément seul non couvert, groupe d'un lien identique à la couverture du lien et à celle du document par nature ; une seule anomalie pour le troisième élément au titre des plans, nommant les deux plans, et anomalies inchangées avec un seul plan ; ligne combinée après les lignes des deux plans, éléments non couverts du groupe seulement, et du seul premier plan pour la section restreinte ; ligne combinée dans la synthèse de la commande et dans le tableau de bord, couverture globale calculée sur la ligne combinée ; nœud combiné après les deux plans, éléments amont colorés selon la couverture combinée, éléments aval des deux plans, nœud ouvert et sélectionné depuis le tableau de bord, filtre appliqué.

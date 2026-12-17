@@ -2,7 +2,8 @@
 
 * index des éléments par document, doublons, graphe des documents et cycles ;
 * résolution des références selon la nature des liens (résolue, obsolète, inconnue) ;
-* couverture par lien et par document, éléments dérivés ;
+* couverture par lien, par groupe de liens (même amont, même nature) et par document, éléments
+  dérivés ;
 * classification de dérivation de chaque élément.
 """
 from __future__ import annotations
@@ -43,6 +44,16 @@ class LinkCoverage:
     @property
     def percent(self) -> float:
         return round(100.0 * self.ratio, 1)
+
+
+def link_groups(links) -> list[list[Link]]:
+    """Liens regroupés par document amont et nature, dans l'ordre de leur première apparition
+    (SDD_REQTRACK_FR_0240_a) : les documents aval d'un groupe couvrent ensemble le document amont.
+    Un lien déclaré plusieurs fois ne compte qu'une fois dans son groupe."""
+    groups: dict[tuple[str, str], dict[str, Link]] = {}
+    for link in links:
+        groups.setdefault((link.upstream, link.kind), {}).setdefault(link.downstream, link)
+    return [list(group.values()) for group in groups.values()]
 
 
 class TraceGraph:
@@ -252,33 +263,44 @@ class TraceGraph:
                     self.modifications[target.key].append(m)
 
     # ------------------------------------------------------------------ couverture
-    def coverage(self, link: Link) -> LinkCoverage:
+    def _coverage(self, link: Link, alias: str, sources: set[tuple[str, str]]) -> LinkCoverage:
+        """Éléments de ``alias`` couverts par au moins une arête issue d'un couple (document aval,
+        nature) de ``sources``."""
         covered, uncovered = [], []
-        for up in self.elements(link.upstream):
-            if any(e.down.doc == link.downstream and e.kind == link.kind
-                   for e in self.down_edges.get(up.key, [])):
+        for up in self.elements(alias):
+            if any((e.down.doc, e.kind) in sources for e in self.down_edges.get(up.key, [])):
                 covered.append(up)
             else:
                 uncovered.append(up)
         return LinkCoverage(link, len(covered) + len(uncovered), len(covered), uncovered, covered)
 
+    def coverage(self, link: Link) -> LinkCoverage:
+        return self._coverage(link, link.upstream, {(link.downstream, link.kind)})
+
     def all_coverage(self) -> dict[str, LinkCoverage]:
         return {link.label: self.coverage(link) for link in self.project.links}
+
+    def group_coverage(self, links: list[Link]) -> LinkCoverage:
+        """Couverture du document amont commun aux liens ``links`` (même nature) par l'ensemble de
+        leurs documents aval : un élément est couvert dès que l'un d'eux le couvre. Pour un seul
+        lien, c'est ``coverage(link)`` ; sinon le lien rendu est « A + B>amont »."""
+        if len(links) == 1:
+            return self.coverage(links[0])
+        first = links[0]
+        combined = Link(" + ".join(l.downstream for l in links), first.upstream, first.kind)
+        return self._coverage(combined, first.upstream, {(l.downstream, first.kind) for l in links})
+
+    def coverage_groups(self, links: list[Link] | None = None) -> list[tuple[list[Link], LinkCoverage]]:
+        """Groupes de ``links`` (par défaut, les liens du projet) avec leur couverture combinée."""
+        return [(group, self.group_coverage(group))
+                for group in link_groups(self.project.links if links is None else links)]
 
     def doc_coverage(self, alias: str, kind: str | None = None) -> LinkCoverage | None:
         """Couverture d'un document amont par l'ensemble de ses documents aval (d'une nature)."""
         links = [l for l in self.downstreams.get(alias, []) if kind is None or l.kind == kind]
         if not links:
             return None
-        downs = {(l.downstream, l.kind) for l in links}
-        covered, uncovered = [], []
-        for up in self.elements(alias):
-            if any((e.down.doc, e.kind) in downs for e in self.down_edges.get(up.key, [])):
-                covered.append(up)
-            else:
-                uncovered.append(up)
-        return LinkCoverage(Link("*", alias, kind or "*"), len(covered) + len(uncovered),
-                            len(covered), uncovered, covered)
+        return self._coverage(Link("*", alias, kind or "*"), alias, {(l.downstream, l.kind) for l in links})
 
     def derived(self, alias: str) -> list[Element]:
         return [e for e in self.elements(alias)
