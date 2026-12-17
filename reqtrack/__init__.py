@@ -8,5 +8,5 @@ if tuple(sys.version_info[:2]) < MIN_PYTHON:
     raise SystemExit("REQTRACK nécessite Python %d.%d ou supérieur ; Python utilisé : %d.%d.%d (%s)."
                      % (*MIN_PYTHON, *tuple(sys.version_info[:3]), sys.executable))
 
-__version__ = "0.8.0"
+__version__ = "0.9.0"
 SCHEMA_VERSION = 1

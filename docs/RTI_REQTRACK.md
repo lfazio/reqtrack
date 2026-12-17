@@ -3,10 +3,10 @@
 | Référence | RTI_REQTRACK |
 |---|---|
 | Version | 1.0 (indice a) |
-| Date | 2026-12-14 |
+| Date | 2026-12-17 |
 | Plan exécuté | PTI_REQTRACK |
 | Niveau vérifié | SDS_REQTRACK |
-| Version du logiciel | 0.8.0 |
+| Version du logiciel | 0.9.0 |
 | Statut | Campagne exécutée |
 
 ## 1. Objet
@@ -15,9 +15,9 @@ Ce rapport consigne les résultats de l'exécution du plan PTI_REQTRACK. Il est 
 
 ## 2. Synthèse
 
-Rapport généré par REQTRACK à partir de « junit_integration.xml » le 2026-12-14.
+Rapport généré par REQTRACK à partir de « junit_integration.xml » le 2026-12-17.
 
-Version testée : 0.8.0. Campagne du 2026-12-14 : 30 essais pytest du répertoire `tests/integration` (30 réussis, 0 en échec, 0 non exécutés), Python 3.12.3 sous Linux. Un cas est PASS si tous ses essais réussissent, FAIL sinon (échec ou essai non exécuté), avec la justification.
+Version testée : 0.9.0. Campagne du 2026-12-17 : 30 essais pytest du répertoire `tests/integration` (30 réussis, 0 en échec, 0 non exécutés), Python 3.14.6 sous Linux. Un cas est PASS si tous ses essais réussissent, FAIL sinon (échec ou essai non exécuté), avec la justification.
 
 | Cas | PASS | FAIL |
 |---|---|---|

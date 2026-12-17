@@ -3,7 +3,7 @@
 | Champ | Valeur |
 |---|---|
 | Document | NOTICE_REQTRACK |
-| Version du logiciel | 0.8.0 |
+| Version du logiciel | 0.9.0 |
 | Date | 2026-12-13 |
 | Public | Utilisateurs de REQTRACK : rédacteurs d'exigences, responsables de la traçabilité et des essais |
 
