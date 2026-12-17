@@ -792,6 +792,8 @@ def spec_errors(spec: ReportSpec, project, formats: Iterable[str] = FORMATS) -> 
     errors: list[str] = []
     if spec.format and spec.format not in formats:
         errors.append(tr("report.error.format", format=spec.format, expected=", ".join(formats)))
+    if spec.view and project.view(spec.view) is None:
+        errors.append(tr("view.unknown", name=spec.view, names=", ".join(v.name for v in project.views) or "—"))
     if spec.designed:
         from .template import template_errors   # import différé : le moteur s'appuie sur ce module
         errors += [str(e) for e in template_errors(spec, project)]
@@ -867,13 +869,20 @@ def build_report(result, spec: ReportSpec, context: dict | None = None, formats:
     errors = spec_errors(spec, project, formats)
     if errors:
         raise ReportError("; ".join(errors))
+    if spec.view:                       # rapport d'une vue filtrée : projection du résultat complet
+        from ..core.views import apply_view
+        try:
+            result = apply_view(result, spec.view)
+        except ReqtrackError as exc:
+            raise ReportError(str(exc)) from exc
     ctx = BuildContext(result, now)
     params = dict(context or {})
     if spec.designed:
         from .template import Engine, global_values
         engine = Engine(result, spec, params, now=ctx.now)
         blocks = engine.run()
-        return ReportData(report_header(spec, project, ctx.now), [], spec.page or PageLayout(), blocks, template,
+        return ReportData(report_header(spec, project, ctx.now, result.view), [], spec.page or PageLayout(), blocks,
+                          template,
                           fields=global_values(result, spec, ctx.now))
     sections = []
     for index, sec in enumerate(spec.sections, start=1):
@@ -885,15 +894,16 @@ def build_report(result, spec: ReportSpec, context: dict | None = None, formats:
             raise
         except ReqtrackError as exc:
             raise ReportError(str(exc)) from exc
-    data = ReportData(report_header(spec, project, ctx.now), sections, spec.page, template=template)
+    data = ReportData(report_header(spec, project, ctx.now, result.view), sections, spec.page, template=template)
     if template is not None:
         from .template import global_values
         data.fields = global_values(result, spec, ctx.now)
     return data
 
 
-def report_header(spec: ReportSpec, project, now: datetime) -> dict:
-    """En-tête d'un rapport : titre, auteur, date, projet, version et logo."""
+def report_header(spec: ReportSpec, project, now: datetime, view=None) -> dict:
+    """En-tête d'un rapport : titre, auteur, date, projet, version, logo et, pour un rapport d'une vue
+    filtrée, nom de la vue (écrit seulement dans ce cas)."""
     logo = ""
     if spec.logo:
         path = Path(spec.logo).expanduser()
@@ -901,5 +911,8 @@ def report_header(spec: ReportSpec, project, now: datetime) -> dict:
         if not path.is_file():
             raise ReportError(tr("report.error.logo", path=path))
         logo = str(path)
-    return {"title": report_title(spec), "author": spec.author, "date": now.strftime("%Y-%m-%d %H:%M"),
-            "project": project.name, "version": project.version, "logo": logo}
+    header = {"title": report_title(spec), "author": spec.author, "date": now.strftime("%Y-%m-%d %H:%M"),
+              "project": project.name, "version": project.version, "logo": logo}
+    if view is not None:
+        header["view"] = view.name + (f" — {view.description}" if view.description else "")
+    return header

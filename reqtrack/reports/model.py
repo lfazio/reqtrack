@@ -420,6 +420,7 @@ class ReportSpec:
     sections: list[SectionSpec] = field(default_factory=list)
     page: PageLayout | None = None                  # mise en page (rapport conçu ou modèle de document)
     body: list[Node] | None = None                  # arbre de blocs d'un rapport conçu
+    view: str = ""                                  # vue filtrée du projet sur laquelle porte le rapport
 
     @property
     def designed(self) -> bool:
@@ -428,7 +429,7 @@ class ReportSpec:
 
     def to_dict(self) -> dict:
         out: dict[str, Any] = {"name": self.name}
-        for key in ("title", "author", "logo", "format", "output"):
+        for key in ("title", "author", "logo", "format", "output", "view"):
             if getattr(self, key):
                 out[key] = getattr(self, key)
         if self.page is not None:
@@ -459,6 +460,7 @@ class ReportSpec:
                 logo=_get(data, "logo", path, required=False, default=""),
                 format=str(_get(data, "format", path, required=False, default="")).lower(),
                 output=_get(data, "output", path, required=False, default=""),
+                view=str(_get(data, "view", path, (str, int), required=False, default="") or ""),
                 sections=[SectionSpec.from_dict(s, f"{path}.sections[{i}]") for i, s in enumerate(sections)],
                 page=PageLayout.from_dict(data["page"], f"{path}.page") if "page" in data else None,
                 body=([Node.from_dict(n, f"{path}.body[{i}]")

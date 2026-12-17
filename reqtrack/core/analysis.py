@@ -62,6 +62,9 @@ class AnalysisResult:
     images: ImageStore = field(default_factory=ImageStore)
     # matrice de conformité de chaque document concerné (SDD_REQTRACK_FR_0750_a) : alias → ConformityReport
     conformity: Mapping[str, object] = field(default_factory=dict)
+    # vue filtrée appliquée (SDD_REQTRACK_FR_0860_a) et résultat complet dont celui-ci est la projection
+    view: object = None
+    base: "AnalysisResult | None" = field(default=None, compare=False, repr=False)
 
     def count(self, severity: str) -> int:
         return sum(1 for i in self.issues if i.severity == severity)

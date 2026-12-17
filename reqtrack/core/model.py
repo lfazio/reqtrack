@@ -857,6 +857,58 @@ class ConformityConfig:
                                                ).strip())
 
 
+@dataclass
+class ViewCondition:
+    """Condition d'une vue filtrée (SDD_REQTRACK_FR_0850_a) : éléments du document ``document``
+    dont une valeur de l'attribut ``attribute`` correspond à l'expression ``pattern``."""
+
+    document: str
+    attribute: str
+    pattern: str
+
+    def label(self) -> str:
+        return f"{self.document}.{self.attribute} ~ {self.pattern}"
+
+    def to_dict(self) -> dict:
+        return {"document": self.document, "attribute": self.attribute, "pattern": self.pattern}
+
+    @classmethod
+    def from_dict(cls, data: Any, path: str) -> "ViewCondition":
+        data = _mapping(data, path)
+        return cls(_scalar_text(_get(data, "document", path, (str, int)), f"{path}.document").strip(),
+                   _scalar_text(_get(data, "attribute", path, (str, int)), f"{path}.attribute").strip(),
+                   _scalar_text(_get(data, "pattern", path, (str, int, float)), f"{path}.pattern"))
+
+
+@dataclass
+class ViewSpec:
+    """Vue filtrée nommée du projet (SDD_REQTRACK_FR_0850_a) : conditions combinées en ET ;
+    ``include_missing`` retient aussi les éléments qui n'ont pas l'attribut d'une condition."""
+
+    name: str
+    conditions: list[ViewCondition] = field(default_factory=list)
+    description: str = ""
+    include_missing: bool = False
+
+    def to_dict(self) -> dict:
+        out: dict = {"name": self.name}
+        if self.description:
+            out["description"] = self.description
+        out["conditions"] = [c.to_dict() for c in self.conditions]
+        if self.include_missing:
+            out["include_missing"] = True
+        return out
+
+    @classmethod
+    def from_dict(cls, data: Any, path: str) -> "ViewSpec":
+        data = _mapping(data, path)
+        conditions = _get(data, "conditions", path, list, required=False, default=[])
+        return cls(_scalar_text(_get(data, "name", path, (str, int)), f"{path}.name").strip(),
+                   [ViewCondition.from_dict(c, f"{path}.conditions[{i}]") for i, c in enumerate(conditions)],
+                   _get(data, "description", path, required=False, default="") or "",
+                   _get(data, "include_missing", path, bool, required=False, default=False))
+
+
 DEFAULT_SETTINGS = {"propagate_status": True, "cache_dir": ".reqtrack_cache", "fail_on": "error"}
 
 
@@ -876,6 +928,7 @@ class Project:
     checks: list[CheckSpec] = field(default_factory=list)
     reports: list[dict] = field(default_factory=list)
     conformity: ConformityConfig | None = None                 # matrice de conformité (SDD_REQTRACK_FR_0740_a)
+    views: list[ViewSpec] = field(default_factory=list)       # vues filtrées (SDD_REQTRACK_FR_0850_a)
     # non enregistrés : bibliothèques chargées (None si en erreur) et erreurs de chargement par indice
     loaded_libraries: list = field(default_factory=list, compare=False, repr=False)
     library_errors: dict[int, str] = field(default_factory=dict, compare=False, repr=False)
@@ -885,6 +938,9 @@ class Project:
 
     def document(self, alias: str) -> DocumentRef | None:
         return next((d for d in self.documents if d.alias == alias), None)
+
+    def view(self, name: str) -> ViewSpec | None:
+        return next((v for v in self.views if v.name == name), None)
 
     def upstream_links(self, alias: str) -> list[Link]:
         return [l for l in self.links if l.downstream == alias]

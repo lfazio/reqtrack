@@ -18,7 +18,7 @@ from ..log import logger
 from . import library as libs
 from .capture import rule_errors
 from .model import (DEFAULT_SETTINGS, LINK_KINDS, ROLES, SEVERITIES, CheckSpec, ConformityConfig, DocType,
-                    DocumentRef, Link, Project, _get, _mapping)
+                    DocumentRef, Link, Project, ViewSpec, _get, _mapping)
 
 PROJECT_HEADER = "# Projet REQTRACK — fichier de configuration (YAML).\n"
 
@@ -46,6 +46,7 @@ def project_from_dict(data: dict, base_dir: Path) -> Project:
     links = _get(data, "links", "", list, required=False, default=[])
     checks = _get(data, "checks", "", list, required=False, default=[])
     reports = _get(data, "reports", "", list, required=False, default=[])
+    views = _get(data, "views", "", list, required=False, default=[])
     conformity = data.get("conformity")
     return Project(
         name=str(head.get("name") or "Projet"),
@@ -62,6 +63,7 @@ def project_from_dict(data: dict, base_dir: Path) -> Project:
         checks=[CheckSpec.from_dict(v, f"checks[{i}]") for i, v in enumerate(checks)],
         reports=[_mapping(r, f"reports[{i}]") for i, r in enumerate(reports)],
         conformity=None if conformity is None else ConformityConfig.from_dict(conformity, "conformity"),
+        views=[ViewSpec.from_dict(v, f"views[{i}]") for i, v in enumerate(views)],
     )
 
 
@@ -120,6 +122,8 @@ def project_to_dict(project: Project) -> dict:
         "links": [l.to_dict() for l in project.links],
         "checks": [c.to_dict() for c in project.checks],
     })
+    if project.views:                                  # écrites seulement si le projet en déclare
+        out["views"] = [v.to_dict() for v in project.views]
     if project.conformity is not None:                 # avant les rapports, comme dans le modèle de projet
         out["conformity"] = project.conformity.to_dict()
     out["reports"] = [dict(r) for r in project.reports]
@@ -214,6 +218,7 @@ def validate_project(project: Project, check_kinds: Iterable[str] | None = None)
             issues.append(ValidationIssue(f"{kp}.kind", tr("val.link_kind", kind=link.kind,
                                                             expected=", ".join(LINK_KINDS))))
     issues += _conformity_issues(project, aliases, modifiers)
+    issues += view_issues(project)
     issues += _template_issues(project)
     known = set(check_kinds) if check_kinds is not None else None
     for i, check in enumerate(project.checks):
@@ -261,6 +266,50 @@ def _template_issues(project: Project) -> list[ValidationIssue]:
     except (OSError, KeyError, zipfile.BadZipFile) as exc:
         return [ValidationIssue(key, tr("val.template_invalid", path=value, error=exc), "warning")]
     return []
+
+
+def view_issues(project: Project, views: list[ViewSpec] | None = None) -> list[ValidationIssue]:
+    """Vues filtrées (SDD_REQTRACK_FR_0850_a), signalées en avertissement : une vue invalide
+    n'empêche pas l'analyse, seulement son application. Nom vide ou en double, vue sans condition,
+    document inconnu ou modificateur, attribut vide ou non déclaré par le type, expression invalide."""
+    import re
+    aliases = {d.alias for d in project.documents}
+    modifiers = {d.alias for d in project.documents if d.modifies}
+    out, names = [], set()
+
+    def issue(key: str, message: str) -> None:
+        out.append(ValidationIssue(key, message, "warning"))
+    for i, view in enumerate(project.views if views is None else views):
+        kp = f"views[{i}]"
+        if not view.name:
+            issue(f"{kp}.name", tr("val.view_name_empty"))
+        elif view.name in names:
+            issue(f"{kp}.name", tr("val.view_dup", name=view.name))
+        names.add(view.name)
+        if not view.conditions:
+            issue(f"{kp}.conditions", tr("val.view_no_condition"))
+        for j, cond in enumerate(view.conditions):
+            ck = f"{kp}.conditions[{j}]"
+            if cond.document not in aliases:
+                issue(f"{ck}.document", tr("val.link_doc_unknown", alias=cond.document))
+            elif cond.document in modifiers:
+                issue(f"{ck}.document", tr("val.view_modifier", alias=cond.document))
+            else:
+                doc = project.document(cond.document)
+                dt = libs.find_type(project, doc.type)
+                declared = {a.name for a in dt.attributes} if dt is not None else set()
+                for other in project.documents:     # attributs apportés par ses documents modificateurs
+                    mt = libs.find_type(project, other.type) if other.modifies == doc.alias else None
+                    declared |= {a.name for a in mt.attributes} if mt is not None else set()
+                if cond.attribute and dt is not None and cond.attribute not in declared:
+                    issue(f"{ck}.attribute", tr("val.view_attribute", attribute=cond.attribute, type=doc.type))
+            if not cond.attribute:
+                issue(f"{ck}.attribute", tr("project.required"))
+            try:
+                re.compile(cond.pattern)
+            except re.error as exc:
+                issue(f"{ck}.pattern", tr("val.view_pattern", error=exc))
+    return out
 
 
 def _conformity_issues(project: Project, aliases: set[str], modifiers: set[str]) -> list[ValidationIssue]:

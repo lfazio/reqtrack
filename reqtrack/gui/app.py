@@ -16,6 +16,7 @@ from typing import Callable
 
 from .. import __version__, guard, system
 from ..core.analysis import analyse
+from ..core.views import apply_view
 from ..core.model import Project
 from ..core.project_io import (import_doc_types, load_preferences, load_project,
                                merge_doc_types, save_preferences, save_project)
@@ -74,7 +75,9 @@ class App(tk.Tk):
         self.auto_analyse = auto_analyse
         self.project = Project(base_dir=Path.cwd())
         self.project_path: Path | None = None
-        self.result = None
+        self.result = None              # résultat affiché : celui de la vue filtrée active, sinon complet
+        self.full_result = None         # résultat complet de la dernière analyse (SDD_REQTRACK_FR_0870_a)
+        self.view_name = ""             # vue filtrée active ("" : tout le projet)
         self.modified = False
         self.worker: AnalysisWorker | None = None
         self.tasks: list[tuple[TaskWorker, Callable | None, Callable | None]] = []
@@ -173,6 +176,14 @@ class App(tk.Tk):
                                         state="disabled")
         self.cancel_button.pack(side="left", padx=PAD)
         ttk.Checkbutton(bar, text=tr("gui.cmd.no_cache"), variable=self.no_cache).pack(side="left")
+        ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=6)
+        ttk.Label(bar, text=tr("gui.view.label")).pack(side="left")
+        self.view_var = tk.StringVar(self, tr("gui.view.all"))
+        self.view_combo = ttk.Combobox(bar, textvariable=self.view_var, state="readonly", width=18,
+                                       values=[tr("gui.view.all")])
+        self.view_combo.pack(side="left", padx=PAD)
+        self.view_combo.bind("<<ComboboxSelected>>", lambda _e: self.set_view(
+            "" if self.view_var.get() == tr("gui.view.all") else self.view_var.get()))
         ttk.Label(bar, text=tr("gui.readonly_notice"), foreground="#555").pack(side="right")
 
     def _build_notebook(self) -> None:
@@ -272,8 +283,20 @@ class App(tk.Tk):
         if self.result is None:
             return
         kept = tuple(i for i in self.result.issues if not i.code.startswith("conformity_"))
+        if self.result.view is not None:    # accords des besoins hors de la vue : ni inconnus, ni signalés
+            issues = [i for i in issues if i.code != "conformity_unknown"]
         self.result = dataclasses.replace(self.result, conformity=MappingProxyType(dict(reports)),
                                           issues=kept + tuple(issues))
+        full = self.full_result
+        if full is not None and self.result.base is full:     # vue active : le résultat complet suit
+            from ..core.conformity import conformity_reports
+            reports, issues = conformity_reports(self.project, full.graph, full.vv)
+            kept = tuple(i for i in full.issues if not i.code.startswith("conformity_"))
+            self.full_result = dataclasses.replace(full, conformity=MappingProxyType(dict(reports)),
+                                                   issues=kept + tuple(issues))
+            self.result = dataclasses.replace(self.result, base=self.full_result)
+        elif full is not None:
+            self.full_result = self.result
         self._update_summary()
         self._stale = {k for k, tab in self.tabs.items() if tab is not source}
 
@@ -284,7 +307,10 @@ class App(tk.Tk):
 
     # ================================================================== projet
     def set_project(self, project: Project) -> None:
+        if project is not self.project:
+            self.view_name = ""
         self.project = project
+        self._update_view_choices()
         for tab in self.tabs.values():
             tab.set_project(project)
         self.refresh_views()
@@ -301,6 +327,7 @@ class App(tk.Tk):
         for tab in self.tabs.values():
             if tab is not source:
                 tab.project_edited()
+        self._views_edited()
 
     def _update_title(self) -> None:
         name = self.project_path.name if self.project_path else tr("gui.untitled")
@@ -319,7 +346,7 @@ class App(tk.Tk):
         if not self.confirm_discard():
             return
         self.project_path = None
-        self.result = None
+        self.result = self.full_result = None
         self.modified = False
         self.set_project(Project(base_dir=Path(self.prefs.last_dir or Path.cwd())))
         self.summary_var.set("")
@@ -339,7 +366,7 @@ class App(tk.Tk):
             self.error(tr("gui.error.open", path=path, error=exc))
             return False
         self.project_path = path.resolve()
-        self.result = None
+        self.result = self.full_result = None
         self.modified = False
         self.summary_var.set("")
         self.set_project(project)
@@ -482,11 +509,62 @@ class App(tk.Tk):
         self.cancel_button.configure(state="disabled")
 
     def on_result(self, result) -> None:
-        self.result = result
+        self.full_result = result
+        self.result = self._viewed(result)
         self.progress_var.set(100)
         self._update_summary()
         self.set_status(tr("gui.status.done", duration=result.duration))
         self.refresh_views()
+
+    # ================================================================== vues filtrées
+    def _viewed(self, result):
+        """Résultat de la vue active ; une vue devenue inapplicable est abandonnée, avec un message."""
+        if not self.view_name:
+            return result
+        try:
+            return apply_view(result, self.view_name)
+        except ReqtrackError as exc:
+            self.view_name = ""
+            self._update_view_choices()
+            self.error(str(exc))
+            return result
+
+    def _update_view_choices(self) -> None:
+        names = [v.name for v in self.project.views if v.name]
+        if self.view_name not in names:
+            self.view_name = ""
+        self._views_signature = [v.to_dict() for v in self.project.views]
+        self.view_combo.configure(values=[tr("gui.view.all")] + names)
+        self.view_var.set(self.view_name or tr("gui.view.all"))
+
+    def _views_edited(self) -> None:
+        """Vues du projet modifiées : liste mise à jour, vue active recalculée si elle a changé."""
+        if [v.to_dict() for v in self.project.views] == getattr(self, "_views_signature", None):
+            return
+        previous = self.view_name
+        self._update_view_choices()
+        if self.full_result is not None and (previous or self.view_name):
+            self.set_view(self.view_name)
+
+    def set_view(self, name: str = "") -> bool:
+        """Applique la vue filtrée ``name`` (vide : tout le projet) au résultat affiché, sans relancer
+        l'analyse ; faux si la vue est inconnue ou inapplicable."""
+        if name and self.project.view(name) is None:
+            self.error(tr("view.unknown", name=name, names=", ".join(v.name for v in self.project.views) or "—"))
+            self.view_var.set(self.view_name or tr("gui.view.all"))
+            return False
+        self.view_name = name
+        self.view_var.set(name or tr("gui.view.all"))
+        if self.full_result is not None:
+            self.result = self._viewed(self.full_result)
+            self._update_summary()
+            self.refresh_views()
+            if self.view_name:
+                self.set_status(tr("gui.status.view", name=self.view_name,
+                                   elements=sum(len(self.result.graph.elements(a)) for a in self.result.graph.doc_order)))
+            else:
+                self.set_status(tr("gui.status.view_all"))
+        return self.view_name == name
 
     def on_analysis_error(self, exc: Exception) -> None:
         self.progress_var.set(0)
@@ -519,8 +597,9 @@ class App(tk.Tk):
             if not path:
                 return None
         try:
-            guard.protect_project(self.result.project)
-            produced = save_snapshot(self.result, path)
+            full = self.full_result or self.result          # vue active : instantané du projet complet
+            guard.protect_project(full.project)
+            produced = save_snapshot(full, path)
         except (ReqtrackError, OSError) as exc:
             self.error(str(exc))
             return None
@@ -608,7 +687,7 @@ class App(tk.Tk):
         guard.protect_project(self.project)
         titles = None
         if self.result is not None:     # titres des cas lus dans les plans de test déjà analysés
-            g = self.result.graph
+            g = (self.full_result or self.result).graph
             titles = titles_of(e for alias in g.doc_order if g.role(alias) == "test" for e in g.elements(alias))
         self.run_task(junit_to_markdown, values["xml"], values["output"], values["id_pattern"],
                       title=values["title"] or None, version=values["version"], date=values["date"] or None,
@@ -625,8 +704,11 @@ class App(tk.Tk):
     def _update_summary(self) -> None:
         result = self.result
         n = sum(len(result.graph.elements(a)) for a in result.graph.doc_order)
-        self.summary_var.set(tr("gui.summary", elements=n, error=result.count("error"),
-                                warning=result.count("warning"), info=result.count("info")))
+        summary = tr("gui.summary", elements=n, error=result.count("error"),
+                     warning=result.count("warning"), info=result.count("info"))
+        if result.view is not None:
+            summary = tr("gui.summary_view", name=result.view.name) + summary
+        self.summary_var.set(summary)
 
     def set_status(self, text: str) -> None:
         self.status_var.set(text)

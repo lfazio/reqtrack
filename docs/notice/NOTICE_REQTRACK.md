@@ -704,6 +704,57 @@ sélectionne seule. La barre d'état confirme le nombre de lignes copiées.
 
 ![Onglet Anomalies : trois anomalies sélectionnées par Maj-clic et le menu de copie](captures/13b_anomalies_copie.png)
 
+### 7.10 Vues filtrées
+
+Une vue filtrée restreint l'analyse à une partie du projet, choisie par la valeur d'un attribut.
+Par exemple, si chaque exigence de la SRS porte `[Impact] HW` ou `[Impact] SW`, la vue `SW`
+montre les seules exigences logicielles et ce qui s'y rattache :
+
+- les exigences de la SRS dont l'attribut `impact` vaut `SW` ;
+- leur aval, de proche en proche : composants de la SDS et de la SDD, cas de test, résultats ;
+  un composant qui répond à une exigence SW et à une exigence HW est gardé ;
+- les éléments dérivés de la SDS ou de la SDD qui portent eux-mêmes `[Impact] SW` ;
+- leurs besoins amont, sans les autres exigences de ces besoins.
+
+Les exigences sans attribut `impact` sont écartées, sauf si la case « Retenir les éléments sans
+l'attribut » est cochée. Une vue peut avoir plusieurs conditions : sur un même document, elles
+doivent toutes être vérifiées ; sur plusieurs documents, la vue garde ce qui est commun aux deux
+périmètres.
+
+Sur la vue, tout est recalculé : couverture, anomalies, statuts de vérification et matrice de
+conformité. Une exigence matérielle citée par un composant mixte n'apparaît pas dans la vue `SW`,
+et cette référence n'y est ni une anomalie ni une couverture. Les besoins amont ne sont qu'un
+contexte : la vue ne garde que les liens qui partent de la SRS ou de son aval. Le plan
+d'acceptation, qui vérifie les besoins, n'en fait pas partie et n'y signale aucun besoin non
+couvert.
+
+Les vues se déclarent dans l'onglet Projet, cadre « Vues filtrées », sous les liens : « Ajouter »
+ouvre un formulaire (nom, description, puis document, attribut et expression régulière de chaque
+condition). La colonne « Éléments » donne la taille de chaque vue après la dernière analyse. Une
+vue mal définie (document ou attribut inconnu, expression invalide) est signalée en avertissement
+et ne peut pas être appliquée ; elle n'empêche pas l'analyse.
+
+La liste « Vue » de la barre d'outils choisit la vue affichée, ou « (tout le projet) ». Changer de
+vue ne relance pas l'analyse : tous les onglets se mettent à jour aussitôt. La barre d'état
+commence alors par « Vue SW : » et le tableau de bord rappelle la vue dans son titre.
+
+Dans le fichier projet, les vues sont sous la clé `views` :
+
+```yaml
+views:
+  - name: SW
+    description: Exigences logicielles
+    conditions:
+      - {document: SRS, attribute: impact, pattern: "^SW$"}
+  - name: HW
+    conditions:
+      - {document: SRS, attribute: impact, pattern: "^HW$"}
+```
+
+En ligne de commande, `reqtrack analyse projet.rqtk.yaml --view SW` analyse la vue ; un rapport
+porte sur une vue par la clé `view` de sa spécification ou par l'option `--view` de
+`reqtrack report`, et son en-tête l'indique.
+
 ## 8. Impact et évolutions
 
 L'onglet Impact part d'un élément (saisie avec complétion, ou « Impact » depuis l'onglet
@@ -1065,8 +1116,8 @@ l'intégration continue :
 
 | Commande | Rôle |
 |---|---|
-| `reqtrack analyse PROJET [--no-cache] [--fail-on error\|warning\|info\|never]` | Vérifications actives et désactivées, couverture par lien, documents modificateurs et anomalies. |
-| `reqtrack report PROJET --preset NOM -o SORTIE [--param clé=valeur]` | Rapport type ; `--spec FICHIER` ou `--name NOM` pour un rapport personnalisé ou conçu ; `--format` impose le format ; `--template FICHIER` ou `--no-template` remplace le modèle de document. |
+| `reqtrack analyse PROJET [--no-cache] [--fail-on error\|warning\|info\|never] [--view VUE]` | Vérifications actives et désactivées, couverture par lien, documents modificateurs et anomalies ; `--view` limite l'analyse à une vue filtrée (section 7.10). |
+| `reqtrack report PROJET --preset NOM -o SORTIE [--param clé=valeur]` | Rapport type ; `--spec FICHIER` ou `--name NOM` pour un rapport personnalisé ou conçu ; `--format` impose le format ; `--template FICHIER` ou `--no-template` remplace le modèle de document ; `--view VUE` produit le rapport sur une vue filtrée. |
 | `reqtrack presets` | Liste des rapports types. |
 | `reqtrack library [PROJET]` | Bibliothèques du projet puis bibliothèque standard : types, paramètres, vérifications, noms masqués. |
 | `reqtrack init FICHIER` | Modèle de projet commenté. |

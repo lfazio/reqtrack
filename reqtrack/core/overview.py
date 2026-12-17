@@ -102,6 +102,7 @@ class Dashboard:
     started: datetime | None
     duration: float
     conformity: tuple[ConformityStat, ...] = ()
+    view: str = ""          # vue filtrée du résultat ("" : tout le projet)
 
     @property
     def coverage_percent(self) -> float | None:
@@ -173,6 +174,7 @@ def dashboard_data(result) -> Dashboard:
         issues={sev: result.count(sev) for sev in ("error", "warning", "info")},
         derived_justified=justified, derived_unjustified=unjustified, revised=revised,
         doc_errors=tuple(sorted(result.doc_errors)), started=result.started, duration=result.duration,
+        view=result.view.name if result.view is not None else "",
         conformity=tuple(ConformityStat(alias, r.summary.total, r.summary.compliant, r.summary.applicable,
                                         r.summary.gaps, r.summary.missing, r.summary.rate,
                                         r.summary.levels[0] if r.summary.levels else "")

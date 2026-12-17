@@ -1,9 +1,9 @@
 """Onglet Projet (SDD_REQTRACK_FR_0440_a).
 
 Édite le modèle de projet en mémoire (enregistré en YAML par l'application) : informations,
-documents déclarés (avec les valeurs des paramètres de leur type), liens, types de documents
-de toutes origines (projet, bibliothèques, standard ; SDD_REQTRACK_FR_0670_a) et bibliothèques
-déclarées. Aucun document n'est ouvert en écriture : « Ouvrir » délègue à l'application
+documents déclarés (avec les valeurs des paramètres de leur type), liens, vues filtrées
+(SDD_REQTRACK_FR_0870_a), types de documents de toutes origines (projet, bibliothèques, standard ;
+SDD_REQTRACK_FR_0670_a) et bibliothèques déclarées. Aucun document n'est ouvert en écriture : « Ouvrir » délègue à l'application
 associée du système.
 """
 from __future__ import annotations
@@ -16,7 +16,8 @@ from tkinter import ttk
 from .. import system
 from ..core import library as libs
 from ..core.checks import ParamSpec
-from ..core.model import LINK_KINDS, DocType, DocumentRef, Link
+from ..core.model import LINK_KINDS, DocType, DocumentRef, Link, ViewCondition, ViewSpec
+from ..core.project_io import view_issues
 from ..errors import ProjectError, ReqtrackError
 from ..i18n import tr
 from ..reports.doc_template import create_template, effective_template, load_template
@@ -64,8 +65,10 @@ class ProjectTab(Tab):
         bottom.columnconfigure(0, weight=1, uniform="half")     # moitiés égales, quelle que soit la largeur demandée
         bottom.columnconfigure(1, weight=1, uniform="half")
         bottom.rowconfigure(0, weight=1)
+        bottom.rowconfigure(1, weight=1)
         self._build_links(bottom).grid(row=0, column=0, sticky="nsew", padx=(0, PAD))
-        self._build_types(bottom).grid(row=0, column=1, sticky="nsew")
+        self._build_views(bottom).grid(row=1, column=0, sticky="nsew", padx=(0, PAD), pady=(PAD, 0))
+        self._build_types(bottom).grid(row=0, column=1, rowspan=2, sticky="nsew")
 
     # ================================================================== construction
     def _build_info(self) -> None:
@@ -141,6 +144,16 @@ class ProjectTab(Tab):
         ttk.Button(form, text=tr("gui.btn.remove"), command=self.on_remove_link).grid(row=0, column=4)
         return box
 
+    def _build_views(self, parent) -> ttk.LabelFrame:
+        box = ttk.LabelFrame(parent, text=tr("gui.project.views"), padding=PAD)
+        self._buttons(box, (("add", self.on_add_view), ("edit", self.on_edit_view), ("remove", self.on_remove_view))
+                      ).pack(side="right", fill="y", padx=(PAD, 0))
+        self.views = ScrolledTree(box, [("name", tr("gui.col.name"), 80), ("conditions", tr("gui.col.conditions"), 200),
+                                        ("elements", tr("report.col.elements"), 60)], height=3)
+        self.views.pack(side="left", fill="both", expand=True)
+        self.views.tree.bind("<Double-1>", lambda _e: self.on_edit_view())
+        return box
+
     def _build_types(self, parent) -> ttk.LabelFrame:
         box = ttk.LabelFrame(parent, text=tr("gui.project.types"), padding=PAD)
         self.types = ScrolledTree(box, [("name", tr("gui.col.name"), 170), ("origin", tr("gui.col.origin"), 90),
@@ -174,10 +187,12 @@ class ProjectTab(Tab):
     def refresh(self, result) -> None:
         super().refresh(result)
         self.fill_documents()
+        self.fill_views()
 
     def fill(self) -> None:
         self.fill_documents()
         self.fill_links()
+        self.fill_views()
         self.fill_types()
 
     def doc_state(self, alias: str) -> tuple[str, str, bool]:
@@ -208,6 +223,21 @@ class ProjectTab(Tab):
         self.links.clear()
         for i, link in enumerate(self.project.links):
             self.links.tree.insert("", "end", iid=str(i), values=(link.downstream, link.kind, link.upstream))
+
+    def fill_views(self) -> None:
+        """Vues du projet avec le nombre d'éléments de leur périmètre d'après la dernière analyse."""
+        from ..core.views import view_scope
+        self.views.clear()
+        full = getattr(self.app, "full_result", None)
+        for i, view in enumerate(self.project.views):
+            count = "—"
+            if full is not None:
+                try:
+                    count = str(len(view_scope(full, view)))
+                except ReqtrackError:
+                    count = tr("gui.view.invalid")
+            self.views.tree.insert("", "end", iid=str(i), values=(
+                view.name, " ; ".join(c.label() for c in view.conditions), count))
 
     def fill_types(self) -> None:
         """Tous les types disponibles : ceux du projet, puis ceux des bibliothèques (en gris)."""
@@ -379,6 +409,9 @@ class ProjectTab(Tab):
                 link.upstream = new_alias if link.upstream == alias else link.upstream
             for check in self.project.checks:
                 check.documents = [new_alias if d == alias else d for d in check.documents]
+            for view in self.project.views:
+                for condition in view.conditions:
+                    condition.document = new_alias if condition.document == alias else condition.document
             for other in self.project.documents:
                 other.modifies = new_alias if other.modifies == alias else other.modifies
         doc.alias, doc.type, doc.path, doc.modifies, doc.params = new_alias, doc_type, path_text, modifies, params
@@ -423,6 +456,35 @@ class ProjectTab(Tab):
 
     def remove_link(self, index: int) -> None:
         del self.project.links[index]
+        self._changed()
+
+    # ================================================================== vues (API)
+    def check_view(self, view: ViewSpec, current: str | None = None) -> None:
+        """ValueError si la vue est inapplicable : nom vide ou déjà pris, aucune condition, document
+        inconnu ou modificateur, attribut vide ou non déclaré, expression invalide."""
+        if not view.name:
+            raise ValueError(tr("val.view_name_empty"))
+        if view.name != current and self.project.view(view.name) is not None:
+            raise ValueError(tr("val.view_dup", name=view.name))
+        problems = view_issues(self.project, [view])
+        if problems:
+            raise ValueError("; ".join(p.message for p in problems))
+
+    def add_view(self, view: ViewSpec) -> ViewSpec:
+        self.check_view(view)
+        self.project.views.append(view)
+        self._changed()
+        return view
+
+    def update_view(self, name: str, view: ViewSpec) -> ViewSpec:
+        index = next(i for i, v in enumerate(self.project.views) if v.name == name)
+        self.check_view(view, current=name)
+        self.project.views[index] = view
+        self._changed()
+        return view
+
+    def remove_view(self, name: str) -> None:
+        self.project.views = [v for v in self.project.views if v.name != name]
         self._changed()
 
     # ================================================================== types (API)
@@ -582,6 +644,41 @@ class ProjectTab(Tab):
                             base_dir=self.project.base_dir)
         return dialog
 
+    def view_dialog(self, view: ViewSpec | None = None, modal: bool = True) -> FormDialog:
+        """Formulaire d'une vue : nom, description, éléments sans l'attribut, puis une ligne
+        (document, attribut, expression) par condition, plus une ligne vide pour en ajouter une."""
+        docs = [""] + [d.alias for d in self.project.documents if not d.modifies]
+        types = [libs.find_type(self.project, d.type) for d in self.project.documents]
+        attributes = sorted({a.name for dt in types if dt is not None for a in dt.attributes})
+        conditions = list(view.conditions) if view is not None else []
+        fields = [("name", tr("gui.view.name"), "entry"), ("description", tr("gui.project.description"), "entry"),
+                  ("include_missing", tr("gui.view.include_missing"), "check")]
+        values = {"name": view.name, "description": view.description,
+                  "include_missing": view.include_missing} if view is not None else {}
+        for n in range(1, max(2, len(conditions) + 1) + 1):
+            fields += [(f"document{n}", tr("gui.view.document", n=n), "readonly", docs),
+                       (f"attribute{n}", tr("gui.view.attribute", n=n), "combo", attributes),
+                       (f"pattern{n}", tr("gui.view.pattern", n=n), "entry")]
+            if n <= len(conditions):
+                c = conditions[n - 1]
+                values.update({f"document{n}": c.document, f"attribute{n}": c.attribute, f"pattern{n}": c.pattern})
+        current = view.name if view is not None else None
+        return FormDialog(self, tr("gui.project.view"), fields, values, self.app.dialogs,
+                          lambda v: self.check_view(self.view_from_values(v), current), modal)
+
+    def view_from_values(self, values: dict) -> ViewSpec:
+        """Vue décrite par les valeurs du formulaire ; une ligne sans document est ignorée."""
+        conditions = []
+        n = 1
+        while f"document{n}" in values:
+            doc = str(values.get(f"document{n}") or "").strip()
+            if doc:
+                conditions.append(ViewCondition(doc, str(values.get(f"attribute{n}") or "").strip(),
+                                                str(values.get(f"pattern{n}") or "")))
+            n += 1
+        return ViewSpec(str(values.get("name") or "").strip(), conditions,
+                        str(values.get("description") or "").strip(), bool(values.get("include_missing")))
+
     def params_dialog(self, doc_type: str, values: dict | None = None, modal: bool = True) -> ParamDialog | None:
         """Dialogue des valeurs de paramètres d'un type (None si le type n'en déclare pas)."""
         dt = libs.find_type(self.project, doc_type)
@@ -679,6 +776,25 @@ class ProjectTab(Tab):
         alias = self._selected(self.documents)
         if alias:
             self.app.show_document(alias)
+
+    def on_add_view(self) -> None:
+        values = self.view_dialog().show()
+        if values is not None:
+            self._guarded(self.add_view, self.view_from_values(values))
+
+    def on_edit_view(self) -> None:
+        iid = self._selected(self.views)
+        if iid is None:
+            return
+        view = self.project.views[int(iid)]
+        values = self.view_dialog(view).show()
+        if values is not None:
+            self._guarded(self.update_view, view.name, self.view_from_values(values))
+
+    def on_remove_view(self) -> None:
+        iid = self._selected(self.views)
+        if iid is not None:
+            self.remove_view(self.project.views[int(iid)].name)
 
     def on_add_link(self) -> None:
         v = {k: var.get() for k, var in self.link_vars.items()}

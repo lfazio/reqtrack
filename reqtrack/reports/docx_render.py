@@ -216,7 +216,7 @@ def docx_bytes(data: ReportData) -> bytes:
     if h.get("logo"):
         doc.add_picture(h["logo"], width=Cm(4))
     doc.add_heading(clean_text(h.get("title", "")), level=0)
-    meta = [(tr(f"report.header.{k}"), str(h[k])) for k in ("author", "date", "project", "version") if h.get(k)]
+    meta = [(tr(f"report.header.{k}"), str(h[k])) for k in ("author", "date", "project", "version", "view") if h.get(k)]
     if meta:
         t = doc.add_table(rows=len(meta), cols=2)
         t.style = "Table Grid"
@@ -593,7 +593,7 @@ class DesignedDocx:
         if h.get("logo"):
             doc.add_picture(h["logo"], width=Cm(4))
         doc.add_heading(clean_text(h.get("title", "")), level=0)
-        meta = [(tr(f"report.header.{k}"), str(h[k])) for k in ("author", "date", "project", "version") if h.get(k)]
+        meta = [(tr(f"report.header.{k}"), str(h[k])) for k in ("author", "date", "project", "version", "view") if h.get(k)]
         if meta:
             self.fields(doc, FieldsBlock([(label, value, None) for label, value in meta]))
         doc.add_page_break()

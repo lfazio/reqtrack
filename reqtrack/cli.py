@@ -41,6 +41,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-cache", action="store_true", help=tr("cli.help.no_cache"))
     p.add_argument("--fail-on", choices=FAIL_ON, help=tr("cli.help.fail_on"))
     p.add_argument("-q", "--quiet", action="store_true", help=tr("cli.help.quiet"))
+    p.add_argument("--view", metavar="VUE", help=tr("cli.help.view"))
     p.set_defaults(func=cmd_analyse)
 
     p = sub.add_parser("report", help=tr("cli.help.report"))
@@ -52,6 +53,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-o", "--output", metavar="SORTIE", help=tr("cli.help.output"))
     p.add_argument("--param", action="append", default=[], metavar="CLÉ=VALEUR", help=tr("cli.help.param"))
     p.add_argument("--no-cache", action="store_true", help=tr("cli.help.no_cache"))
+    p.add_argument("--view", metavar="VUE", help=tr("cli.help.report_view"))
     group = p.add_mutually_exclusive_group()
     group.add_argument("--template", metavar="MODÈLE", help=tr("cli.help.template"))
     group.add_argument("--no-template", action="store_true", help=tr("cli.help.no_template"))
@@ -134,9 +136,16 @@ def element_count(result: AnalysisResult) -> int:
 # --------------------------------------------------------------------------- sous-commandes
 def cmd_analyse(args) -> int:
     result = _analyse(args.project, not args.no_cache)
+    if args.view:
+        from .core.views import apply_view
+        result = apply_view(result, args.view)
     project = result.project
     _out(tr("cli.project_line", name=project.name, version=project.version, documents=len(project.documents),
             elements=element_count(result), duration=result.duration))
+    if result.view is not None:
+        _out(tr("cli.view_line", name=result.view.name, conditions=" ; ".join(
+            c.label() for c in result.view.conditions)) + (f" — {result.view.description}" if result.view.description
+                                                          else ""))
     if project.checks:
         active, disabled = enabled_summary(project)
         _out(tr("cli.checks_line", active=active, disabled=len(disabled))
@@ -201,6 +210,8 @@ def cmd_report(args) -> int:
             raise ReportError(tr("report.error.preset_param", name=spec.name, param=key))
     if args.format:
         spec.format = args.format.lower()
+    if args.view:
+        spec.view = args.view
     result = analyse(project, use_cache=not args.no_cache)
     template = "none" if args.no_template else args.template
     warnings: list[str] = []

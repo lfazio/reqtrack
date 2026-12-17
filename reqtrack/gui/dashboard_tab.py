@@ -108,7 +108,7 @@ class DashboardTab(Tab):
         started = d.started.strftime("%Y-%m-%d %H:%M") if d.started else "—"
         c.create_text(MARGIN, y, anchor="nw", fill=INK, font=self.font_head, tags=("header",),
                       text=tr("gui.dashboard.header", project=d.project, version=d.version, date=started,
-                              duration=f"{d.duration:.2f}"))
+                              duration=f"{d.duration:.2f}") + (tr("gui.dashboard.view", name=d.view) if d.view else ""))
         y += 34
         y = self._tiles(y, width)
         y = self._section(y, tr("gui.dashboard.coverage"))

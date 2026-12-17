@@ -451,6 +451,24 @@ Ce plan décrit les tests de validation de REQTRACK, qui vérifient chaque exige
 
 [Résultat attendu] Classifications respectives : tracé, dérivé justifié, dérivé non justifié, dérivé non justifié, dérivé non déclaré, incohérent ; `derived_justified` signale les trois éléments attendus avec la sévérité configurée ; `derived_consistency` produit un avertissement pour l'élément incohérent ; `reference_required` exempte la dérivée justifiée uniquement si `allow_derived` est vrai ; sans option de dérivation, les deux éléments ayant une référence sont classés tracés et les quatre autres dérivés non déclarés.
 
+[Test] TV_REQTRACK_0610_a : Vues filtrées
+
+[Source] SP_REQTRACK_FR_0613_a
+
+[Méthode] T
+
+[Prérequis] Projet YAML : besoin de trois éléments ; SRS de six exigences portant `[Impact] SW` (trois) ou `[Impact] HW` (deux), une sans impact ; SDS d'un composant par exigence logicielle, d'un composant matériel, d'un composant mixte (une exigence SW, une HW), d'un dérivé `[Impact] SW` et d'un dérivé sans impact ; plan de validation des trois exigences SW et d'une exigence HW, rapport de test (un essai SW en échec) ; vues `SW` (avec description) et `HW` ; rapport « logiciel » portant sur la vue SW ; affichage virtuel.
+
+[Procédure]
+
+1. Analyser le projet complet.
+2. Appliquer la vue SW ; relever les éléments, la couverture, les anomalies et les statuts de vérification.
+3. Appliquer la vue HW.
+4. Exécuter `reqtrack analyse --view SW --fail-on warning`, puis sans vue, puis avec une vue inconnue ; produire le rapport « logiciel », puis le même avec `--view HW`.
+5. Dans l'IHM, analyser, choisir la vue SW dans la barre d'outils, afficher les onglets Couverture, Éléments et Tableau de bord, revenir au projet complet, puis afficher les vues de l'onglet Projet.
+
+[Résultat attendu] Projet complet : couverture du plan 4/6, exigences HW_02 et sans impact non couvertes. Vue SW : deux besoins, trois exigences SW, composants SW, mixte et dérivé SW, trois essais et leurs résultats ; couverture 100 % sur chaque lien ; composant mixte ne référençant que l'exigence SW ; aucune anomalie de couverture ni référence inconnue ; statuts vérifié, échec, vérifié. Vue HW : deux exigences, composants matériel et mixte, un essai ; seule l'exigence HW non vérifiée est non couverte. Commande : ligne « Vue : SW (SRS.impact ~ ^SW$) — Exigences logicielles », couverture 3/3 du plan, code 0 sous la vue et 1 sans ; vue inconnue refusée en citant les vues du projet ; rapport limité à la vue avec « Vue » dans l'en-tête, vue HW appliquée par la commande. IHM : liste « (tout le projet), SW, HW », onglets et tableau de bord de la vue sans nouvelle analyse, synthèse « Vue SW : 15 éléments… », retour au projet complet ; onglet Projet : SW 15 éléments, HW 8 ; captures d'écran de chaque étape.
+
 ### 3.4 Vérification et validation
 
 [Test] TV_REQTRACK_0220_a : Statuts de vérification

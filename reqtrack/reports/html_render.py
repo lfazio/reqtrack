@@ -154,7 +154,7 @@ def _header_html(h: dict) -> list[str]:
     """En-tête REQTRACK : logo, titre et métadonnées."""
     out = ["<header>", _logo_tag(h.get("logo", "")), "<div>", f"<h1>{_esc(h.get('title', ''))}</h1>",
            '<dl class="meta">']
-    for key in ("author", "date", "project", "version"):
+    for key in ("author", "date", "project", "version", "view"):
         if h.get(key):
             out.append(f"<dt>{_esc(tr('report.header.' + key))}</dt><dd>{_esc(str(h[key]))}</dd>")
     return out + ["</dl>", "</div>", "</header>"]

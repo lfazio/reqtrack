@@ -191,8 +191,9 @@ class ImpactTab(Tab):
             self.message.configure(text=tr("gui.need_analysis"))
             return False
         self.snapshot_var.set(str(path))
+        full = self.result.base if self.result.base is not None else self.result   # vue : projet complet
         try:
-            diff = diff_snapshot(self.result, load_snapshot(path))
+            diff = diff_snapshot(full, load_snapshot(path))
         except (OSError, *yaml_error_types()) as exc:
             self.message.configure(text=tr("report.error.snapshot", path=path, error=exc))
             return False
@@ -201,6 +202,10 @@ class ImpactTab(Tab):
                 "removed": [((d, i), (f"{d}:{i}",)) for d, i in diff.removed],
                 "modified": [((d, i), (f"{d}:{i}", ", ".join(fields))) for (d, i), fields in diff.modified],
                 "impacted": [((d, i), (f"{d}:{i}",)) for d, i in diff.impacted]}
+        if self.result.view is not None:      # vue active : éléments présents limités à la vue
+            index = self.result.graph.index
+            for key in ("added", "modified", "impacted"):
+                rows[key] = [(e, v) for e, v in rows[key] if e[1] in index.get(e[0], {})]
         self.diff_key = {}
         for key, tree in self.diff_trees.items():
             tree.clear()

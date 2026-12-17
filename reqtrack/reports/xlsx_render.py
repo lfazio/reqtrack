@@ -193,7 +193,7 @@ def xlsx_bytes(data: ReportData) -> bytes:
     _add_logo(summary, h.get("logo"))
     _put(summary, row, 1, h.get("title", "")).font = Font(bold=True, size=14, name=look.font_name)
     row += 1
-    for key in ("author", "date", "project", "version"):
+    for key in ("author", "date", "project", "version", "view"):
         if h.get(key):
             _put(summary, row, 1, tr(f"report.header.{key}")).font = bold
             _put(summary, row, 2, h[key])
@@ -275,7 +275,7 @@ class _FlatWriter:
         _add_logo(self.ws, h.get("logo"))
         self.put(1, h.get("title", ""), bold=True, size=14)
         self.row += 1
-        for key in ("author", "date", "project", "version"):
+        for key in ("author", "date", "project", "version", "view"):
             if h.get(key):
                 self.put(1, tr(f"report.header.{key}"), bold=True)
                 self.put(2, h[key])

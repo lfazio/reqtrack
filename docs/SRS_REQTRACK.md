@@ -55,6 +55,7 @@ Une exigence dérivée (sans besoin source) remplace la liste des sources par `[
 | Verdict | Résultat d'exécution d'un cas de test : réussi, échoué, non exécuté, non applicable. |
 | Niveau de conformité | Degré de conformité d'une exigence, sur une échelle ordonnée, par défaut C (conforme), PC (partiellement conforme), NC (non conforme) et N/A (non applicable). |
 | Matrice de conformité | Tableau des exigences d'un document avec le niveau attendu (écrit dans le document), le niveau convenu avec le client (saisi dans REQTRACK), le commentaire de l'accord et la justification. |
+| Vue filtrée | Sous-ensemble nommé du projet, défini par des conditions sur les attributs des éléments d'un ou plusieurs documents (ex. exigences de la SRS d'impact `SW`), étendu à leur aval et à leurs ancêtres. |
 | Fichier des accords | Fichier YAML déclaré par le projet, où REQTRACK range les niveaux convenus ; ce n'est jamais un document du projet. |
 
 ## 2. Description générale
@@ -542,6 +543,28 @@ Une bibliothèque doit pouvoir contenir des vérifications génériques nommées
 Chaque vérification déclarée par le projet, propre au projet ou issue d'une bibliothèque, doit pouvoir être désactivée puis réactivée sans être supprimée. Une vérification désactivée reste enregistrée dans le projet avec tous ses réglages et reste modifiable. Elle n'est pas exécutée par l'analyse et ne produit aucune anomalie ; un défaut de sa configuration est signalé sans empêcher l'analyse. L'interface graphique et la ligne de commande doivent indiquer l'état de chaque vérification.
 
 [Source] BU_REQTRACK_0005, BU_REQTRACK_0003
+
+[Justification] T
+
+[Exigence] SP_REQTRACK_FR_0613_a : Vues filtrées
+
+Le projet doit pouvoir déclarer des vues filtrées nommées. Une vue porte une description facultative et une ou plusieurs conditions ; chaque condition désigne un document, un attribut de son type et une expression régulière que la valeur de l'attribut doit vérifier (ex. vue `SW` : exigences de la SRS dont l'attribut `impact` vaut `SW`). Les conditions d'un même document se combinent en ET.
+
+Le périmètre d'une vue comprend :
+- les éléments de chaque document filtré qui vérifient ses conditions ; un élément sans l'attribut est écarté, sauf si la vue demande de le retenir ;
+- leur aval, récursivement : conception, plans de test, rapports de test, y compris un élément qui trace aussi vers des éléments hors de la vue ;
+- les éléments dérivés des documents aval qui portent eux-mêmes l'attribut avec une valeur retenue ;
+- leurs ancêtres, récursivement, sans les autres éléments aval de ces ancêtres.
+
+Quand plusieurs documents portent des conditions, le périmètre est l'intersection des périmètres de chaque document.
+
+Les liens de la vue sont ceux dont le document aval est un document filtré ou un document en aval de l'un d'eux. Les ancêtres ne sont qu'un contexte : un lien qui les vérifie par un autre chemin (plan d'acceptation d'un besoin) n'appartient pas à la vue et ne les rend pas non couverts.
+
+L'analyse d'une vue doit porter sur ce seul périmètre : couverture, anomalies, statuts de vérification et matrice de conformité sont recalculés sur les éléments retenus. Une référence vers un élément hors de la vue n'est ni une référence inconnue ni une couverture.
+
+L'interface graphique doit permettre de créer, modifier et supprimer les vues du projet, de choisir la vue affichée (ou le projet complet) sans relancer l'analyse, et rappeler la vue active. La ligne de commande doit analyser une vue (`--view`) ; un rapport doit pouvoir porter sur une vue, désignée par sa spécification ou par la ligne de commande, et en rappeler le nom dans son en-tête. Une vue invalide (document ou attribut inconnu, expression invalide, aucune condition) est signalée en avertissement sans empêcher l'analyse du projet ; elle ne peut pas être appliquée.
+
+[Source] BU_REQTRACK_0005, BU_REQTRACK_0007
 
 [Justification] T
 

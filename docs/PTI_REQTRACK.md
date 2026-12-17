@@ -340,3 +340,20 @@ Python 3.12, dépendances de `requirements.txt`, pytest, reportlab, Xvfb pour TI
 3. Déclarer le modèle comme modèle par défaut de la copie ; produire un rapport type en DOCX ; le produire de nouveau avec `--no-template`.
 
 [Résultat attendu] Fiches, tests et tableaux aval conformes au graphe et à la V&V de l'analyse ; rapport `fiches_srs` portant la page de garde du modèle, ses champs remplacés, ses styles et son en-tête ; rapport type commençant par la page de garde du modèle, puis sans elle avec `--no-template` ; empreintes des documents et du modèle inchangées.
+
+[Test] TI_REQTRACK_0220_a : Vues filtrées de bout en bout
+
+[Source] AL_REQTRACK_FR_0320_a, AL_REQTRACK_FR_0110_a, AL_REQTRACK_FR_0120_a, AL_REQTRACK_FR_0150_a, AL_REQTRACK_FR_0160_a
+
+[Méthode] T
+
+[Prérequis] Copie de la documentation REQTRACK à laquelle sont ajoutées deux vues : `D` (exigences de la SRS justifiées par démonstration) et `T-NFR` (exigences de la SRS justifiées par essai, et éléments de la SDD portant une justification) ; répertoire temporaire ; affichage virtuel.
+
+[Procédure]
+
+1. Analyser la copie ; appliquer la vue `D` ; relever les éléments de chaque document, la couverture, les anomalies, les statuts de vérification et les blocs du rapport de tests de validation.
+2. Appliquer la vue `T-NFR` depuis la vue `D` ; relever les références de la SDS du résultat complet.
+3. Exécuter `reqtrack analyse --view D --fail-on error` puis `reqtrack report --preset synthese_couverture --view D`.
+4. Dans l'IHM, ouvrir la copie avec le résultat de l'analyse, appliquer successivement `D`, `T-NFR` et le projet complet, puis afficher l'onglet Projet.
+
+[Résultat attendu] Vue `D` : exigences de la SRS justifiées par démonstration exactement ; dans la SDS et le plan de validation, exactement les éléments qui les citent ; besoins limités à ceux qu'elles citent ; couverture de 100 % sur chaque lien de la vue, sans plan d'acceptation ; ni élément non couvert, ni référence inconnue, ni accord inconnu ; statuts de vérification des exigences retenues égaux à ceux du projet complet ; blocs du rapport de validation des seuls cas retenus. Vue `T-NFR` calculée depuis le résultat complet, exigences de la SRS justifiées par essai seulement ; résultat complet inchangé. Commande : code 0, ligne « Vue : D (SRS.justification ~ ^D$) — Exigences démontrées », couverture complète du plan de validation ; rapport portant « Vue » dans son en-tête. IHM : chaque changement de vue en moins de 5 s, sans nouvelle analyse ; nombre d'éléments de la vue `D` dans l'onglet Projet égal à celui de sa projection. Empreintes des documents inchangées.
